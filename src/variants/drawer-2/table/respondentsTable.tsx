@@ -25,12 +25,10 @@ import { TagList } from '../components/TagList'
 import { IconButton, IconLabel } from '../components/Tooltip'
 import {
   INTERVIEW_ROLES,
-  INTERVIEW_SESSIONS,
   SEGMENTS,
   SORT_ORDER,
   canEditContact,
   initialsFor,
-  interviewSession,
   limitPII,
   priorInterviewDate,
   selfCaptures,
@@ -339,39 +337,6 @@ function ContactCell({ r, field, shown, meta }: { r: Respondent; field: 'email' 
   )
 }
 
-/** Assigned live interview session: picked from the project's sessions, with its date and ID. */
-function InterviewCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
-  const session = interviewSession(r)
-  const byName = (name: string) => INTERVIEW_SESSIONS.find((s) => s.name === name)
-  return (
-    <EditableOptions
-      label={`Interview for ${r.name}`}
-      anchorKey={`cell:${r.id}:interview`}
-      value={session ? [session.name] : []}
-      options={INTERVIEW_SESSIONS.map((s) => s.name)}
-      emptyLabel="Not assigned"
-      describe={(name) => {
-        const s = byName(name)!
-        return `${s.when} · ID ${s.id}`
-      }}
-      // A new assignment starts as Main unless a role is already set.
-      onCommit={([name]) => {
-        const next = name ? byName(name) : undefined
-        meta.onUpdate(r.id, next ? { interview: next.id, role: r.role ?? 'Main' } : { interview: undefined })
-      }}
-    >
-      {session ? (
-        <>
-          <span className="cell-main">{session.name}</span>
-          <span className="cell-sub">{session.when} · ID {session.id}</span>
-        </>
-      ) : (
-        <span className="cell-dash">—</span>
-      )}
-    </EditableOptions>
-  )
-}
-
 /** Screener result, changed from the cell's menu. Always one of the two: there is no "Not set". */
 function QualificationCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
   const value = qualification(r)
@@ -414,7 +379,7 @@ function TimezoneCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta })
   )
 }
 
-/** Role in the interview: editable on every row, also before a session is assigned. */
+/** Role in the interview: editable on every row. */
 function RoleCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
   const values = r.role ? [r.role] : []
   return (
@@ -475,15 +440,6 @@ export const columns = helper.columns([
     size: 150,
     meta: { kind: 'int' },
     cell: ({ row, table }) => <QualificationCell r={row.original} meta={table.options.meta!} />,
-  }),
-  helper.accessor((r) => interviewSession(r)?.name, {
-    id: 'interview',
-    header: 'Assign to Interview',
-    sortFn: byText,
-    size: 280,
-    minSize: 160,
-    meta: { kind: 'int' },
-    cell: ({ row, table }) => <InterviewCell r={row.original} meta={table.options.meta!} />,
   }),
   helper.accessor((r) => r.role, {
     id: 'role',

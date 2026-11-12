@@ -1,9 +1,7 @@
 import {
   INTERVIEW_ROLES,
-  INTERVIEW_SESSIONS,
   SEGMENTS,
   SOURCE_LABELS,
-  interviewSession,
   limitPII,
   respondents,
   sourceLabel,
@@ -56,7 +54,6 @@ const contact = (r: Respondent, field: 'email' | 'phone') => (r.src === 'rio' ||
 export const PROPERTIES: PropertyDef[] = [
   { id: 'name', label: 'Respondent', type: 'text', category: 'respondent', column: 'respondent', options: [], get: (r) => r.name },
   { id: 'qualification', label: 'Qualification', type: 'single', category: 'respondent', column: 'qualification', options: opts(...QUALIFICATIONS), get: (r) => qualification(r) },
-  { id: 'interview', label: 'Assign to Interview', type: 'single', category: 'respondent', column: 'interview', options: opts(...INTERVIEW_SESSIONS.map((s) => s.name)), optional: true, get: (r) => interviewSession(r)?.name },
   { id: 'role', label: 'Role', type: 'single', category: 'respondent', column: 'role', options: opts(...INTERVIEW_ROLES), optional: true, get: (r) => r.role },
   { id: 'live', label: 'Async activities', type: 'single', category: 'respondent', column: 'live', options: opts('Completed', 'Not completed'), get: (r) => r.liveDoc },
   { id: 'tech', label: 'Tech check', type: 'single', category: 'respondent', column: 'tech', options: opts('Completed', 'Attempted', 'Not sent'), optional: true, get: (r) => status(r.tech) },

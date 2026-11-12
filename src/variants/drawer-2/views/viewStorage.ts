@@ -58,7 +58,6 @@ const SHARED_VIEWS: SavedView[] = [
     state: {
       ...DEFAULT_VIEW_STATE,
       conditions: [newCondition('consent', ['Signed']), newCondition('tech', ['Completed'])],
-      sorting: [{ id: 'interview', desc: false }],
     },
   },
   {

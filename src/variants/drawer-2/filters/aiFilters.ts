@@ -1,6 +1,6 @@
-import { INTERVIEW_SESSIONS, SEGMENTS, TODAY } from '@data/respondents'
+import { SEGMENTS, TODAY } from '@data/respondents'
 import { applyCondition, newCondition, type Condition, type Mode } from './filters'
-import { NOT_SET, getProperty, hasProperty } from './properties'
+import { getProperty, hasProperty } from './properties'
 
 /*
  * "Filter with AI", simulated. A real version would send the property list (ids, types and
@@ -210,7 +210,6 @@ TERMS.push(
 const ALIASES: Array<[string, RegExp]> = (
   [
     ['qualification', 'qualifications?|screener(?: results?)?'],
-    ['interview', 'interviews?|sessions?'],
     ['role', 'roles?'],
     ['live', 'async(?: activit(?:y|ies))?|self[- ]?captures?|diar(?:y|ies)'],
     ['tech', 'tech[- ]?checks?'],
@@ -400,25 +399,6 @@ function textHits(typed: string): Hit[] {
   return hits
 }
 
-/** Live interview sessions: "UK session 2", "unassigned", "assigned to an interview". */
-function interviewHits(lower: string): Hit[] {
-  if (!hasProperty('interview')) return []
-  const hits: Hit[] = []
-  const add = (m: RegExpMatchArray, values: string[], mode: Mode = 'is') => {
-    if (values.length) hits.push({ start: m.index!, end: m.index! + m[0].length, targets: [{ prop: 'interview', values, mode }], fixed: true })
-  }
-  const named = (test: (name: string) => boolean) => INTERVIEW_SESSIONS.map((s) => s.name).filter(test)
-  for (const m of lower.matchAll(/\b(us|uk)(?: shoppers?)? session (\d+)\b/g)) {
-    add(m, named((n) => n.toLowerCase() === `${m[1]} shoppers · session ${m[2]}`))
-  }
-  for (const m of lower.matchAll(/\bsession (\d+)\b/g)) add(m, named((n) => n.endsWith(` Session ${m[1]}`)))
-  for (const m of lower.matchAll(/\b(?:not (?:yet )?(?:assigned|scheduled)|unassigned|unscheduled|without (?:an? )?(?:interview|session)|no (?:interview|session))\b/g)) {
-    add(m, [NOT_SET])
-  }
-  for (const m of lower.matchAll(/\b(?:assigned|scheduled)(?: to (?:an? |a live )?(?:interview|session)s?)?\b/g)) add(m, [NOT_SET], 'is_not')
-  return hits
-}
-
 /* ---------- Reading a prompt ---------- */
 
 export function interpret(prompt: string): Interpretation {
@@ -445,7 +425,7 @@ export function interpret(prompt: string): Interpretation {
   }
 
   // Fixed readings first, then value words, longest first ("not signed" before "signed").
-  const special = [...dateHits(lower), ...ageHits(lower), ...textHits(typed), ...interviewHits(lower)]
+  const special = [...dateHits(lower), ...ageHits(lower), ...textHits(typed)]
   const valueHits: Array<Hit & { order: number }> = []
   TERMS.forEach((t, order) => {
     for (const m of (t.caseSensitive ? typed : lower).matchAll(t.re)) {
