@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type Ref } from 'react'
+import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import {
   SEGMENTS,
@@ -8,12 +8,20 @@ import {
   type MethodStatus,
   type Respondent,
 } from '@data/respondents'
+import { Dropdown } from './Dropdown'
 import { FloatingMenu } from './FloatingMenu'
 import { Icon } from './Icon'
 import { PanelResize } from './PanelResize'
 import { StatusTag, Tag } from './Tag'
 import { ASSIGN_ITEMS } from './respondentActions'
+import { QUALIFICATIONS, qualification, type Qualification } from '../table/qualification'
+import { screenerResponse, type ScreenerAnswer } from '../table/screener'
 
+type TabId = 'details' | 'screener'
+const TABS: Array<{ id: TabId; label: string }> = [
+  { id: 'details', label: 'Details' },
+  { id: 'screener', label: 'Screener' },
+]
 
 /** Width limits for the docked side panel. */
 export const DETAIL_MIN_W = 360
@@ -153,6 +161,60 @@ function WorkItem({ label, m, kind }: { label: string; m: MethodStatus; kind: 'a
   )
 }
 
+/** Plain text for every question type; a multi-select answer lists its options on one line. */
+function AnswerValue({ a }: { a: ScreenerAnswer }) {
+  return <span className={a.screenedOut ? 'screener-value is-out' : 'screener-value'}>{a.values.join(', ')}</span>
+}
+
+/** The screener's questions and the respondent's answers, with the result on top. */
+function ScreenerTab({ r, onQualificationChange }: { r: Respondent; onQualificationChange: (next: Qualification) => void }) {
+  const response = screenerResponse(r)
+  const current = qualification(r)
+  const total = response.answers.length + response.notAsked
+  const summary = response.qualified
+    ? `Completed ${shortDate(response.completedOn)} · ${total} questions`
+    : `Screened out at question ${response.answers.length} of ${total} · ${shortDate(response.completedOn)}`
+
+  return (
+    <>
+      <div className="screener-summary">
+        {/* Same choice as the table's Qualification cell: always one of the two */}
+        <Dropdown
+          label="Qualification"
+          value={current}
+          options={QUALIFICATIONS}
+          renderOption={(q) => <Tag variant={q === 'Qualified' ? 'ok' : 'danger'}>{q}</Tag>}
+          onChange={onQualificationChange}
+        />
+        <span>{summary}</span>
+      </div>
+
+      <ol className="screener-list">
+        {response.answers.map((a, i) => (
+          <li key={a.question.id} className="screener-item">
+            <span className="screener-num" aria-hidden="true">Q{i + 1}</span>
+            <div className="screener-qa">
+              <p className="screener-q">{a.question.text}</p>
+              <AnswerValue a={a} />
+              {a.screenedOut && (
+                <span className="screener-out">
+                  <Icon name="warningCircleFill" small />
+                  Screened out: {a.screenedOut}
+                </span>
+              )}
+            </div>
+          </li>
+        ))}
+        {response.notAsked > 0 && (
+          <li className="screener-ended">
+            The screener ended here, so the last {response.notAsked === 1 ? 'question wasn’t' : `${response.notAsked} questions weren’t`} asked.
+          </li>
+        )}
+      </ol>
+    </>
+  )
+}
+
 interface Props {
   r: Respondent
   /** True when the panel slides over the page (narrow screens). */
@@ -172,14 +234,27 @@ interface Props {
   onClose: () => void
   /** Asks to remove this respondent from the project. */
   onRemove: () => void
+  /** Saves a change to this respondent (the same update the table's editable cells make). */
+  onUpdate: (patch: Partial<Respondent>) => void
 }
 
 export function DetailPanel({
-  r, asDialog, resizable, width, hidden, closeRef, prevId, nextId, onNavigate, onWidthChange, expanded, onToggleExpand, onClose, onRemove,
+  r, asDialog, resizable, width, hidden, closeRef, prevId, nextId, onNavigate, onWidthChange, expanded, onToggleExpand, onClose, onRemove, onUpdate,
 }: Props) {
   const [assignOpen, setAssignOpen] = useState(false)
+  // Kept while moving to the previous or next respondent, so screener answers can be read in a row
+  const [tab, setTab] = useState<TabId>('details')
+  const ids = useId()
   const hideContact = r.src === 'rio' || limitPII
   const { shown, empty } = detailFields(r, hideContact)
+
+  const onTabKey = (e: KeyboardEvent) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+    const i = TABS.findIndex((t) => t.id === tab)
+    const next = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length].id
+    setTab(next)
+    document.getElementById(`${ids}-tab-${next}`)?.focus()
+  }
 
   return (
     <aside
@@ -247,54 +322,79 @@ export function DetailPanel({
           </span>
         </header>
 
-        {/* Who they are (details), how they're grouped (segments), then what they're doing
-            (sessions and activities), followed by the checks and dates. */}
-        <div className="detail-body">
-          <Fold title="Details" boxed>
-            <dl className="field-grid">
-              {shown.map((f) => <FieldRow key={f.label} label={f.label}>{f.value}</FieldRow>)}
-            </dl>
-          </Fold>
+        {/* The name and actions stay above the tabs, so they work on both */}
+        <div className="line-tabs detail-tabs" role="tablist" aria-label="Respondent information" onKeyDown={onTabKey}>
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              id={`${ids}-tab-${t.id}`}
+              type="button"
+              role="tab"
+              className="line-tab"
+              aria-selected={tab === t.id}
+              aria-controls={`${ids}-panel`}
+              tabIndex={tab === t.id ? 0 : -1}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
 
-          {empty.length > 0 && (
-            <Fold title="More fields" boxed open={false} aside={empty.join(', ')}>
-              <dl className="field-grid">
-                {empty.map((label) => (
-                  <FieldRow key={label} label={label} editable>
-                    <span className="cell-dash">None</span>
-                  </FieldRow>
-                ))}
-              </dl>
-            </Fold>
+        {/* Details: who they are (details), how they're grouped (segments), then what they're
+            doing (sessions and activities), followed by the checks and dates. */}
+        <div id={`${ids}-panel`} role="tabpanel" aria-labelledby={`${ids}-tab-${tab}`} className="detail-body">
+          {tab === 'screener' ? (
+            <ScreenerTab r={r} onQualificationChange={(next) => onUpdate({ qualification: next })} />
+          ) : (
+            <>
+              <Fold title="Details" boxed>
+                <dl className="field-grid">
+                  {shown.map((f) => <FieldRow key={f.label} label={f.label}>{f.value}</FieldRow>)}
+                </dl>
+              </Fold>
+    
+              {empty.length > 0 && (
+                <Fold title="More fields" boxed open={false} aside={empty.join(', ')}>
+                  <dl className="field-grid">
+                    {empty.map((label) => (
+                      <FieldRow key={label} label={label} editable>
+                        <span className="cell-dash">None</span>
+                      </FieldRow>
+                    ))}
+                  </dl>
+                </Fold>
+              )}
+    
+              <Fold title="Segments" boxed>
+                <dl className="field-grid">
+                  {/* Read-only here: segments aren't edited or added from the respondent panel */}
+                  {segmentFields(r).map((f) => <FieldRow key={f.label} label={f.label} title={f.title}>{f.value}</FieldRow>)}
+                </dl>
+              </Fold>
+    
+              <Fold title="Sessions and activities" boxed>
+                <ul className="work-list">
+                  {METHODS.map((m) => <WorkItem key={m.key} label={m.label} m={r[m.key]} kind={m.key} />)}
+                </ul>
+              </Fold>
+    
+              <div className="glance-group">
+                <Glance title="Tech check" summary={<StatusTag status={r.tech === '—' ? 'Not needed' : r.tech} />}>
+                  <p>{techResult(r.tech)}</p>
+                </Glance>
+                <Glance title="Consent form" summary={<StatusTag status={r.consent} />}>
+                  <p>{r.consent === 'Signed' ? 'Signed Oct 3' : 'Not signed yet'}</p>
+                  {r.consent === 'Signed' && <a href="#consent-form">View submitted form</a>}
+                </Glance>
+              </div>
+    
+              <div className="detail-dates">
+                <span>{addedNote(r)}</span>
+                {r.lastActivity && <span>Last activity {shortDate(r.lastActivity)}</span>}
+              </div>
+            </>
           )}
-
-          <Fold title="Segments" boxed>
-            <dl className="field-grid">
-              {/* Read-only here: segments aren't edited or added from the respondent panel */}
-              {segmentFields(r).map((f) => <FieldRow key={f.label} label={f.label} title={f.title}>{f.value}</FieldRow>)}
-            </dl>
-          </Fold>
-
-          <Fold title="Sessions and activities" boxed>
-            <ul className="work-list">
-              {METHODS.map((m) => <WorkItem key={m.key} label={m.label} m={r[m.key]} kind={m.key} />)}
-            </ul>
-          </Fold>
-
-          <div className="glance-group">
-            <Glance title="Tech check" summary={<StatusTag status={r.tech === '—' ? 'Not needed' : r.tech} />}>
-              <p>{techResult(r.tech)}</p>
-            </Glance>
-            <Glance title="Consent form" summary={<StatusTag status={r.consent} />}>
-              <p>{r.consent === 'Signed' ? 'Signed Oct 3' : 'Not signed yet'}</p>
-              {r.consent === 'Signed' && <a href="#consent-form">View submitted form</a>}
-            </Glance>
-          </div>
-
-          <div className="detail-dates">
-            <span>{addedNote(r)}</span>
-            {r.lastActivity && <span>Last activity {shortDate(r.lastActivity)}</span>}
-          </div>
         </div>
       </div>
 

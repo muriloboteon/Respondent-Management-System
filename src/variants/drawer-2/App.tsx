@@ -619,6 +619,7 @@ export function App() {
               onToggleExpand={() => setDetailExpanded(!detailExpanded)}
               onClose={closeDetail}
               onRemove={() => askRemove([selected.id])}
+              onUpdate={(patch) => setData((prev) => prev.map((r) => (r.id === selected.id ? { ...r, ...patch } : r)))}
             />
           )}
         </div>

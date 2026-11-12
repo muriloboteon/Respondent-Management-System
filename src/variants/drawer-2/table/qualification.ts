@@ -1,4 +1,5 @@
 import type { Respondent } from '@data/respondents'
+import { screenerResponse } from './screener'
 
 export const QUALIFICATIONS = ['Qualified', 'Disqualified'] as const
 export type Qualification = (typeof QUALIFICATIONS)[number]
@@ -15,10 +16,12 @@ declare module '@data/respondents' {
   }
 }
 
-/** Sample screener results: these respondents were screened out, everyone else qualified. */
-const DISQUALIFIED = new Set(['r4', 'r11', 'r20', 'r29'])
+/** The result of the sample screener (see screener.ts), before anyone changes it by hand. */
+function screenerQualification(r: Respondent): Qualification {
+  return screenerResponse(r).qualified ? 'Qualified' : 'Disqualified'
+}
 
 /** Whether the respondent passed the screener, or the status someone set by hand. */
 export function qualification(r: Respondent): Qualification {
-  return r.qualification ?? (DISQUALIFIED.has(r.id) ? 'Disqualified' : 'Qualified')
+  return r.qualification ?? screenerQualification(r)
 }
