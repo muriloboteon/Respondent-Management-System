@@ -56,6 +56,21 @@ function fullOrder(order: ColumnOrderState) {
 }
 
 /**
+ * Columns added after people could save a column order, with the column each one follows. A saved
+ * order without them would draw them last; they go in their place instead.
+ */
+const ADDED_COLUMNS: Array<[id: string, after: string]> = [['qualification', 'respondent']]
+
+function withAddedColumns(order: string[]) {
+  const out = [...order]
+  for (const [id, after] of ADDED_COLUMNS) {
+    if (out.includes(id)) continue
+    out.splice(out.indexOf(after) + 1, 0, id)
+  }
+  return out
+}
+
+/**
  * What the setup looks like, so two states that draw the same table compare equal: filters without
  * ids or value order, hidden columns as a set, the order of the unpinned columns (pinned ones follow
  * the pinning), and the sort.
@@ -139,7 +154,9 @@ export function parseViewState(v: unknown): ViewState | null {
       if (KNOWN_COLUMNS.has(id) && typeof shown === 'boolean') columnVisibility[id] = shown
     }
   }
-  const columnOrder = isStringList(v.columnOrder) ? v.columnOrder.filter((id) => KNOWN_COLUMNS.has(id)) : []
+  // An empty order is the default one; a stored one gets the columns added since in their place.
+  const stored = isStringList(v.columnOrder) ? v.columnOrder.filter((id) => KNOWN_COLUMNS.has(id)) : []
+  const columnOrder = stored.length ? withAddedColumns(stored) : []
   const pinning = isObject(v.columnPinning) && isStringList(v.columnPinning.start) ? v.columnPinning.start.filter((id) => KNOWN_COLUMNS.has(id)) : []
   const columnPinning = { start: ['respondent', ...pinning.filter((id) => id !== 'respondent')], end: [] }
   const sorting = Array.isArray(v.sorting)

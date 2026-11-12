@@ -170,7 +170,9 @@ term('source', 'Spreadsheet paste', 'spreadsheets?(?: paste)?|pasted|excel')
 for (const [tz] of getProperty('timezone').options) {
   term('timezone', tz, `${esc(tz.toLowerCase())}|${esc(tz.split('/').pop()!.replace(/_/g, ' ').toLowerCase())}`)
 }
-term('role', 'Main', 'main (?:role|respondents?|participants?)|as main|role main')
+term('qualification', 'Qualified', 'qualified|passed (?:the )?screener')
+term('qualification', 'Disqualified', 'disqualified|not qualified|unqualified|screened out|failed (?:the )?screener')
+term('role', 'Main','main (?:role|respondents?|participants?)|as main|role main')
 term('role', 'Backup', 'backups?(?: role| respondents?| participants?)?|as backup')
 const SIGNED: Target = { prop: 'consent', values: ['Signed'] }
 const NOT_SIGNED: Target = { prop: 'consent', values: ['Not signed'] }
@@ -207,6 +209,7 @@ TERMS.push(
 /** Names of properties: they place values that fit more than one, and say which filter to remove. */
 const ALIASES: Array<[string, RegExp]> = (
   [
+    ['qualification', 'qualifications?|screener(?: results?)?'],
     ['interview', 'interviews?|sessions?'],
     ['role', 'roles?'],
     ['live', 'async(?: activit(?:y|ies))?|self[- ]?captures?|diar(?:y|ies)'],

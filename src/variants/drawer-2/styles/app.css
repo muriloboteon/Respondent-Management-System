@@ -154,6 +154,7 @@ svg.icon-sm { width: 12px; height: 12px; }
 .tag-mid .dot { background: var(--orchid-500); }
 .tag-warn { background: var(--warning-soft); color: var(--warning-soft-fg); border-color: var(--warning-soft-border); }
 .tag-warn .dot { background: var(--dandelion-500); }
+.tag-danger { background: var(--destructive-soft); color: var(--destructive-soft-fg); border-color: var(--destructive-soft-border); }
 .tag-na { background: transparent; color: var(--foreground-secondary-muted); }
 .tag-na .dot { background: var(--foreground-input-muted); }
 .tag-feature { background: var(--primary-soft); color: var(--primary-soft-fg); border-color: var(--primary-soft-border); }

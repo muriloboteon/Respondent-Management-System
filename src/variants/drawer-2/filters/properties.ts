@@ -9,6 +9,7 @@ import {
   sourceLabel,
   type Respondent,
 } from '@data/respondents'
+import { QUALIFICATIONS, qualification } from '../table/qualification'
 
 /* ---------- Properties people can filter by ---------- */
 
@@ -54,6 +55,7 @@ const contact = (r: Respondent, field: 'email' | 'phone') => (r.src === 'rio' ||
 /** The table's columns, in the table's order and with the same names, plus the dates a respondent carries. */
 export const PROPERTIES: PropertyDef[] = [
   { id: 'name', label: 'Respondent', type: 'text', category: 'respondent', column: 'respondent', options: [], get: (r) => r.name },
+  { id: 'qualification', label: 'Qualification', type: 'single', category: 'respondent', column: 'qualification', options: opts(...QUALIFICATIONS), get: (r) => qualification(r) },
   { id: 'interview', label: 'Assign to Interview', type: 'single', category: 'respondent', column: 'interview', options: opts(...INTERVIEW_SESSIONS.map((s) => s.name)), optional: true, get: (r) => interviewSession(r)?.name },
   { id: 'role', label: 'Role', type: 'single', category: 'respondent', column: 'role', options: opts(...INTERVIEW_ROLES), optional: true, get: (r) => r.role },
   { id: 'live', label: 'Async activities', type: 'single', category: 'respondent', column: 'live', options: opts('Completed', 'Not completed'), get: (r) => r.liveDoc },

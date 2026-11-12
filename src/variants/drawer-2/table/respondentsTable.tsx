@@ -40,6 +40,7 @@ import {
 } from '@data/respondents'
 import { allTimezones, timezoneDescription, timezoneInfo, timezoneSearchText } from '@data/timezones'
 import { matchesFilters, type Filters } from '../filters/filters'
+import { QUALIFICATIONS, qualification, type Qualification } from './qualification'
 
 export interface RespondentColumnMeta {
   kind: 'int' | 'std' | 'core' | 'seg'
@@ -371,6 +372,22 @@ function InterviewCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }
   )
 }
 
+/** Screener result, changed from the cell's menu. Always one of the two: there is no "Not set". */
+function QualificationCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
+  const value = qualification(r)
+  return (
+    <EditableOptions
+      label={`Qualification for ${r.name}`}
+      anchorKey={`cell:${r.id}:qualification`}
+      value={[value]}
+      options={QUALIFICATIONS}
+      onCommit={([next]) => next && meta.onUpdate(r.id, { qualification: next as Qualification })}
+    >
+      <Tag variant={value === 'Qualified' ? 'ok' : 'danger'}>{value}</Tag>
+    </EditableOptions>
+  )
+}
+
 /** Timezone: IANA ID with today's UTC offset; the menu searches every IANA zone. */
 function TimezoneCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
   const tz = r.timezone ? timezoneInfo(r.timezone) : undefined
@@ -449,6 +466,15 @@ export const columns = helper.columns([
     maxSize: 560,
     meta: { kind: 'core' },
     cell: ({ row, table }) => <RespondentCell row={row} meta={table.options.meta!} />,
+  }),
+  // Screener result: a green tag for qualified respondents, red for disqualified ones.
+  helper.accessor((r) => qualification(r), {
+    id: 'qualification',
+    header: 'Qualification',
+    sortFn: byText,
+    size: 150,
+    meta: { kind: 'int' },
+    cell: ({ row, table }) => <QualificationCell r={row.original} meta={table.options.meta!} />,
   }),
   helper.accessor((r) => interviewSession(r)?.name, {
     id: 'interview',

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { tone } from '@data/respondents'
 
-type Variant = 'default' | 'outline' | 'feature' | 'warn' | 'more'
+type Variant = 'default' | 'outline' | 'feature' | 'ok' | 'warn' | 'danger' | 'more'
 
 /** Discuss DS tag (soft pattern). */
 export function Tag({ variant = 'default', large = false, title, children }: { variant?: Variant; large?: boolean; title?: string; children: ReactNode }) {
