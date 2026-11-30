@@ -1,5 +1,5 @@
 import { TODAY, type Respondent } from '@data/respondents'
-import { NOT_SET, choicesFor, getProperty, type PropType, type PropertyDef } from './properties'
+import { NOT_SET, choicesFor, getProperty, type PropType } from './properties'
 
 /* ---------- Model: one chip per property, every chip must hold (AND) ---------- */
 
@@ -63,7 +63,8 @@ export function withMode(c: Condition, mode: Mode): Condition {
   return { ...c, mode, values: keep ? c.values : startValues(mode) }
 }
 
-const cloneCondition = (c: Condition): Condition => ({ ...c, id: newId(), values: [...c.values] })
+/** A copy with a new id: stored or saved filters always get fresh ids when applied. */
+export const cloneCondition = (c: Condition): Condition => ({ ...c, id: newId(), values: [...c.values] })
 
 /** Adds a condition, or replaces the one already on its property (one chip per property). */
 export function applyCondition(conditions: Condition[], next: Condition): Condition[] {
@@ -134,22 +135,6 @@ export function matchesFilters(r: Respondent, f: Filters): boolean {
   return matchesConditions(r, f.conditions)
 }
 
-/**
- * What "Filter by …" offers on a cell: the cell's own values as [value, label] (each tag of a
- * multi-value cell, "Not set" for an empty one). Dates aren't table cells.
- */
-export function cellFilterValues(prop: PropertyDef, r: Respondent): Array<[string, string]> {
-  const raw = prop.get(r)
-  if (prop.type === 'text') return typeof raw === 'string' && raw ? [[raw, raw]] : []
-  if (prop.type === 'date') return []
-  const choices = choicesFor(prop)
-  const label = (v: string) => choices.find((o) => o[0] === v)?.[1] ?? v
-  if (prop.type === 'boolean') return [[String(Boolean(raw)), label(String(Boolean(raw)))]]
-  const have = Array.isArray(raw) ? raw : raw === undefined || raw === '' ? [] : [String(raw)]
-  if (!have.length) return prop.optional ? [[NOT_SET, 'Not set']] : []
-  return have.map((v) => [v, label(v)])
-}
-
 /* ---------- Labels (chips) ---------- */
 
 export interface ChipSummary {
@@ -184,6 +169,20 @@ export function summarize(c: Condition): ChipSummary {
   return { prop: prop.label, op, val }
 }
 
+/**
+ * A filter chip's parts: one value and how many more ("Country: Brazil +2"), so a chip stays short
+ * however many values it holds; `full` reads out every value (tooltip and screen readers).
+ */
+export function chipParts(c: Condition): ChipSummary & { more: number; full: string } {
+  const s = summarize(c)
+  const prop = getProperty(c.prop)
+  const head = s.op ? `${s.prop} ${s.op}` : `${s.prop}:`
+  if (prop.type === 'text' || prop.type === 'date') return { ...s, more: 0, full: `${head} ${s.val}` }
+  const choices = choicesFor(prop)
+  const names = c.values.map((v) => choices.find((o) => o[0] === v)?.[1] ?? v)
+  return { ...s, val: names[0] ?? '', more: Math.max(0, names.length - 1), full: `${head} ${names.join(', ')}` }
+}
+
 /* ---------- Saved views ---------- */
 
 export type ViewId = 'all' | 'attention' | 'live' | 'uk'
@@ -203,6 +202,15 @@ export function viewConditions(view: ViewId): Condition[] {
 /** Compares what the filters do, ignoring ids, value order and chips still without values. */
 function signature(conditions: Condition[]) {
   return JSON.stringify(activeConditions(conditions).map((c) => [c.prop, c.mode, [...c.values].sort()]))
+}
+
+/** Like `signature`, also ignoring the order of the chips (one chip per property). */
+export function conditionsKey(conditions: Condition[]) {
+  return JSON.stringify(
+    activeConditions(conditions)
+      .map((c) => [c.prop, c.mode, [...c.values].sort()] as const)
+      .sort((a, b) => a[0].localeCompare(b[0])),
+  )
 }
 
 /* ---------- Metrics (the strip above the table) ---------- */

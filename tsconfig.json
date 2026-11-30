@@ -23,9 +23,6 @@
     "paths": {
       "@data/*": [
         "./src/data/*"
-      ],
-      "@prototype/*": [
-        "./src/prototype/*"
       ]
     }
   },

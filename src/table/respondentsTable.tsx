@@ -25,12 +25,10 @@ import { TagList } from '../components/TagList'
 import { IconButton, IconLabel } from '../components/Tooltip'
 import {
   INTERVIEW_ROLES,
-  INTERVIEW_SESSIONS,
   SEGMENTS,
   SORT_ORDER,
   canEditContact,
   initialsFor,
-  interviewSession,
   limitPII,
   priorInterviewDate,
   selfCaptures,
@@ -40,6 +38,8 @@ import {
 } from '@data/respondents'
 import { allTimezones, timezoneDescription, timezoneInfo, timezoneSearchText } from '@data/timezones'
 import { matchesFilters, type Filters } from '../filters/filters'
+import { QUALIFICATIONS, qualification, type Qualification } from './qualification'
+import { respondentAudienceNames } from './audienceMembership'
 
 export interface RespondentColumnMeta {
   kind: 'int' | 'std' | 'core' | 'seg'
@@ -49,8 +49,8 @@ export interface RespondentColumnMeta {
   pii?: boolean
 }
 
-/** The open menu: a row's actions, a column's options, or a cell's "Filter by" (row id plus column id). */
-export type MenuState = { type: 'row' | 'col'; id: string } | { type: 'cell'; id: string; col: string } | null
+/** The open menu: a row's actions or a column's options. */
+export type MenuState = { type: 'row' | 'col'; id: string } | null
 
 /** What a respondent's row can open in a dialog: the self captures list, or the tech check. */
 export type RecordingKind = 'self' | 'tech'
@@ -69,8 +69,6 @@ export interface RespondentTableMeta {
   onRenameStarted: () => void
   onOpen: (id: string) => void
   onToggleMenu: (menu: NonNullable<MenuState>) => void
-  /** Right-click on a cell: opens its "Filter by" menu; false when the cell has nothing to filter by. */
-  onCellMenu: (rowId: string, columnId: string) => boolean
   /** Saves an inline cell edit. */
   onUpdate: (id: string, patch: Partial<Respondent>) => void
   /** Opens a respondent's self captures list or tech check dialog. */
@@ -340,37 +338,28 @@ function ContactCell({ r, field, shown, meta }: { r: Respondent; field: 'email' 
   )
 }
 
-/** Assigned live interview session: picked from the project's sessions, with its date and ID. */
-function InterviewCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
-  const session = interviewSession(r)
-  const byName = (name: string) => INTERVIEW_SESSIONS.find((s) => s.name === name)
+/** Screener result, changed from the cell's menu. Always one of the two: there is no "Not set". */
+function QualificationCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
+  const value = qualification(r)
   return (
     <EditableOptions
-      label={`Interview for ${r.name}`}
-      anchorKey={`cell:${r.id}:interview`}
-      value={session ? [session.name] : []}
-      options={INTERVIEW_SESSIONS.map((s) => s.name)}
-      emptyLabel="Not assigned"
-      describe={(name) => {
-        const s = byName(name)!
-        return `${s.when} · ID ${s.id}`
-      }}
-      // A new assignment starts as Main unless a role is already set.
-      onCommit={([name]) => {
-        const next = name ? byName(name) : undefined
-        meta.onUpdate(r.id, next ? { interview: next.id, role: r.role ?? 'Main' } : { interview: undefined })
-      }}
+      label={`Qualification for ${r.name}`}
+      anchorKey={`cell:${r.id}:qualification`}
+      value={[value]}
+      options={QUALIFICATIONS}
+      onCommit={([next]) => next && meta.onUpdate(r.id, { qualification: next as Qualification })}
     >
-      {session ? (
-        <>
-          <span className="cell-main">{session.name}</span>
-          <span className="cell-sub">{session.when} · ID {session.id}</span>
-        </>
-      ) : (
-        <span className="cell-dash">—</span>
-      )}
+      <Tag variant={value === 'Qualified' ? 'ok' : 'danger'}>{value}</Tag>
     </EditableOptions>
   )
+}
+
+/**
+ * The audiences they are in. Set by each audience's criteria on the project overview, so it is
+ * read-only here: editing their segments moves them in or out.
+ */
+function AudienceCell({ r }: { r: Respondent }) {
+  return <SegmentCell values={respondentAudienceNames(r)} />
 }
 
 /** Timezone: IANA ID with today's UTC offset; the menu searches every IANA zone. */
@@ -399,7 +388,7 @@ function TimezoneCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta })
   )
 }
 
-/** Role in the interview: editable on every row, also before a session is assigned. */
+/** Role in the interview: editable on every row. */
 function RoleCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
   const values = r.role ? [r.role] : []
   return (
@@ -452,14 +441,23 @@ export const columns = helper.columns([
     meta: { kind: 'core' },
     cell: ({ row, table }) => <RespondentCell row={row} meta={table.options.meta!} />,
   }),
-  helper.accessor((r) => interviewSession(r)?.name, {
-    id: 'interview',
-    header: 'Assign to Interview',
+  // Screener result: a green tag for qualified respondents, red for disqualified ones.
+  helper.accessor((r) => qualification(r), {
+    id: 'qualification',
+    header: 'Qualification',
     sortFn: byText,
-    size: 280,
-    minSize: 160,
+    size: 150,
     meta: { kind: 'int' },
-    cell: ({ row, table }) => <InterviewCell r={row.original} meta={table.options.meta!} />,
+    cell: ({ row, table }) => <QualificationCell r={row.original} meta={table.options.meta!} />,
+  }),
+  // The project audiences they are in, by each audience's criteria (set on the project overview).
+  helper.accessor((r) => respondentAudienceNames(r).join(', '), {
+    id: 'audiences',
+    header: 'Audience',
+    sortFn: byText,
+    size: 230,
+    meta: { kind: 'int' },
+    cell: ({ row }) => <AudienceCell r={row.original} />,
   }),
   helper.accessor((r) => r.role, {
     id: 'role',

@@ -2,7 +2,7 @@ import type { ColumnSizingState } from '@tanstack/react-table'
 import { columns } from './respondentsTable'
 
 /** Bump the version when column ids or default widths change incompatibly. */
-const STORAGE_KEY = 'respondent-hub:column-sizing:v1'
+const STORAGE_KEY = 'respondent-hub:drawer-2:column-sizing:v1'
 type ColumnDefLike = { id?: string; columns?: readonly ColumnDefLike[] }
 /** Leaf ids, including the sub-columns of grouped headers such as "Segments". */
 const leafIds = (defs: readonly ColumnDefLike[]): string[] =>
@@ -17,6 +17,9 @@ function sameSizing(a: ColumnSizingState, b: ColumnSizingState) {
   const keys = Object.keys(a)
   return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k])
 }
+
+/** No column was resized (or the widths were reset). */
+export const isDefaultColumnSizing = (sizing: ColumnSizingState) => sameSizing(sizing, DEFAULT_COLUMN_SIZING)
 
 /** Saved widths for known columns, or the defaults when nothing valid is stored. */
 export function loadColumnSizing(): ColumnSizingState {

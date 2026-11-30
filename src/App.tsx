@@ -9,16 +9,26 @@ import {
   type SortingState,
 } from '@tanstack/react-table'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { navigateFromSidebar, useRoute } from './study/router'
+import { StudyApp } from './study/StudyApp'
+import { takeAudienceFilter } from './audience/gridLink'
+import { Toast, type ToastMessage } from './components/Toast'
+import { loadInitialSetup, useSavedViews } from './views/useSavedViews'
+import type { ViewState } from './views/views'
 import { DETAIL_MAX_W, DETAIL_MIN_W, DetailPanel } from './components/DetailPanel'
 import { Icon } from './components/Icon'
 import { PasteImportDialog } from './components/PasteImportDialog'
 import { FloatingMenu, type MenuItem } from './components/FloatingMenu'
 import { FILTER_DEFAULT_W, FILTER_MAX_W, FILTER_MIN_W, FilterPanel } from './components/FilterPanel'
-import { ListHeader, type Panel } from './components/ListHeader'
+import { ListHeader, type Tool } from './components/ListHeader'
+import { ColumnsPanel } from './components/ColumnsPanel'
+import { ViewsPanel } from './components/SavedViews'
+import { SidePanel } from './components/SidePanel'
 import { OrgRail } from './components/OrgRail'
 import { ProjectSidebar, ProjectSidebarToggle } from './components/ProjectSidebar'
 import { RespondentsTable } from './components/RespondentsTable'
 import { RemoveConfirm } from './components/RemoveConfirm'
+import { BulkActions } from './components/BulkActions'
 import { SelfCaptureHistoryDialog } from './components/SelfCaptureHistoryDialog'
 import { TechCheckDialog } from './components/TechCheckDialog'
 import { ASSIGN_ITEMS, SEGMENT_ITEMS } from './components/respondentActions'
@@ -26,21 +36,19 @@ import { TOTAL_RESPONDENTS, projectCount, respondents, type Respondent } from '@
 import {
   EMPTY_FILTERS,
   activeMetric,
-  applyCondition,
-  cellFilterValues,
+  matchesConditions,
   matchesFilters,
   metricConditions,
-  newCondition,
-  viewConditions,
   type Filters,
-  type ViewId,
 } from './filters/filters'
 import { propertyForColumn } from './filters/properties'
+import { applyInterpretation, changesSomething, interpret, interpretationNotes, type AiNote } from './filters/aiFilters'
+import type { AiFailure } from './components/AiSearch'
 import { MetricStrip } from './components/MetricStrip'
 import { useMediaQuery } from './hooks/useMediaQuery'
 import { useStoredState } from './hooks/useStoredState'
 import { moveColumn, shownNeighbour } from './table/columnOrder'
-import { loadColumnSizing, saveColumnSizing } from './table/columnSizingStorage'
+import { DEFAULT_COLUMN_SIZING, isDefaultColumnSizing, loadColumnSizing, saveColumnSizing } from './table/columnSizingStorage'
 import {
   PINNED_WIDTH_SHARE,
   columns,
@@ -50,9 +58,6 @@ import {
   type RecordingKind,
 } from './table/respondentsTable'
 
-const DEFAULT_SORTING: SortingState = [{ id: 'respondent', desc: false }]
-/** Respondent is always pinned first; people can pin more columns after it from the column menu. */
-const DEFAULT_COLUMN_PINNING: ColumnPinningState = { start: ['respondent'], end: [] }
 /** Paste-from-spreadsheet import (button and page-wide paste); hidden for now. */
 const PASTE_IMPORT_ENABLED = false
 
@@ -63,11 +68,7 @@ function isEditableTarget(target: EventTarget | null) {
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean'
-const isIdList = (v: unknown): v is string[] => Array.isArray(v) && v.every((id) => typeof id === 'string')
-const isColumnPinning = (v: unknown): v is ColumnPinningState => {
-  const p = v as ColumnPinningState | null
-  return typeof p === 'object' && p !== null && isIdList(p.start) && isIdList(p.end) && p.start[0] === 'respondent'
-}
+const fmtCount = (n: number) => n.toLocaleString('en-US')
 /** Width of the left navigation (org rail, plus the project sidebar when open); matches --nav-w in app.css. */
 const navWidth = (projectNavOpen: boolean) => 72 + (projectNavOpen ? 240 : 0)
 /** Keeps a docked panel within its limits and leaves room for the table beside the left navigation. */
@@ -76,22 +77,89 @@ const clampPanelWidth = (w: number, min: number, max: number, projectNavOpen: bo
 const clampDetailWidth = (w: number, projectNavOpen: boolean) => clampPanelWidth(w, DETAIL_MIN_W, DETAIL_MAX_W, projectNavOpen)
 const clampFilterWidth = (w: number, projectNavOpen: boolean) => clampPanelWidth(w, FILTER_MIN_W, FILTER_MAX_W, projectNavOpen)
 
+/**
+ * The page follows the hash (study/router.ts): Overview has its own pages, and
+ * everything else is the Respondents page as it was.
+ */
 export function App() {
+  const route = useRoute()
+  return route.name === 'respondents' ? (
+    <RespondentsPage />
+  ) : (
+    <StudyApp route={route} />
+  )
+}
+
+function RespondentsPage() {
   const [data, setData] = useState<Respondent[]>(respondents)
   const [newIds, setNewIds] = useState<ReadonlySet<string>>(() => new Set())
   /** Clipboard text for the paste dialog: null when closed, '' when opened from the button. */
   const [pasteText, setPasteText] = useState<string | null>(null)
   const [lastAdded, setLastAdded] = useState<{ ids: string[]; hidden: number } | null>(null)
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
-  const [view, setView] = useState<ViewId>('all')
+  /** The view open when the page was left, or "All respondents" as the user last left it. */
+  const [initialSetup] = useState(loadInitialSetup)
+  // "View in grid" on the overview's audiences opens the grid filtered to that audience, with its column shown.
+  const [audienceFilter] = useState(takeAudienceFilter)
+  const [filters, setFilters] = useState<Filters>({ query: '', conditions: audienceFilter ? [audienceFilter] : initialSetup.state.conditions })
   /** The table is scrolled away from its top, so the metric strip condenses. */
   const [tableScrolled, setTableScrolled] = useState(false)
-  const [sorting, setSorting] = useState<SortingState>(DEFAULT_SORTING)
-  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({})
+  // Filters, sorting, visible columns, order and pinning make up a view (see views/views.ts);
+  // column widths are remembered on their own and never need a Save.
+  const [sorting, setSorting] = useState<SortingState>(initialSetup.state.sorting)
+  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>(() =>
+    audienceFilter ? { ...initialSetup.state.columnVisibility, audiences: true } : initialSetup.state.columnVisibility,
+  )
   const [columnSizing, setColumnSizing] = useState<ColumnSizingState>(loadColumnSizing)
-  const [columnPinning, setColumnPinning] = useStoredState('respondent-hub:column-pinning', DEFAULT_COLUMN_PINNING, isColumnPinning)
+  /** Respondent is always pinned first; people can pin more columns after it from the column menu. */
+  const [columnPinning, setColumnPinning] = useState<ColumnPinningState>(initialSetup.state.columnPinning)
   /** Empty keeps the definition order; ids no longer in the table are skipped and new columns go last. */
-  const [columnOrder, setColumnOrder] = useStoredState<ColumnOrderState>('respondent-hub:column-order', [], isIdList)
+  const [columnOrder, setColumnOrder] = useState<ColumnOrderState>(initialSetup.state.columnOrder)
+  const [toast, setToast] = useState<ToastMessage | null>(null)
+  const notify = (text: string, action?: ToastMessage['action']) => setToast({ id: Date.now(), text, action })
+  /** "Filter with AI" is reading a description (simulated, see filters/aiFilters). */
+  const [aiBusy, setAiBusy] = useState(false)
+  /** The last description gave no filters (explained under the search field). */
+  const [aiFailure, setAiFailure] = useState<AiFailure | null>(null)
+  /** What the AI couldn't use from the last description it applied (note chips). */
+  const [aiNotes, setAiNotes] = useState<AiNote[]>([])
+  const filtersRef = useRef(filters)
+  filtersRef.current = filters
+  /**
+   * Turns a description into filters over the current ones (a property already filtered is
+   * replaced) and clears the search; the new chips are the confirmation, and what it couldn't use
+   * follows them as note chips. When nothing in it maps to a filter, the text stays in the search
+   * as typed and the search explains under the field.
+   */
+  const askAi = (prompt: string) => {
+    setAiBusy(true)
+    setAiFailure(null)
+    // Stands in for the model's round trip.
+    window.setTimeout(() => {
+      setAiBusy(false)
+      const result = interpret(prompt)
+      if (!changesSomething(result)) {
+        setAiFailure({ prompt, ambiguous: result.ambiguous })
+        return
+      }
+      setFilters({ query: '', conditions: applyInterpretation(filtersRef.current.conditions, result) })
+      setAiNotes(interpretationNotes(result))
+    }, 700)
+  }
+  const currentView: ViewState = { conditions: filters.conditions, columnVisibility, columnOrder, columnPinning, sorting }
+  const views = useSavedViews({
+    initial: initialSetup,
+    current: currentView,
+    apply: (s) => {
+      setFilters({ query: '', conditions: s.conditions })
+      setSorting(s.sorting)
+      setColumnVisibility(s.columnVisibility)
+      setColumnOrder(s.columnOrder)
+      setColumnPinning(s.columnPinning)
+    },
+    // Respondents in the whole project a setup's filters show (the search is not part of a view).
+    count: (s) => projectCount(data.filter((r) => matchesConditions(r, s.conditions)).length, data.length, total),
+    notify,
+  })
   /** Visible width of the table's scroll area; caps how much of it pinned columns may take. */
   const [tableWidth, setTableWidth] = useState(0)
   const pinLimit = tableWidth * PINNED_WIDTH_SHARE
@@ -100,16 +168,17 @@ export function App() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   /** The detail is shown as a centered modal instead of the side panel. */
   const [detailExpanded, setDetailExpanded] = useState(false)
-  const [detailWidth, setDetailWidth] = useStoredState('respondent-hub:detail-width', 440, isNumber)
-  const [filterWidth, setFilterWidth] = useStoredState('respondent-hub:filter-width', FILTER_DEFAULT_W, isNumber)
-  const [projectNavOpen, setProjectNavOpen] = useStoredState('respondent-hub:project-nav-open', true, isBoolean)
-  const [panel, setPanel] = useState<Panel>(null)
+  const [detailWidth, setDetailWidth] = useStoredState('respondent-hub:drawer-2:detail-width', 440, isNumber)
+  const [filterWidth, setFilterWidth] = useStoredState('respondent-hub:drawer-2:filter-width', FILTER_DEFAULT_W, isNumber)
+  const [projectNavOpen, setProjectNavOpen] = useStoredState('respondent-hub:drawer-2:project-nav-open', true, isBoolean)
   const [menu, setMenu] = useState<MenuState>(null)
   /**
    * The filters drawer, in the detail panel's place (null when closed). `prop` is the section to
    * open and scroll to (a chip, a column's "Filter…"); a new `seq` asks again while it's open.
    */
   const [filterPanel, setFilterPanel] = useState<{ prop: string | null; seq: number } | null>(null)
+  /** The Views or Columns side panel, also in the detail panel's place (null when closed). */
+  const [tool, setTool] = useState<Tool | null>(null)
   /** A row whose name should turn into a text field ("Rename" in the row menu). */
   const [renamingId, setRenamingId] = useState<string | null>(null)
   /** The "more actions" menu next to Upload Respondents. */
@@ -123,9 +192,10 @@ export function App() {
   const isWide = useMediaQuery('(min-width: 1280px)')
   const closeBtn = useRef<HTMLButtonElement>(null)
 
-  // The respondent detail and the filters share the side panel: opening one closes the other.
+  // The respondent detail, the filters, Views and Columns share the side panel: opening one closes the others.
   const openDetail = (id: string) => {
     setFilterPanel(null)
+    setTool(null)
     setSelectedId(id)
     setDrawerOpen(true)
     setMenu(null)
@@ -142,14 +212,27 @@ export function App() {
     setDrawerOpen(false)
     setDetailExpanded(false)
     setMenu(null)
-    setPanel(null)
+    setTool(null)
     setFilterPanel((cur) => ({ prop, seq: (cur?.seq ?? 0) + 1 }))
   }
   const closeFilters = () => {
     setFilterPanel(null)
     requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-filters-toggle]')?.focus())
   }
-  const closeSidePanel = () => (filterPanel ? closeFilters() : closeDetail())
+  const openTool = (next: Tool) => {
+    setSelectedId(null)
+    setDrawerOpen(false)
+    setDetailExpanded(false)
+    setMenu(null)
+    setFilterPanel(null)
+    setTool(next)
+  }
+  const closeTool = () => {
+    const was = tool
+    setTool(null)
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-tool="${was}"]`)?.focus())
+  }
+  const closeSidePanel = () => (filterPanel ? closeFilters() : tool ? closeTool() : closeDetail())
 
   const table = useTable({
     features,
@@ -186,16 +269,7 @@ export function App() {
       onRenameStarted: () => setRenamingId(null),
       onOpen: openDetail,
       onToggleMenu: (next) => {
-        setPanel(null)
         setMenu((cur) => (cur && cur.type === next.type && cur.id === next.id ? null : next))
-      },
-      onCellMenu: (rowId, columnId) => {
-        const prop = propertyForColumn(columnId)
-        const r = data.find((x) => x.id === rowId)
-        if (!prop || !r || !cellFilterValues(prop, r).length) return false
-        setPanel(null)
-        setMenu({ type: 'cell', id: rowId, col: columnId })
-        return true
       },
       onUpdate: (id, patch) => setData((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r))),
       onPlay: (id, kind) => {
@@ -220,7 +294,6 @@ export function App() {
       // Only multi-cell selections (tabs or line breaks); a single copied value pastes normally.
       if (!/[\t\n]/.test(text.trim())) return
       e.preventDefault()
-      setPanel(null)
       setMenu(null)
       setPasteText(text)
     }
@@ -262,14 +335,16 @@ export function App() {
 
   const selected = data.find((r) => r.id === selectedId) ?? null
   const filtersOpen = filterPanel !== null
+  /** Filters, Views or Columns fills the side panel (they share the filters drawer's width). */
+  const toolOpen = filtersOpen || tool !== null
   /** On narrow screens the side panel slides over the table. */
   const asDialog = !isWide
   /** Expanded: the detail opens as a centered modal at any width. */
   const modalOpen = selected !== null && detailExpanded
-  const drawerOverlay = asDialog && (filtersOpen || (selected !== null && drawerOpen && !detailExpanded))
+  const drawerOverlay = asDialog && (toolOpen || (selected !== null && drawerOpen && !detailExpanded))
   const overlayOpen = drawerOverlay || modalOpen
-  const docked = !asDialog && (filtersOpen || (selected !== null && !detailExpanded))
-  const panelWidth = filtersOpen ? clampFilterWidth(filterWidth, projectNavOpen) : clampDetailWidth(detailWidth, projectNavOpen)
+  const docked = !asDialog && (toolOpen || (selected !== null && !detailExpanded))
+  const panelWidth = toolOpen ? clampFilterWidth(filterWidth, projectNavOpen) : clampDetailWidth(detailWidth, projectNavOpen)
 
   // Previous / next follow the table's current order (sorting and filters).
   const order = table.getRowModel().rows.map((row) => row.id)
@@ -286,11 +361,13 @@ export function App() {
       e.key === 'Escape' && !document.querySelector('dialog[open], .menu') && closeSidePanel()
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [overlayOpen, filtersOpen])
+  }, [overlayOpen, filtersOpen, tool])
 
   const pickedCount = data.filter((r) => rowSelection[r.id]).length
   const total = TOTAL_RESPONDENTS + data.length - respondents.length
-  const metric = activeMetric(view, filters)
+  const metric = activeMetric('all', filters)
+  /** Respondents the filters and search leave, scaled from the loaded sample to the whole project. */
+  const shownCount = projectCount(table.getFilteredRowModel().rows.length, data.length, total)
 
   let menuNode = null
   if (menu?.type === 'col') {
@@ -336,12 +413,25 @@ export function App() {
       }
       groups.push([
         ...(column.getCanHide() ? [{ label: 'Hide column', icon: 'eyeSlash', onSelect: () => column.toggleVisibility(false) } as const] : []),
-        // The Columns panel lives in the list header; its button opens it.
+        // Opens the Columns side panel (the Columns button in the list header does the same).
         {
           label: 'Manage columns',
           icon: 'columns',
-          onSelect: () => document.querySelector<HTMLButtonElement>('[aria-controls="panel-cols"]')?.click(),
+          onSelect: () => openTool('columns'),
         },
+        // Widths are remembered per user without a Save; only offered once a column was resized.
+        ...(isDefaultColumnSizing(columnSizing)
+          ? []
+          : [
+              {
+                label: 'Reset column widths',
+                icon: 'arrowCounterClockwise',
+                onSelect: () => {
+                  setColumnSizing(DEFAULT_COLUMN_SIZING)
+                  notify('Column widths reset')
+                },
+              } as const,
+            ]),
       ])
       const items = groups.flatMap((group, g) => group.map((item, i) => ({ ...item, separatorBefore: g > 0 && i === 0 })))
       menuNode = (
@@ -375,47 +465,18 @@ export function App() {
         />
       )
     }
-  } else if (menu?.type === 'cell') {
-    // Right-click (or the menu key) on a cell: filter by its value, or leave it out, in one step.
-    const r = data.find((x) => x.id === menu.id)
-    const prop = propertyForColumn(menu.col)
-    if (r && prop) {
-      const text = prop.type === 'text'
-      const filterBy = (value: string, exclude: boolean) =>
-        setFilters((prev) => ({
-          ...prev,
-          conditions: applyCondition(prev.conditions, newCondition(prop.id, [value], text ? (exclude ? 'not_contains' : 'contains') : exclude ? 'is_not' : 'is')),
-        }))
-      // A multi-value cell offers its first tags.
-      const items: MenuItem[] = cellFilterValues(prop, r)
-        .slice(0, 3)
-        .flatMap(([value, label], i) => [
-          { label: `Filter by “${label}”`, icon: 'funnel', separatorBefore: i > 0, onSelect: () => filterBy(value, false) },
-          { label: `Exclude “${label}”`, icon: 'eyeSlash', onSelect: () => filterBy(value, true) },
-        ])
-      menuNode = (
-        <FloatingMenu
-          anchorKey={`ctx:${r.id}:${menu.col}`}
-          label={`Filter by this ${prop.label} value`}
-          align="start"
-          width={240}
-          onClose={() => setMenu(null)}
-          items={items}
-        />
-      )
-    }
   }
 
   return (
     <div
-      className={[drawerOverlay && 'is-drawer-open', modalOpen && 'is-detail-modal', docked && 'is-docked', panel && 'panel-open', projectNavOpen && 'is-project-nav-open',
+      className={[drawerOverlay && 'is-drawer-open', modalOpen && 'is-detail-modal', docked && 'is-docked', projectNavOpen && 'is-project-nav-open',
         tableScrolled && 'metrics-condensed']
         .filter(Boolean)
         .join(' ')}
       style={{ '--detail-w': `${panelWidth}px` } as CSSProperties}
     >
       <OrgRail />
-      <ProjectSidebar hidden={!projectNavOpen} current={{ section: 'Fielding', item: 'Respondents' }} />
+      <ProjectSidebar hidden={!projectNavOpen} current={{ section: 'Fielding', item: 'Respondents' }} onNavigate={navigateFromSidebar} />
       <main className="page" id="respondents">
         <header className="page-head">
           <div className="title-group">
@@ -425,19 +486,17 @@ export function App() {
           <div className="page-actions">
             <button
               type="button"
-              className="btn btn-outline btn-icon"
+              className="btn btn-outline"
               data-menu-anchor="page:more"
-              aria-label="More actions"
-              title="More actions"
               aria-haspopup="menu"
               aria-expanded={pageMenuOpen}
               onClick={() => {
-                setPanel(null)
                 setMenu(null)
                 setPageMenuOpen(!pageMenuOpen)
               }}
             >
-              <Icon name="dotsVertical" />
+              More actions
+              <Icon name="caretDown" small />
             </button>
             <button type="button" className="btn btn-primary">
               <Icon name="upload" />
@@ -466,9 +525,8 @@ export function App() {
           active={metric}
           condensed={tableScrolled}
           onSelect={(id) => {
-            // Like a status tab: show "All respondents" with only this metric's filter;
-            // picking the active metric again goes back to everyone.
-            setView('all')
+            // Like a status tab: only this metric's filter; picking the active metric again goes
+            // back to everyone. The other parts of the open view stay as they are.
             setFilters({ query: '', conditions: metricConditions(metric === id ? 'all' : id) })
           }}
         />
@@ -479,21 +537,19 @@ export function App() {
               total={total}
               filters={filters}
               onFiltersChange={(patch) => setFilters((prev) => ({ ...prev, ...patch }))}
-              view={view}
-              onViewChange={(v) => {
-                setView(v)
-                setFilters({ query: '', conditions: viewConditions(v) })
-              }}
-              panel={panel}
-              onPanelChange={(p) => {
-                setMenu(null)
-                setPanel(p)
-              }}
+              views={views}
+              tool={tool}
+              onToggleTool={(next) => (tool === next ? closeTool() : openTool(next))}
               filtersOpen={filtersOpen}
               onToggleFilters={() => (filtersOpen ? closeFilters() : openFilters(null))}
               onEditFilter={openFilters}
+              onAskAi={askAi}
+              aiBusy={aiBusy}
+              aiFailure={aiFailure}
+              onDismissAiFailure={() => setAiFailure(null)}
+              aiNotes={aiNotes}
+              onAiNotesChange={setAiNotes}
               pickedCount={pickedCount}
-              onRemovePicked={() => askRemove(data.filter((r) => rowSelection[r.id]).map((r) => r.id))}
               onPasteClick={PASTE_IMPORT_ENABLED ? () => setPasteText('') : undefined}
               notice={
                 lastAdded && (
@@ -504,7 +560,7 @@ export function App() {
                       {lastAdded.hidden > 0 && ` · ${lastAdded.hidden} hidden by the current filters`}
                     </span>
                     {lastAdded.hidden > 0 && (
-                      <button type="button" className="btn-link" onClick={() => { setFilters(EMPTY_FILTERS); setView('all') }}>
+                      <button type="button" className="btn-link" onClick={() => setFilters(EMPTY_FILTERS)}>
                         Show all respondents
                       </button>
                     )}
@@ -517,6 +573,21 @@ export function App() {
               }
             />
             <RespondentsTable table={table} pinLimit={pinLimit} onWidthChange={setTableWidth} onScrolledChange={setTableScrolled} />
+            {/* Status bar under the grid (as in AG Grid / MUI X): rows shown. The picked count is on the
+                floating bulk actions bar. Screen readers hear both through the status region in the list header. */}
+            <div className="table-status" aria-hidden="true">
+              <span>
+                Respondents: <strong>{fmtCount(shownCount)}</strong>
+                {shownCount !== total && <> of {fmtCount(total)}</>}
+              </span>
+            </div>
+            {/* Floats at the bottom, centred on this card, while rows are picked; it slides in and
+                out by itself, so it stays rendered with no rows picked */}
+            <BulkActions
+              count={pickedCount}
+              onClear={() => table.resetRowSelection(true)}
+              onRemove={() => askRemove(data.filter((r) => rowSelection[r.id]).map((r) => r.id))}
+            />
           </section>
 
           {filterPanel && (
@@ -534,10 +605,24 @@ export function App() {
               onClose={closeFilters}
             />
           )}
-          {selected && !filterPanel && (
+          {tool && (
+            <SidePanel
+              id={tool === 'views' ? 'views-panel' : 'columns-panel'}
+              title={tool === 'views' ? 'Views' : 'Columns'}
+              icon={tool === 'views' ? 'stack' : 'columns'}
+              asDialog={asDialog}
+              resizable={docked}
+              width={panelWidth}
+              onWidthChange={(w) => setFilterWidth(clampFilterWidth(w, projectNavOpen))}
+              closeRef={closeBtn}
+              onClose={closeTool}
+            >
+              {tool === 'views' ? <ViewsPanel views={views} /> : <ColumnsPanel table={table} />}
+            </SidePanel>
+          )}
+          {selected && !filterPanel && !tool && (
             <DetailPanel
               r={selected}
-              all={data}
               asDialog={asDialog || modalOpen}
               resizable={docked}
               width={panelWidth}
@@ -554,6 +639,7 @@ export function App() {
               onToggleExpand={() => setDetailExpanded(!detailExpanded)}
               onClose={closeDetail}
               onRemove={() => askRemove([selected.id])}
+              onUpdate={(patch) => setData((prev) => prev.map((r) => (r.id === selected.id ? { ...r, ...patch } : r)))}
             />
           )}
         </div>
@@ -578,6 +664,7 @@ export function App() {
       {playingRespondent && playing?.kind === 'self' && (
         <SelfCaptureHistoryDialog respondent={playingRespondent} onClose={() => setPlaying(null)} />
       )}
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
       {pasteText !== null && (
         <PasteImportDialog initialText={pasteText} existing={data} onClose={() => setPasteText(null)} onAdd={addRespondents} />
       )}

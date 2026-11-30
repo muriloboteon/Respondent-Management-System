@@ -8,12 +8,15 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel,
+  tone = 'destructive',
   onConfirm,
   onCancel,
 }: {
   title: string
   children: ReactNode
   confirmLabel: string
+  /** Destructive by default; 'primary' for a confirmation that isn't a loss (e.g. launching a study). */
+  tone?: 'destructive' | 'primary'
   onConfirm: () => void
   onCancel: () => void
 }) {
@@ -45,7 +48,7 @@ export function ConfirmDialog({
       <div className="modal-foot">
         <div className="modal-actions">
           <button type="button" className="btn btn-outline" data-cancel onClick={onCancel}>Cancel</button>
-          <button type="button" className="btn btn-destructive" onClick={onConfirm}>{confirmLabel}</button>
+          <button type="button" className={tone === 'primary' ? 'btn btn-primary' : 'btn btn-destructive'} onClick={onConfirm}>{confirmLabel}</button>
         </div>
       </div>
     </dialog>

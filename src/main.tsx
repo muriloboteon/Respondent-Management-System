@@ -1,13 +1,13 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { VariantBar } from '@prototype/VariantBar'
 import { App } from './App'
 import './styles/tokens.css'
 import './styles/app.css'
+import './styles/study.css'
+import './styles/audience.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <VariantBar current="main" />
     <App />
   </StrictMode>,
 )

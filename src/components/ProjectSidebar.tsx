@@ -50,13 +50,15 @@ type ProjectSidebarProps = {
   hidden: boolean
   /** The page being shown: a section, or a submenu item inside one. */
   current: { section: string; item?: string }
+  /** A plain section or a submenu item was picked. */
+  onNavigate?: (section: string, item?: string) => void
 }
 
 /**
  * Discuss DS "Project Sidebar" (Figma: 04 — Collapsible): project switcher, then the project's
  * sections. Sections with a submenu toggle open and closed; the current page's section starts open.
  */
-export function ProjectSidebar({ hidden, current }: ProjectSidebarProps) {
+export function ProjectSidebar({ hidden, current, onNavigate }: ProjectSidebarProps) {
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set([current.section]))
   const toggle = (label: string) =>
     setOpen((prev) => {
@@ -76,7 +78,13 @@ export function ProjectSidebar({ hidden, current }: ProjectSidebarProps) {
           if (!s.items) {
             const selected = s.label === current.section
             return (
-              <button key={s.label} type="button" className="ps-item" aria-current={selected ? 'page' : undefined}>
+              <button
+                key={s.label}
+                type="button"
+                className="ps-item"
+                aria-current={selected ? 'page' : undefined}
+                onClick={() => onNavigate?.(s.label)}
+              >
                 <MaskIcon src={selected && s.selectedIcon ? s.selectedIcon : s.icon} />
                 <span className="ps-label">{s.label}</span>
               </button>
@@ -106,6 +114,7 @@ export function ProjectSidebar({ hidden, current }: ProjectSidebarProps) {
                         type="button"
                         className="ps-subitem"
                         aria-current={s.label === current.section && item === current.item ? 'page' : undefined}
+                        onClick={() => onNavigate?.(s.label, item)}
                       >
                         {item}
                       </button>

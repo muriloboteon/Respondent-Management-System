@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Ref } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type Ref } from 'react'
 import type { Respondent } from '@data/respondents'
 import {
   LAST_DAYS,
@@ -14,7 +14,7 @@ import {
   type Filters,
   type Mode,
 } from '../filters/filters'
-import { CATEGORY_LABELS, NOT_SET, PROPERTIES, choicesFor, type PropCategory, type PropertyDef } from '../filters/properties'
+import { CATEGORY_LABELS, NOT_SET, PROPERTIES, choicesFor, getProperty, type PropCategory, type PropertyDef } from '../filters/properties'
 import { Checkbox } from './Checkbox'
 import { Icon } from './Icon'
 import { PanelResize } from './PanelResize'
@@ -64,7 +64,7 @@ function Facet({ prop, condition, filters, data, toProject, onSet }: FacetProps)
   /** Long lists show their first values until "Show more". */
   const [showAll, setShowAll] = useState(false)
 
-  // Text: matches what contains the typed text ("Exclude" on a cell leaves it out, which the note says).
+  // Text: matches what contains the typed text (an AI search or a saved view may leave it out instead, which the note says).
   if (prop.type === 'text') {
     return (
       <>
@@ -131,7 +131,7 @@ function Facet({ prop, condition, filters, data, toProject, onSet }: FacetProps)
     )
   }
 
-  // Lists and yes / no: tick the values to keep. "Exclude" on a cell leaves them out instead, which
+  // Lists and yes / no: tick the values to keep. An AI search or a saved view may leave them out instead, which
   // the note says, since the drawer has no "is / is not" switch.
   const q = query.trim().toLowerCase()
   const matching = order.filter(([, text]) => text.toLowerCase().includes(q))
@@ -198,17 +198,52 @@ interface Props {
   onClose: () => void
 }
 
+/** The "Add a filter" list shows this many rows before it scrolls. */
+const PICKER_ROWS = 8
+
 /**
- * The filters drawer, in the detail panel's place: a property search, then one collapsible section
- * per property with its values and how many respondents each matches. Ticking a value filters the
- * table right away; the applied filters also show as chips above the table.
+ * The filters drawer, in the detail panel's place, with progressive disclosure. It shows only what
+ * filters now. New filters come from an "Add a filter…" field at the top, which opens a short,
+ * searchable list right under it. A picked property joins the
+ * top of the list, open, ready for its values; ticking a value filters the table right away.
  */
 export function FilterPanel({ filters, data, toProject, asDialog, resizable, width, onWidthChange, focus, closeRef, onConditionsChange, onClose }: Props) {
   const conditions = filters.conditions
   const scrollRef = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  /** Properties added in this drawer (newest first) that may not filter yet. */
+  const [added, setAdded] = useState<string[]>(() => (focus.prop ? [focus.prop] : []))
+  // Every filter starts open; a section closes only when its header is clicked.
+  const [open, setOpen] = useState<ReadonlySet<string>>(
+    () => new Set([...conditions.map((c) => c.prop), ...(focus.prop ? [focus.prop] : [])]),
+  )
   const [query, setQuery] = useState('')
-  // Properties already filtered start open.
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(activeConditions(conditions).map((c) => c.prop)))
+  const [listOpen, setListOpen] = useState(false)
+  const [active, setActive] = useState(0)
+
+  // Newly added properties first, then the others that filter (in the order they were applied).
+  const shownIds = [...new Set([...added, ...conditions.map((c) => c.prop)])]
+  const shown = shownIds.map(getProperty)
+  const shownSet = new Set(shownIds)
+  const activeCount = activeConditions(conditions).length
+
+  /** Shows a property at the top of the list, open, and moves focus to it; the others stay as they are. */
+  const addProperty = (prop: string) => {
+    setQuery('')
+    setListOpen(false)
+    setAdded((cur) => [prop, ...cur.filter((x) => x !== prop)])
+    setOpen((cur) => new Set([...cur, prop]))
+    requestAnimationFrame(() => {
+      const head = scrollRef.current?.querySelector<HTMLElement>(`[data-facet="${prop}"]`)
+      head?.scrollIntoView({ block: 'nearest' })
+      head?.focus({ preventScroll: true })
+    })
+  }
+  // Opened on a property (a chip, or a column's "Filter…"): it shows at the top, open.
+  useEffect(() => {
+    if (focus.prop) addProperty(focus.prop)
+  }, [focus.seq])
+
   const toggle = (id: string) =>
     setOpen((cur) => {
       const next = new Set(cur)
@@ -216,26 +251,87 @@ export function FilterPanel({ filters, data, toProject, asDialog, resizable, wid
       else next.add(id)
       return next
     })
+  // Removing a filter takes its section away, so focus moves to the "Add a filter" field.
+  const remove = (id: string) => {
+    onConditionsChange(conditions.filter((c) => c.prop !== id))
+    setAdded((cur) => cur.filter((x) => x !== id))
+    input.current?.focus()
+  }
 
-  // Opened on a property: show its section and bring it into view.
-  useEffect(() => {
-    const prop = focus.prop
-    if (!prop) return
-    setQuery('')
-    setOpen((cur) => new Set([...cur, prop]))
-    requestAnimationFrame(() => {
-      const head = scrollRef.current?.querySelector<HTMLElement>(`[data-facet="${prop}"]`)
-      head?.scrollIntoView({ block: 'start' })
-      head?.focus({ preventScroll: true })
-    })
-  }, [focus.seq])
-
+  // The "Add a filter" list: properties not shown yet, matching the typed text, grouped.
   const q = query.trim().toLowerCase()
-  const matches = PROPERTIES.filter((p) => p.label.toLowerCase().includes(q))
-  const sections = (Object.keys(CATEGORY_LABELS) as PropCategory[])
-    .map((cat) => [cat, matches.filter((p) => p.category === cat)] as const)
+  const choices = PROPERTIES.filter((p) => !shownSet.has(p.id) && p.label.toLowerCase().includes(q))
+  const groups = (Object.keys(CATEGORY_LABELS) as PropCategory[])
+    .map((cat) => [cat, choices.filter((p) => p.category === cat)] as const)
     .filter(([, list]) => list.length > 0)
-  const activeCount = activeConditions(conditions).length
+  const ordered = groups.flatMap(([, list]) => list)
+  const activeId = ordered[Math.min(active, ordered.length - 1)]?.id
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      setListOpen(true)
+      const step = e.key === 'ArrowDown' ? 1 : -1
+      setActive((i) => (Math.min(i, ordered.length - 1) + step + ordered.length) % Math.max(ordered.length, 1))
+    } else if (e.key === 'Enter' && listOpen && activeId) {
+      e.preventDefault()
+      addProperty(activeId)
+    } else if (e.key === 'Escape' && (listOpen || query)) {
+      // Escape closes the list first, then the drawer.
+      e.stopPropagation()
+      setQuery('')
+      setListOpen(false)
+    }
+  }
+  // Keep the highlighted row in view while moving with the arrow keys.
+  useEffect(() => {
+    if (listOpen && activeId) document.getElementById(`fpanel-opt-${activeId}`)?.scrollIntoView({ block: 'nearest' })
+  }, [activeId, listOpen])
+
+  const section = (p: PropertyDef) => {
+    const condition = conditions.find((c) => c.prop === p.id)
+    const isOpen = open.has(p.id)
+    // A filtered section says so even when closed: how many values are ticked, or a dot for text and dates.
+    const isList = p.type !== 'text' && p.type !== 'date'
+    const filtered = condition !== undefined && isComplete(condition)
+    return (
+      <div key={p.id} className="fpanel-section">
+        <div className="fpanel-section-row">
+          <button
+            type="button"
+            className="fpanel-section-head"
+            data-facet={p.id}
+            aria-expanded={isOpen}
+            aria-controls={`facet-${p.id}`}
+            onClick={() => toggle(p.id)}
+          >
+            <Icon name="caretDown" small />
+            <span className="fpanel-label" title={p.label}>{p.label}</span>
+            {filtered && (
+              <span className={isList ? 'fpanel-badge' : 'fpanel-badge is-dot'}>
+                {isList && condition.values.length}
+                <span className="sr-only">{isList ? ' selected' : 'Filtered'}</span>
+              </span>
+            )}
+          </button>
+          <button type="button" className="icon-btn fpanel-remove" aria-label={`Remove filter: ${p.label}`} title="Remove filter" onClick={() => remove(p.id)}>
+            <Icon name="x" small />
+          </button>
+        </div>
+        {isOpen && (
+          <div className="fpanel-body" id={`facet-${p.id}`}>
+            <Facet
+              prop={p}
+              condition={condition}
+              filters={filters}
+              data={data}
+              toProject={toProject}
+              onSet={(c) => onConditionsChange(applyCondition(conditions, c))}
+            />
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <aside
@@ -267,61 +363,72 @@ export function FilterPanel({ filters, data, toProject, asDialog, resizable, wid
         </span>
       </div>
 
-      <div className="fpanel-search">
-        <label className="field field-sm">
-          <Icon name="search" />
-          <span className="sr-only">Find a property</span>
-          <input type="search" placeholder="Find a property" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </label>
+      {/* Adding a filter: a field that opens a short list right under it */}
+      <div className="fpanel-adder">
+        <div className="fpanel-combo">
+          <label className="field field-sm">
+            <Icon name="plus" />
+            <span className="sr-only">Add a filter</span>
+            <input
+              ref={input}
+              type="text"
+              role="combobox"
+              aria-expanded={listOpen}
+              aria-controls="fpanel-options"
+              aria-activedescendant={listOpen && activeId ? `fpanel-opt-${activeId}` : undefined}
+              aria-autocomplete="list"
+              placeholder="Add a filter…"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setActive(0)
+                setListOpen(true)
+              }}
+              // Opens on a click, typing or the arrow keys, not on focus: focus lands here after removing a filter.
+              onClick={() => setListOpen(true)}
+              onBlur={() => setListOpen(false)}
+              onKeyDown={onKeyDown}
+            />
+            <Icon name="caretDown" small />
+          </label>
+          {listOpen && (
+            <div className="fpanel-options" id="fpanel-options" role="listbox" aria-label="Properties" style={{ '--rows': PICKER_ROWS } as CSSProperties}>
+              {groups.map(([cat, list]) => (
+                <div key={cat} role="group" aria-label={CATEGORY_LABELS[cat]}>
+                  <p className="fpanel-options-heading">{CATEGORY_LABELS[cat]}</p>
+                  {list.map((p) => (
+                    <div
+                      key={p.id}
+                      id={`fpanel-opt-${p.id}`}
+                      role="option"
+                      aria-selected={p.id === activeId}
+                      className="fpanel-option"
+                      title={p.label}
+                      // Keep focus in the field, so picking doesn't count as leaving it.
+                      onMouseDown={(e) => e.preventDefault()}
+                      onMouseEnter={() => setActive(ordered.indexOf(p))}
+                      onClick={() => addProperty(p.id)}
+                    >
+                      {p.label}
+                    </div>
+                  ))}
+                </div>
+              ))}
+              {!ordered.length && <p className="fpanel-options-empty">No properties match “{query.trim()}”.</p>}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="detail-scroll" ref={scrollRef}>
-        {sections.map(([cat, list]) => (
-          <section key={cat} aria-label={CATEGORY_LABELS[cat]}>
-            <p className="fpanel-heading">{CATEGORY_LABELS[cat]}</p>
-            {list.map((p) => {
-              const condition = conditions.find((c) => c.prop === p.id)
-              const isOpen = open.has(p.id) || q !== ''
-              // A filtered section says so even when closed: how many values are ticked, or a dot for text and dates.
-              const isList = p.type !== 'text' && p.type !== 'date'
-              const filtered = condition !== undefined && isComplete(condition)
-              return (
-                <div key={p.id} className="fpanel-section">
-                  <button
-                    type="button"
-                    className="fpanel-section-head"
-                    data-facet={p.id}
-                    aria-expanded={isOpen}
-                    aria-controls={`facet-${p.id}`}
-                    onClick={() => toggle(p.id)}
-                  >
-                    <span className="fpanel-label" title={p.label}>{p.label}</span>
-                    {filtered && (
-                      <span className={isList ? 'fpanel-badge' : 'fpanel-badge is-dot'}>
-                        {isList && condition.values.length}
-                        <span className="sr-only">{isList ? ' selected' : 'Filtered'}</span>
-                      </span>
-                    )}
-                    <Icon name={isOpen ? 'minus' : 'plus'} small />
-                  </button>
-                  {isOpen && (
-                    <div className="fpanel-body" id={`facet-${p.id}`}>
-                      <Facet
-                        prop={p}
-                        condition={condition}
-                        filters={filters}
-                        data={data}
-                        toProject={toProject}
-                        onSet={(c) => onConditionsChange(applyCondition(conditions, c))}
-                      />
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </section>
-        ))}
-        {!matches.length && <p className="fp-picker-empty fpanel-empty">No properties match “{query}”.</p>}
+        {shown.length > 0 ? (
+          shown.map(section)
+        ) : (
+          <div className="fpanel-empty-state">
+            <p className="fpanel-empty-title">No filters yet</p>
+            <p>Add a filter above to narrow the list.</p>
+          </div>
+        )}
       </div>
     </aside>
   )
