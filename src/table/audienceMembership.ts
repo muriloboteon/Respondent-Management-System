@@ -4,13 +4,13 @@ import { getProjectAudiences } from '../audience/store'
 
 /*
  * Which of the project's audiences each respondent is in. The audiences are set on the project
- * overview (see audience/model.ts); membership follows their criteria, so it isn't edited in the
+ * Audiences page (see audience/model.ts); membership follows their criteria, so it isn't edited in the
  * grid: change a respondent's segments, or the audience's criteria, and the column follows.
  */
 
 export { audienceLabel }
 
-/** The project's audiences, as the overview last saved them. */
+/** The project's audiences, as the Audiences page last saved them. */
 export const projectAudiences = getProjectAudiences
 
 /** The ids of the audiences whose criteria the respondent matches. */

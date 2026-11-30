@@ -1,34 +1,35 @@
 import { useEffect, useRef } from 'react'
+import { AudiencesPage } from '../audience/AudiencesPage'
 import { OrgRail } from '../components/OrgRail'
 import { ProjectSidebar, ProjectSidebarToggle } from '../components/ProjectSidebar'
-import { BriefAudiencesPage } from '../audience/BriefAudiencesPage'
 import { useStoredState } from '../hooks/useStoredState'
 import { OverviewPage } from './pages/OverviewPage'
-import { navigateFromSidebar, routeHash, type Route } from './router'
+import { navigateFromSidebar, type Route } from './router'
 
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean'
 
 export type StudyRoute = Exclude<Route, { name: 'respondents' }>
 
 /**
- * The Overview pages, in the same shell as the Respondents page: org rail, project sidebar
- * (same remembered open/closed state) and the page beside them.
+ * The Overview and Audiences pages, in the same shell as the Respondents page: org rail, project
+ * sidebar (same remembered open/closed state) and the page beside them.
  */
 export function StudyApp({ route }: { route: StudyRoute }) {
   const [projectNavOpen, setProjectNavOpen] = useStoredState('respondent-hub:drawer-2:project-nav-open', true, isBoolean)
   const navToggle = <ProjectSidebarToggle open={projectNavOpen} onToggle={() => setProjectNavOpen(!projectNavOpen)} />
-  // Opening an audience's editor on the overview keeps the page: no scroll, focus stays in the editor.
-  useFocusTitleOnRouteChange(route.name === 'overview' ? routeHash({ name: 'overview' }) : routeHash(route))
+  // Keyed on the page only: opening an audience's editor keeps the page as it is.
+  useFocusTitleOnPageChange(route.name)
 
   const page =
-    route.name === 'overview' ? <OverviewPage navToggle={navToggle} audience={route.audience} /> : <BriefAudiencesPage navToggle={navToggle} />
+    route.name === 'overview' ? <OverviewPage navToggle={navToggle} /> : <AudiencesPage navToggle={navToggle} editing={route.audience} />
+  const current = route.name === 'overview' ? { section: 'Overview' } : { section: 'Research Design', item: 'Audience Profiles' }
 
   return (
     <div className={projectNavOpen ? 'is-project-nav-open' : undefined}>
       <OrgRail />
       <ProjectSidebar
         hidden={!projectNavOpen}
-        current={{ section: 'Overview' }}
+        current={current}
         onNavigate={navigateFromSidebar}
       />
       <main className="page study-page">{page}</main>
@@ -40,7 +41,7 @@ export function StudyApp({ route }: { route: StudyRoute }) {
  * A new page replaces the old one without a page load, so move to its top and put focus on its
  * title (screen readers announce the new page). Not on the first render: the browser handles that.
  */
-function useFocusTitleOnRouteChange(key: string) {
+function useFocusTitleOnPageChange(key: string) {
   const first = useRef(true)
   useEffect(() => {
     if (first.current) {

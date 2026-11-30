@@ -61,7 +61,7 @@ export const PROPERTIES: PropertyDef[] = [
     type: 'multi',
     category: 'respondent',
     column: 'audiences',
-    // The project's audiences can change on the overview, so the choices are read each time.
+    // The project's audiences can change on the Audiences page, so the choices are read each time.
     get options(): Array<[string, string]> {
       return projectAudiences().map((a) => [a.id, audienceLabel(a)])
     },

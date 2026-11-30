@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Icon } from '../components/Icon'
-import { AiDraftedTag } from '../study/components/AiDraftedTag'
-import { WRITE_MS, accept, improveDescription, suggestCriteria, type Suggestion } from './ai'
+import { WRITE_MS, accept, suggestCriteria, type Suggestion } from './ai'
 import { SuggestionList } from './SuggestionList'
-import { CriteriaBuilder, menuJustClosed } from './CriteriaBuilder'
+import { menuJustClosed } from './segments/menus'
+import { SegmentsPicker } from './segments/SegmentsPicker'
 import { DESCRIPTION_MAX, NAME_MAX, blankDraft, criteriaCount, criteriaEntries, type AudienceDraft, type ProjectAudience } from './model'
 import { addAudiences, deleteAudience, updateAudience } from './store'
 
@@ -12,15 +13,15 @@ type Errors = Partial<Record<'name' | 'description' | 'criteria', string>>
 
 function validate(d: AudienceDraft): Errors {
   const errors: Errors = {}
-  if (!d.name.trim()) errors.name = 'Give the audience a name.'
-  if (!d.description.trim()) errors.description = 'Say who this audience is, or let the AI write it.'
-  if (criteriaCount(d) === 0) errors.criteria = 'Add at least one criterion with a value, so people can be sorted into it.'
+  if (!d.name.trim()) errors.name = 'Give the audience profile a name.'
+  if (!d.description.trim()) errors.description = 'Say who this audience profile is.'
+  if (criteriaCount(d) === 0) errors.criteria = 'Add at least one segment and pick a value in it.'
   return errors
 }
 
 /**
- * Creates or edits one project audience in a modal over the overview: name, description and
- * criteria as rows ("Segment is any of values"). The footer always shows who in the grid matches.
+ * Creates or edits one project audience in a modal over the Audiences page: name, description and
+ * criteria as rows ("Segment is any of values").
  * Nothing is saved until Create or Save, so Cancel (or Escape) leaves the audience as it was.
  */
 export function AudienceEditor({ audience, onClose }: {
@@ -30,7 +31,6 @@ export function AudienceEditor({ audience, onClose }: {
 }) {
   const [draft, setDraft] = useState<AudienceDraft>(() => audience ?? blankDraft())
   const [errors, setErrors] = useState<Errors>({})
-  const [writing, setWriting] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const timer = useRef<number | undefined>(undefined)
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -63,7 +63,7 @@ export function AudienceEditor({ audience, onClose }: {
   // The AI's criteria from the description: null until asked, then what is left to add or dismiss.
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null)
   const [suggesting, setSuggesting] = useState(false)
-  const canSuggest = draft.description.trim() !== '' && !suggesting && !writing
+  const canSuggest = draft.description.trim() !== '' && !suggesting
 
   const suggest = () => {
     setSuggesting(true)
@@ -86,19 +86,6 @@ export function AudienceEditor({ audience, onClose }: {
       const left = prev?.filter((s) => !gone(s)) ?? []
       return left.length > 0 ? left : null
     })
-
-  // "Improve": the AI rewrites the user's own text as an audience description. Shown below the
-  // field to Replace or Discard; it never changes the text by itself.
-  const [improved, setImproved] = useState<{ text: string; missingWhy: boolean } | null>(null)
-  const canImprove = draft.description.trim() !== '' && !writing && !suggesting
-  const improve = () => {
-    setWriting(true)
-    setImproved(null)
-    timer.current = window.setTimeout(() => {
-      setImproved(improveDescription(draft.description))
-      setWriting(false)
-    }, WRITE_MS)
-  }
 
   const save = () => {
     const found = validate(draft)
@@ -129,14 +116,14 @@ export function AudienceEditor({ audience, onClose }: {
       aria-labelledby="audience-editor-title"
       onCancel={(e) => {
         e.preventDefault()
-        // Escape that closed a menu inside the modal doesn't close the modal too.
-        if (!menuJustClosed()) onClose()
+        // Escape that closed a menu, or the delete confirmation, doesn't close the modal too.
+        if (!menuJustClosed() && !confirmDelete) onClose()
       }}
     >
       <div className="modal-head">
         <div>
-          <h2 id="audience-editor-title">{audience ? 'Edit audience' : 'New audience'}</h2>
-          <p className="modal-sub">Who this audience is, and the criteria that sort people in the grid into it.</p>
+          <h2 id="audience-editor-title">{audience ? 'Edit audience profile' : 'New audience profile'}</h2>
+          <p className="modal-sub">Who this audience profile is, and the segments that define it.</p>
         </div>
         <button type="button" className="icon-btn bordered" aria-label="Close" onClick={onClose}>
           <Icon name="x" />
@@ -144,12 +131,6 @@ export function AudienceEditor({ audience, onClose }: {
       </div>
 
       <div className="modal-body audience-editor">
-        {draft.origin === 'ai' && (
-          <p className="audience-origin">
-            <AiDraftedTag />
-            {draft.source && <span className="help">From {draft.source}</span>}
-          </p>
-        )}
 
         <label className="form-label">
           Name
@@ -168,79 +149,54 @@ export function AudienceEditor({ audience, onClose }: {
 
         <div className="audience-desc">
           <label className="form-label" htmlFor="audience-editor-desc">Description</label>
-          <div className="ai-field">
-            <textarea
-              id="audience-editor-desc"
-              className="input textarea"
-              rows={3}
-              value={draft.description}
-              maxLength={DESCRIPTION_MAX}
-              disabled={writing}
-              placeholder="Who they are and why this project wants to hear from them."
-              aria-invalid={errors.description ? true : undefined}
-              aria-describedby={errors.description ? 'audience-desc-error' : undefined}
-              onChange={(e) => {
-                patch({ description: e.target.value })
-                setImproved(null)
-              }}
-            />
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm ai-field-action"
-              disabled={!canImprove}
-              title={draft.description.trim() ? 'Rewrite your text as a clear audience description' : 'Write a few words first'}
-              onClick={improve}
-            >
-              <Icon name="sparkle" />
-              {writing ? 'Improving…' : 'Improve'}
-            </button>
-          </div>
-          {improved && (
-            <div className="ai-preview" role="status" aria-label="Improved description">
-              <span className="ai-preview-title">
-                <Icon name="sparkle" />
-                Improved description
-              </span>
-              <p className="ai-preview-text">{improved.text}</p>
-              {improved.missingWhy && (
-                <p className="help">Tip: add why this project wants to hear from them. The AI can&apos;t make that up.</p>
-              )}
-              <div className="ai-preview-actions">
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setImproved(null)}>Discard</button>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  onClick={() => {
-                    patch({ description: improved.text })
-                    setImproved(null)
-                  }}
-                >
-                  Replace
-                </button>
-              </div>
-            </div>
-          )}
-          <div className="audience-suggest-row">
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              disabled={!canSuggest}
-              title={draft.description.trim() ? undefined : 'Write a description first'}
-              onClick={suggest}
-            >
-              <Icon name="sparkle" />
-              {suggesting ? 'Reading the description…' : 'Suggest criteria'}
-            </button>
-            <span className="help">The AI reads the name and description and proposes criteria from your demographic segments.</span>
-          </div>
+          <textarea
+            id="audience-editor-desc"
+            className="input textarea"
+            rows={3}
+            value={draft.description}
+            maxLength={DESCRIPTION_MAX}
+            placeholder="Who they are and why this project wants to hear from them."
+            aria-invalid={errors.description ? true : undefined}
+            aria-describedby={errors.description ? 'audience-desc-error' : undefined}
+            onChange={(e) => patch({ description: e.target.value })}
+          />
         </div>
         {errors.description && <FieldError id="audience-desc-error">{errors.description}</FieldError>}
 
         <section className="audience-criteria" aria-labelledby="audience-criteria-h">
-          <div>
+          <div className="audience-criteria-head">
             <h3 className="form-label" id="audience-criteria-h">Criteria</h3>
-            <p className="help">From your project&apos;s demographic segments. People need every criterion; within one, any of its values counts.</p>
+            <p className="help">Pick a segment and its values. People must match every criterion.</p>
           </div>
+          {draft.newSegments.length > 0 && (
+            <ul className="chip-list" aria-label="New segments">
+              {draft.newSegments.map((s) => (
+                <li key={s.id} className="tag tag-mid removable">
+                  New segment · {s.name}: {s.value}
+                  <button type="button" className="chip-remove" aria-label={`Remove ${s.name}`} onClick={() => patch({ newSegments: draft.newSegments.filter((x) => x.id !== s.id) })}>
+                    <Icon name="x" small />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {/* The two ways to add criteria sit together, under the rows */}
+          <SegmentsPicker
+            value={draft.criteria}
+            onChange={(criteria) => patch({ criteria })}
+            actions={
+              <button
+                type="button"
+                className="criteria-add"
+                disabled={!canSuggest}
+                title={draft.description.trim() ? undefined : 'Write a description first'}
+                onClick={suggest}
+              >
+                <Icon name="sparkle" small />
+                {suggesting ? 'Reading the description…' : 'Suggest from description'}
+              </button>
+            }
+          />
           {suggestions !== null &&
             (suggestions.length > 0 ? (
               <SuggestionList
@@ -259,19 +215,6 @@ export function AudienceEditor({ audience, onClose }: {
                 </button>
               </p>
             ))}
-          {draft.newSegments.length > 0 && (
-            <ul className="chip-list" aria-label="New segments">
-              {draft.newSegments.map((s) => (
-                <li key={s.id} className="tag tag-mid removable">
-                  New segment · {s.name}: {s.value}
-                  <button type="button" className="chip-remove" aria-label={`Remove ${s.name}`} onClick={() => patch({ newSegments: draft.newSegments.filter((x) => x.id !== s.id) })}>
-                    <Icon name="x" small />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <CriteriaBuilder value={draft.criteria} onChange={(criteria) => patch({ criteria })} />
           {errors.criteria && (
             <p className="field-error criteria-error" tabIndex={-1}>
               <Icon name="warningCircleFill" small />
@@ -279,31 +222,32 @@ export function AudienceEditor({ audience, onClose }: {
             </p>
           )}
         </section>
-
-        {audience && (
-          <div className="audience-danger">
-            {confirmDelete ? (
-              <div className="audience-delete-confirm" role="group" aria-label="Delete audience">
-                <span>Delete this audience? People stay in the grid.</span>
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => setConfirmDelete(false)}>Keep</button>
-                <button type="button" className="btn btn-destructive btn-sm" onClick={remove}>Delete</button>
-              </div>
-            ) : (
-              <button type="button" className="btn btn-ghost btn-sm audience-delete" onClick={() => setConfirmDelete(true)}>
-                <Icon name="trash" />
-                Delete audience
-              </button>
-            )}
-          </div>
-        )}
       </div>
 
+      {/* Delete on the left of the footer, apart from Cancel and Save */}
       <div className="modal-foot">
+        {audience && (
+          <button type="button" className="btn btn-ghost audience-delete" onClick={() => setConfirmDelete(true)}>
+            <Icon name="trash" />
+            Delete
+          </button>
+        )}
         <div className="modal-actions">
           <button type="button" className="btn btn-outline" onClick={onClose}>Cancel</button>
-          <button type="button" className="btn btn-primary" onClick={save}>{audience ? 'Save' : 'Create audience'}</button>
+          <button type="button" className="btn btn-primary" onClick={save}>{audience ? 'Save' : 'Create audience profile'}</button>
         </div>
       </div>
+
+      {confirmDelete && audience && (
+        <ConfirmDialog
+          title={`Delete “${audience.name}”?`}
+          confirmLabel="Delete"
+          onConfirm={remove}
+          onCancel={() => setConfirmDelete(false)}
+        >
+          People stay in the grid; they just won&apos;t be sorted into this audience profile any more.
+        </ConfirmDialog>
+      )}
     </dialog>,
     document.body,
   )

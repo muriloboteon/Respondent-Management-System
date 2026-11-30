@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { MAX_AUDIENCES, SAMPLE_AUDIENCES, isAudienceList, newAudienceId, type AudienceDraft, type ProjectAudience } from './model'
 
 /*
- * The project's audiences, remembered in this browser. One shared store, so the overview, its
+ * The project's audiences, remembered in this browser. One shared store, so the Audiences page, its
  * editor, the grid's Audience column and filter, and the respondent panel all see the same list.
  */
 export const PROJECT_AUDIENCES_KEY = 'respondent-hub:drawer-2:project-audiences:v3'

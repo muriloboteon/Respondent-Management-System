@@ -3,28 +3,14 @@
    page stays as it is. Built from the same tokens, buttons, tags and cards.
    ========================================================================== */
 
-.study-page { max-width: calc(1120px + 2 * var(--page-gutter)); padding-bottom: calc(var(--page-gutter) + 72px); }
+.study-page { padding-bottom: calc(var(--page-gutter) + 72px); }
 .study-page h1 { outline: none; }
 .study-page h2 { margin: 0; }
 .study-page p { margin: 0; }
 
-.page-sub { margin-top: var(--sp-1); color: var(--foreground-secondary-muted); }
 .muted { color: var(--foreground-secondary-muted); }
 .cell-sub { margin-top: 2px; font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); }
 .help { font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); }
-
-/* Breadcrumb */
-.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); font-size: var(--fs-sm); color: var(--foreground-secondary-muted); }
-.crumbs a { color: var(--foreground-accent); text-decoration: none; }
-.crumbs a:hover { text-decoration: underline; }
-.crumbs [aria-current="page"] { color: var(--foreground); font-weight: 500; }
-
-/* Page heading with a breadcrumb (Describe with AI) */
-.study-head { margin-bottom: var(--sp-6); }
-.study-head .title-group { flex-wrap: wrap; }
-.study-head .title-group h1 { margin: 0; font-size: var(--fs-xl); line-height: 28px; font-weight: 600; color: var(--foreground-primary); letter-spacing: -0.2px; }
-
-.placeholder-card a.btn { text-decoration: none; }
 
 .input {
   width: 100%; min-height: 40px; padding: var(--sp-2) var(--sp-3);
@@ -35,18 +21,6 @@
 .input:focus-visible { outline: none; border-color: var(--foreground-input-accent); box-shadow: var(--focus-ring); }
 .input:disabled { background: var(--background-secondary); color: var(--foreground-secondary-muted); }
 .textarea { resize: vertical; line-height: 20px; }
-
-/* Empty states and pages that aren't built */
-.placeholder-card {
-  display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3);
-  padding: var(--sp-8) var(--sp-6); border: 1px dashed var(--foreground-input-muted); border-radius: var(--radius-lg);
-  background: var(--surface-background); color: var(--foreground-secondary-muted);
-}
-.placeholder-card h2 { font-size: var(--fs-lg); line-height: 28px; font-weight: 600; color: var(--foreground-primary); }
-.placeholder-card code { font-size: var(--fs-xs); }
-.placeholder-card .btn-outline { color: var(--foreground); }
-
-.card-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: auto; }
 
 /* Tag lists (audience) and removable tags (stimuli, observers) */
 .chip-list { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
@@ -63,49 +37,23 @@
 
 .check-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); margin: 0; padding: 0; border: 0; }
 .check-row > legend { float: left; margin-right: var(--sp-2); }
-.check-label { display: inline-flex; align-items: center; gap: var(--sp-1-5); cursor: pointer; }
-.add-btn { align-self: flex-start; }
+
 
 .table-scroll { overflow-x: auto; }
 
-/* ==========================================================================
-   Describe with AI: the description box and the drafting progress
-   ========================================================================== */
-
-.describe-card { display: flex; flex-direction: column; gap: var(--sp-3); margin-bottom: var(--sp-6); padding: var(--sp-4); max-width: 880px; }
-.describe-card:focus-within { border-color: var(--foreground-input-accent); box-shadow: var(--focus-ring); }
-.describe-input {
-  width: 100%; min-height: 112px; padding: 0; border: 0; outline: none; resize: vertical; background: transparent;
-  font: inherit; font-size: var(--fs-lg); line-height: 28px; color: var(--foreground);
-}
-.describe-input::placeholder { color: var(--foreground-muted); }
-.describe-input:disabled { color: var(--foreground-secondary-muted); }
-.describe-examples{ display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+/* AI suggestions and the "thinking" dots */
 .suggestion {
   padding: var(--sp-1) var(--sp-3); border: 1px solid var(--accent-soft-border); border-radius: var(--radius-full);
   background: var(--accent-soft); color: var(--accent-soft-fg); font-size: var(--fs-xs); line-height: 18px; text-align: left;
 }
 .suggestion:hover { background: var(--orchid-100); border-color: var(--orchid-300); }
 
-.drafting { display: flex; flex-direction: column; gap: var(--sp-3); max-width: 880px; padding: var(--sp-5); border-color: var(--accent-soft-border); }
-.drafting-title { display: inline-flex; align-items: center; gap: var(--sp-2); font-weight: 600; color: var(--foreground-accent-soft); }
-.drafting ul { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-6); margin: 0; padding: 0; list-style: none; }
-.drafting li { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--foreground-muted); }
-.drafting li.is-busy { color: var(--foreground); }
-.drafting-mark {
-  display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
-  border: 1.5px solid var(--foreground-input-muted); border-radius: var(--radius-full);
-}
-
-.drafting li.is-busy .drafting-mark { border-color: var(--orchid-200); border-top-color: var(--foreground-accent); animation: spin .8s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-
 .dots { display: inline-flex; gap: 4px; padding: 4px 0; }
 .dots span { width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--foreground-muted); animation: blink 1s ease-in-out infinite; }
 .dots span:nth-child(2) { animation-delay: .15s; }
 .dots span:nth-child(3) { animation-delay: .3s; }
 @keyframes blink { 50% { opacity: .3; } }
-@media (prefers-reduced-motion: reduce) { .dots span, .drafting li.is-busy .drafting-mark { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dots span { animation: none; } }
 
 .study-page .field-error { margin-top: var(--sp-1); font-size: var(--fs-xs); color: var(--coral-700); }
 
@@ -115,17 +63,6 @@
 .page-head a.btn { text-decoration: none; }
 .page-head a.btn-outline { color: var(--foreground); }
 .page-head a.btn-primary, .page-head a.btn-primary:hover { color: var(--foreground-label); }
-
-/* Describe with AI */
-.describe-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
-.file-btn { cursor: pointer; }
-.file-btn:has(input:focus-visible) { box-shadow: var(--focus-ring); }
-.describe-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); max-width: 880px; margin-bottom: var(--sp-4); }
-.describe-actions a.btn { text-decoration: none; color: var(--foreground); }
-.drafting-mark.is-spinning { border-color: var(--orchid-200); border-top-color: var(--foreground-accent); animation: spin .8s linear infinite; }
-@media (prefers-reduced-motion: reduce) { .drafting-mark.is-spinning { animation: none; } }
-.study-page .drafts-title { font-size: var(--fs-lg); line-height: 28px; font-weight: 600; color: var(--foreground-primary); }
-.study-page .drafts-help { margin: var(--sp-1) 0 var(--sp-4); }
 
 /* Respondent panel (hub): the audiences a respondent belongs to */
 .respondent-audiences { display: flex; flex-direction: column; gap: var(--sp-2-5); margin: 0; padding: 0; list-style: none; }

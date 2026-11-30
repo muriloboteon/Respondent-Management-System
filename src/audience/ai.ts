@@ -1,17 +1,14 @@
 import { SEGMENTS, type SegmentKey, type SegmentValues } from '@data/respondents'
-import { DESCRIPTION_MAX, NAME_MAX, criteriaEntries, criteriaSentence, isCriteriaSegment, type AudienceDraft, type NewSegment } from './model'
+import { isCriteriaSegment, type AudienceDraft, type NewSegment } from './model'
 
 /*
- * Stands in for the AI on the project overview (mock, no model behind it):
- * - reads a brief or a description and drafts one audience per group it mentions;
- * - maps what the brief says to the project's Demographic segments: what it names outright becomes
- *   a criterion, what it only implies comes back as a suggestion to accept or dismiss;
- * - tidies an audience's description.
- * It no longer suggests new segments: the groups a brief names that no segment covers ("coffee
- * drinkers") are behavioral, and audiences support Demographic segments only for now.
+ * Stands in for the AI in the audience editor (mock, no model behind it): maps what an audience's
+ * description says to the project's Demographic segments, as suggestions to accept or dismiss:
+ * values it names outright, and values it only implies.
+ * It doesn't suggest new segments: groups no segment covers ("coffee drinkers") are behavioral,
+ * and audiences support Demographic segments only for now.
  */
 
-export const DRAFT_MS = 1400
 export const WRITE_MS = 700
 
 /**
@@ -21,11 +18,6 @@ export const WRITE_MS = 700
 export type Suggestion =
   | { id: string; kind: 'value'; key: SegmentKey; values: string[]; from: string; inferred: boolean }
   | { id: string; kind: 'new'; segment: NewSegment }
-
-export interface AiDraft {
-  audience: AudienceDraft
-  suggestions: Suggestion[]
-}
 
 type Rule = [RegExp, SegmentKey, string[]]
 
@@ -55,7 +47,7 @@ const COUNTRY_ALIASES: [RegExp, string][] = [
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const countryOptions = SEGMENTS.find((s) => s.key === 'country')!.options
 
-/** What a brief says outright: these become criteria. */
+/** What a description says outright ("women", "Brazil"). */
 const LITERAL: Rule[] = [
   [/\b(women|woman|females?|ladies)\b/i, 'gender', ['Female']],
   [/\b(men|man|males?)\b/i, 'gender', ['Male']],
@@ -90,7 +82,7 @@ const LITERAL: Rule[] = [
   [/\be-?commerce\b/i, 'channel', ['E-commerce']],
 ]
 
-/** What a brief only implies: these come back as suggestions. */
+/** What a description only implies ("young", "parents"). */
 const INFERRED: Rule[] = [
   [/\b(young|gen z|youth)\b/i, 'age', ['LDA–24']],
   [/\bmillennials?\b/i, 'age', ['25–34', '35–44']],
@@ -112,84 +104,8 @@ const INFERRED: Rule[] = [
 const NAMED = LITERAL.filter(([, key]) => isCriteriaSegment(key))
 const IMPLIED = INFERRED.filter(([, key]) => isCriteriaSegment(key))
 
-/** Where people are, which a brief often says once for every group ("women and men in Brazil"). */
-const SHARED_KEYS: SegmentKey[][] = [['country', 'zone'], ['environment']]
-
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s)
-
 function add(into: SegmentValues, key: SegmentKey, values: string[]) {
   into[key] = [...new Set([...(into[key] ?? []), ...values])]
-}
-
-/** Splits a brief into the groups it names: one per line, sentence, or "X and Y" / "X vs Y". */
-function groupsIn(text: string): string[] {
-  const parts = text
-    .split(/\n+|;|\.\s+|\s+(?:and|vs\.?|versus)\s+/i)
-    .map((c) => c.trim().replace(/^[-*•\d.)\s]+/, '').replace(/[.,:]+$/, ''))
-    .filter((c) => c.split(/\s+/).length >= 2)
-  return parts.length > 0 ? parts : [text.trim()]
-}
-
-/** The group's name: its own words, without "I want to talk to", plus a place it shares with the other groups. */
-function nameFor(chunk: string, sharedPlace?: string): string {
-  const own = chunk
-    .replace(/^(i|we)\s+(want|need|would like)\s+to\s+(talk to|hear from|interview|reach)\s+/i, '')
-    .replace(/^(talk to|interview|reach)\s+/i, '')
-    .replace(/^people who are\s+/i, '')
-    .trim()
-  return clip(cap(own) + (sharedPlace ? `, ${sharedPlace}` : ''), NAME_MAX)
-}
-
-/** Draft audiences from a brief or a description: one per group it mentions, five at most. */
-export function draftFromBrief(text: string, source?: string): AiDraft[] {
-  const groups = groupsIn(text).slice(0, 5)
-  const found = groups.map((chunk) => {
-    const criteria: SegmentValues = {}
-    for (const [re, key, values] of NAMED) if (re.test(chunk)) add(criteria, key, values)
-    const inferred: [SegmentKey, string[], string][] = []
-    for (const [re, key, values] of IMPLIED) {
-      const hit = chunk.match(re)
-      if (hit && !criteria[key]) inferred.push([key, values, hit[0]])
-    }
-    return { chunk, criteria, inferred }
-  })
-
-  // Said by one group only, a place or setting applies to every group ("coffee and tea drinkers in
-  // Brazil"). The group that says it loses it from its name, and every name ends with the country.
-  let sharedCountry: string | undefined
-  for (const keys of SHARED_KEYS) {
-    const sayers = found.filter((f) => keys.some((k) => f.criteria[k]))
-    // Only a place said at the end ("… and men in Brazil") is shared; said in an earlier group, it's that group's own.
-    if (sayers.length !== 1 || found.length < 2 || sayers[0] !== found[found.length - 1]) continue
-    const source = sayers[0]
-    for (const f of found) if (f !== source) for (const k of keys) if (source.criteria[k]) f.criteria[k] = [...source.criteria[k]!]
-    if (keys.includes('country') && source.criteria.country?.length === 1 && !source.criteria.zone) {
-      sharedCountry = source.criteria.country[0]
-      source.chunk = source.chunk.replace(/\s+(in|from)\s+(the\s+)?\S+(\s+\S+)?$/i, (m) => (LITERAL.some(([re, k]) => k === 'country' && re.test(m)) ? '' : m))
-    }
-  }
-
-  return found.map(({ chunk, criteria, inferred }, i) => {
-    const suggestions: Suggestion[] = inferred.map(([key, values, word]) => ({
-      id: `${i}:${key}`,
-      kind: 'value',
-      key,
-      values,
-      from: word,
-      inferred: true,
-    }))
-
-    const audience: AudienceDraft = {
-      name: nameFor(chunk, sharedCountry),
-      description: '',
-      origin: 'ai',
-      source: source ?? clip(text.trim(), 80),
-      criteria,
-      newSegments: [],
-    }
-    return { audience: { ...audience, description: writeDescription(audience, '') }, suggestions }
-  })
 }
 
 /**
@@ -232,57 +148,4 @@ export function accept(a: AudienceDraft, s: Suggestion): AudienceDraft {
   const criteria = { ...a.criteria }
   add(criteria, s.key, s.values)
   return { ...a, criteria }
-}
-
-/** Typos the mock fixes, so the demo visibly changes something. */
-const TYPOS: [RegExp, string][] = [
-  [/\bcoffe\b/gi, 'coffee'],
-  [/\bpeopel\b/gi, 'people'],
-  [/\bwich\b/gi, 'which'],
-  [/\bther\b/gi, 'their'],
-  [/\bdont\b/gi, "don't"],
-  [/\bdoesnt\b/gi, "doesn't"],
-  [/\bwhit\b/gi, 'with'],
-]
-
-/** Words that say why the project wants these people, the part a good audience description needs. */
-const PURPOSE = /\b(to understand|to learn|to hear|to see|to compare|to find out|to test|because|so (that|we)|why|in order to)\b/i
-
-/**
- * Rewrites what the user typed into an audience description (mock): who they are first, as people
- * ("Women in Uruguay who drink coffee every day"), in full sentences, typos fixed. It only reshapes
- * the user's own words and never adds criteria. `missingWhy` says the text doesn't say why the
- * project wants to hear from them, which the AI can't make up.
- */
-export function improveDescription(text: string): { text: string; missingWhy: boolean } {
-  let t = text.replace(/\s+/g, ' ').trim()
-  for (const [re, fix] of TYPOS) t = t.replace(re, fix)
-  // Country names capitalized ("uruguay" → "Uruguay").
-  for (const c of countryOptions) t = t.replace(new RegExp(`\\b${escape(c)}\\b`, 'gi'), c)
-  t = t
-    .replace(/^(i|we)\s+(want|need|would like)\s+to\s+(talk to|hear from|interview|reach)\s+/i, '')
-    .replace(/^(talk to|interview|reach)\s+/i, '')
-    // People are "who", not "that".
-    .replace(/\b(people|women|men|adults|parents|students|consumers|buyers|drinkers|shoppers|users)\s+that\b/gi, '$1 who')
-    .replace(/\bthat (drink|drinks|buy|buys|use|uses|live|lives|work|works|have|has|are|is)\b/gi, 'who $1')
-  // Starting with a habit or trait ("drink coffee daily", "young and urban"): say who it is about.
-  if (/^(drink|buy|use|live|work|shop|have|are|young|old|older|lapsed|regular|loyal)\b/i.test(t)) t = `People who ${t.replace(/^(are)\s+/i, 'are ')}`
-  const sentences = t
-    .split(/(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((s) => cap(s).replace(/[,;:\s]+$/, '').replace(/([^.!?])$/, '$1.'))
-  const out = clip(sentences.join(' '), DESCRIPTION_MAX)
-  return { text: out, missingWhy: !PURPOSE.test(out) }
-}
-
-/**
- * A description from what the user typed, tidied, and who the criteria describe. With nothing
- * typed and no criteria it falls back to the name.
- */
-export function writeDescription(a: Pick<AudienceDraft, 'name' | 'criteria' | 'newSegments'>, typed: string): string {
-  const own = typed.trim() ? cap(typed.trim()).replace(/[.!?]*$/, '.') : ''
-  const who = criteriaEntries(a.criteria).length + a.newSegments.length > 0 ? criteriaSentence(a) : ''
-  const text = [own, who].filter(Boolean).join(' ') || (a.name.trim() ? `${cap(a.name.trim())}.` : '')
-  return clip(text, DESCRIPTION_MAX)
 }

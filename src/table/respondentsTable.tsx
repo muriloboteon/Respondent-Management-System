@@ -355,7 +355,7 @@ function QualificationCell({ r, meta }: { r: Respondent; meta: RespondentTableMe
 }
 
 /**
- * The audiences they are in. Set by each audience's criteria on the project overview, so it is
+ * The audiences they are in. Set by each audience's criteria on the Audiences page, so it is
  * read-only here: editing their segments moves them in or out.
  */
 function AudienceCell({ r }: { r: Respondent }) {
@@ -450,7 +450,7 @@ export const columns = helper.columns([
     meta: { kind: 'int' },
     cell: ({ row, table }) => <QualificationCell r={row.original} meta={table.options.meta!} />,
   }),
-  // The project audiences they are in, by each audience's criteria (set on the project overview).
+  // The project audiences they are in, by each audience's criteria (set on the Audiences page).
   helper.accessor((r) => respondentAudienceNames(r).join(', '), {
     id: 'audiences',
     header: 'Audience',

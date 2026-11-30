@@ -11,7 +11,6 @@ import {
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { navigateFromSidebar, useRoute } from './study/router'
 import { StudyApp } from './study/StudyApp'
-import { takeAudienceFilter } from './audience/gridLink'
 import { Toast, type ToastMessage } from './components/Toast'
 import { loadInitialSetup, useSavedViews } from './views/useSavedViews'
 import type { ViewState } from './views/views'
@@ -98,17 +97,13 @@ function RespondentsPage() {
   const [lastAdded, setLastAdded] = useState<{ ids: string[]; hidden: number } | null>(null)
   /** The view open when the page was left, or "All respondents" as the user last left it. */
   const [initialSetup] = useState(loadInitialSetup)
-  // "View in grid" on the overview's audiences opens the grid filtered to that audience, with its column shown.
-  const [audienceFilter] = useState(takeAudienceFilter)
-  const [filters, setFilters] = useState<Filters>({ query: '', conditions: audienceFilter ? [audienceFilter] : initialSetup.state.conditions })
+  const [filters, setFilters] = useState<Filters>({ query: '', conditions: initialSetup.state.conditions })
   /** The table is scrolled away from its top, so the metric strip condenses. */
   const [tableScrolled, setTableScrolled] = useState(false)
   // Filters, sorting, visible columns, order and pinning make up a view (see views/views.ts);
   // column widths are remembered on their own and never need a Save.
   const [sorting, setSorting] = useState<SortingState>(initialSetup.state.sorting)
-  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>(() =>
-    audienceFilter ? { ...initialSetup.state.columnVisibility, audiences: true } : initialSetup.state.columnVisibility,
-  )
+  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>(initialSetup.state.columnVisibility)
   const [columnSizing, setColumnSizing] = useState<ColumnSizingState>(loadColumnSizing)
   /** Respondent is always pinned first; people can pin more columns after it from the column menu. */
   const [columnPinning, setColumnPinning] = useState<ColumnPinningState>(initialSetup.state.columnPinning)

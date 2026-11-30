@@ -16,7 +16,7 @@ type Section = { label: string; icon: string; selectedIcon?: string; items?: str
 /** Sections with `items` expand into a submenu; the others are plain links. */
 const SECTIONS: Section[] = [
   { label: 'Overview', icon: house, selectedIcon: houseFill },
-  { label: 'Research Design', icon: pencilRuler, items: ['Live Interviews', 'AI Interviews', 'Self-Paced Activities'] },
+  { label: 'Research Design', icon: pencilRuler, items: ['Audience Profiles', 'Live Interviews', 'AI Interviews', 'Self-Paced Activities'] },
   { label: 'Fielding', icon: clipboard, items: ['Respondents'] },
   { label: 'Responses', icon: video, items: [] },
   { label: 'Insights', icon: lightbulb, items: [] },

@@ -1,11 +1,10 @@
 import { Icon } from '../components/Icon'
 import type { Suggestion } from './ai'
-import { valueLabel } from './CriteriaChips'
-import { segmentLabel } from './model'
+import { segmentLabel, valueLabel } from './model'
 
 /**
  * The AI's suggested criteria, each with Add and Dismiss; nothing goes in until the user adds it.
- * Used by the audience modal ("Suggest criteria") and the brief page's drafts.
+ * Used by the audience modal ("Suggest criteria").
  */
 export function SuggestionList({ title, suggestions, onAccept, onDismiss, onAcceptAll }: {
   title: string

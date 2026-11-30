@@ -1,8 +1,8 @@
-import { SEGMENTS, respondents, type Respondent, type SegmentKey, type SegmentValues } from '@data/respondents'
+import { SEGMENTS, type Respondent, type SegmentKey, type SegmentValues } from '@data/respondents'
 
 /*
  * Project audiences, as defined in the Nov 18 call with the PM (Cristina): who the project is for,
- * set once on the project overview and used by the grid (fieldwork) and, later, the activities.
+ * set once on the project's Audiences page and used by the grid (fieldwork) and, later, the activities.
  *
  * - Project level only: never saved to the org.
  * - At most MAX_AUDIENCES per project.
@@ -80,11 +80,7 @@ export function matches(r: Respondent, a: Pick<ProjectAudience, 'criteria' | 'ne
   return entries.every(([key, values]) => (r.segments[key] ?? []).some((v) => values.includes(v)))
 }
 
-/** The sample respondents in the audience (the grid's rows before anyone edits them). */
-export const membersOf = (a: Pick<ProjectAudience, 'criteria' | 'newSegments'>, people: readonly Respondent[] = respondents) =>
-  people.filter((r) => matches(r, a))
-
-export const audienceLabel = (a: Pick<ProjectAudience, 'name'>) => a.name.trim() || 'Untitled audience'
+export const audienceLabel = (a: Pick<ProjectAudience, 'name'>) => a.name.trim() || 'Untitled audience profile'
 
 export function newAudienceId(name: string, taken: readonly { id: string }[]): string {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'audience'
@@ -95,14 +91,6 @@ export function newAudienceId(name: string, taken: readonly { id: string }[]): s
 
 export const blankDraft = (): AudienceDraft => ({ name: '', description: '', origin: 'manual', criteria: {}, newSegments: [] })
 
-/* ---------- Describing criteria in words ---------- */
-
-const RECENCY_WORDS: Record<string, string> = {
-  'P7D: Lovers': 'drank beer in the past 7 days',
-  'P4W: Occasionals': 'drank beer in the past 4 weeks',
-  'P3M–P12M: Drinkers': 'drank beer 3 to 12 months ago',
-  'P12M+: Non-drinkers': "haven't drunk beer in over a year",
-}
 /** The zones in words. */
 export const ZONE_NAMES: Record<string, string> = {
   AFR: 'Africa',
@@ -112,32 +100,9 @@ export const ZONE_NAMES: Record<string, string> = {
   MAZ: 'Central America and the Caribbean',
   SAZ: 'South America',
 }
-const or = (values: string[]) => (values.length <= 1 ? values.join('') : `${values.slice(0, -1).join(', ')} or ${values[values.length - 1]}`)
-const lower = (values: string[]) => values.map((v) => v.toLowerCase())
 
-/** One criterion as a phrase that reads after "People who are…" or "who…". */
-function phrase(key: SegmentKey, values: string[]): string {
-  switch (key) {
-    case 'gender': return or(lower(values))
-    case 'country': return `from ${or(values)}`
-    case 'zone': return `from ${or(values.map((z) => ZONE_NAMES[z] ?? z))}`
-    case 'income': return `on ${or(lower(values))}`
-    case 'age': return `aged ${or(values.map((v) => (v === 'LDA–24' ? 'legal drinking age to 24' : v)))}`
-    case 'environment': return `living in ${or(lower(values))} areas`
-    case 'recency': return `who ${or(values.map((v) => RECENCY_WORDS[v] ?? v))}`
-    case 'channel': return `who buy at ${or(lower(values))}`
-    case 'employment': return or(lower(values))
-    case 'household': return `who ${or(lower(values).map((v) => v.replace(/^lives/, 'live')))}`
-    default: return `${segmentLabel(key).toLowerCase()}: ${or(values)}`
-  }
-}
-
-/** "People who are female, from Uruguay, on medium income." */
-export function criteriaSentence(a: Pick<ProjectAudience, 'criteria' | 'newSegments'>): string {
-  const parts = [...criteriaEntries(a.criteria).map(([k, v]) => phrase(k, v)), ...a.newSegments.map((s) => s.name.toLowerCase())]
-  if (parts.length === 0) return ''
-  return `People ${parts[0].startsWith('who') ? '' : 'who are '}${parts.join(', ')}.`.replace(/\s+/g, ' ')
-}
+/** How a value reads in the picker, the chips and suggestions: zones by their name, without the code. */
+export const valueLabel = (key: SegmentKey, value: string) => (key === 'zone' ? (ZONE_NAMES[value] ?? value) : value)
 
 /* ---------- Sample audiences ---------- */
 

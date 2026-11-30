@@ -98,7 +98,7 @@ function detailFields(r: Respondent, hideContact: boolean): { shown: Field[]; em
 
 /**
  * The project audiences they are in, and why: the criteria they match. Membership follows the
- * criteria set on the project overview, so the link opens the audience there.
+ * criteria set on the Audiences page, so the link opens the audience there.
  */
 function RespondentAudiences({ r }: { r: Respondent }) {
   const audiences = projectAudiences()
@@ -110,7 +110,7 @@ function RespondentAudiences({ r }: { r: Respondent }) {
         const a = audiences.find((x) => x.id === id)!
         return (
           <li key={id}>
-            <a className="respondent-audience-name" href={routeHash({ name: 'overview', audience: id })}>{audienceLabel(a)}</a>
+            <a className="respondent-audience-name" href={routeHash({ name: 'audiences', audience: id })}>{audienceLabel(a)}</a>
             <span className="respondent-audience-sub">
               Matches {criteriaEntries(a.criteria).map(([key]) => `${segmentLabel(key)}: ${(r.segments[key] ?? []).filter((v) => a.criteria[key]?.includes(v)).join(', ')}`).join(' · ')}
             </span>
