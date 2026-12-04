@@ -227,7 +227,8 @@
 .ae-row:first-child .ae-row-trigger { border-top-left-radius: var(--sys-radius-lg); border-top-right-radius: var(--sys-radius-lg); }
 .ae-row:last-child:not(.is-open) .ae-row-trigger { border-bottom-left-radius: var(--sys-radius-lg); border-bottom-right-radius: var(--sys-radius-lg); }
 .ae-row-trigger:focus-visible { outline: 2px solid var(--sys-color-primary); outline-offset: -2px; }
-.ae-row-name { flex: 1; min-width: 0; }
+/* One line; a long name is cut with an ellipsis (the whole name shows in a tooltip) */
+.ae-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ae-row-caret { flex: none; color: var(--sys-color-secondary-muted-foreground); }
 .ae-row-panel { padding: 0 var(--sp-4) var(--sp-4); }
 .ae-new-panel { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); }

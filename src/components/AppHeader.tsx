@@ -11,8 +11,9 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@discuss-ds/ui'
-import { useLayoutEffect, useRef, useState, type ReactElement } from 'react'
+import type { ReactElement } from 'react'
 import { useStoredState } from '../hooks/useStoredState'
+import { useTruncated } from '../hooks/useTruncated'
 import { navigate, type Route } from '../study/router'
 import { PROJECT_SIDEBAR_ID } from './ProjectSidebar'
 
@@ -117,17 +118,7 @@ export function AppHeader({ navOpen, onToggleNav, page, parent }: {
  * readers always get the whole name: it is all in the text.
  */
 function CurrentCrumb({ label }: { label: string }) {
-  const nameRef = useRef<HTMLSpanElement>(null)
-  const [cut, setCut] = useState(false)
-  useLayoutEffect(() => {
-    const el = nameRef.current
-    if (!el) return
-    const check = () => setCut(el.scrollWidth > el.clientWidth)
-    check()
-    const observer = new ResizeObserver(check)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [label])
+  const [nameRef, cut] = useTruncated<HTMLSpanElement>(label)
 
   return (
     <Tooltip>

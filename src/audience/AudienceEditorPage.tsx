@@ -20,9 +20,14 @@ import {
   TabsContent,
   Textarea,
   ToastInline,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
 } from '@discuss-ds/ui'
 import type { SegmentKey, SegmentValues } from '@data/respondents'
 import { Icon } from '../components/Icon'
+import { useTruncated } from '../hooks/useTruncated'
 import { navigate } from '../study/router'
 import { WRITE_MS, accept, suggestCriteria, type Suggestion } from './ai'
 import { validate, type Errors } from './AudienceEditor'
@@ -461,7 +466,7 @@ function NewSegmentRow({ segment, open, onToggle, onRemove }: {
     <li className={`ae-row${open ? ' is-open' : ''}`}>
       <h4 className="ae-row-head">
         <button type="button" className="ae-row-trigger" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
-          <span className="ae-row-name">{segment.name}</span>
+          <RowName name={segment.name} />
           <Badge type="secondary">1 selected</Badge>
           {open ? <CaretDown size={16} aria-hidden="true" className="ae-row-caret" /> : <CaretRight size={16} aria-hidden="true" className="ae-row-caret" />}
         </button>
@@ -497,7 +502,7 @@ function SegmentRow({ name, options, long, labelOf, picked, open, onToggle, onTo
     <li className={`ae-row${open ? ' is-open' : ''}`}>
       <h4 className="ae-row-head">
         <button type="button" className="ae-row-trigger" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
-          <span className="ae-row-name">{name}</span>
+          <RowName name={name} />
           {picked.length > 0 && <Badge type="secondary">{picked.length} selected</Badge>}
           {open ? <CaretDown size={16} aria-hidden="true" className="ae-row-caret" /> : <CaretRight size={16} aria-hidden="true" className="ae-row-caret" />}
         </button>
@@ -653,6 +658,24 @@ function ValueChip({ pressed, onClick, children }: { pressed: boolean; onClick: 
     <Badge type="interactable" className="ae-value" selected={pressed} onClick={onClick}>
       {children}
     </Badge>
+  )
+}
+
+/**
+ * A segment's name in its row: one line, cut with an ellipsis when it doesn't fit, and then the whole
+ * name in a tooltip on hover. Screen readers always get the whole name: it is all in the text.
+ */
+function RowName({ name }: { name: string }) {
+  const [ref, cut] = useTruncated<HTMLSpanElement>(name)
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span ref={ref} className="ae-row-name">{name}</span>
+        </TooltipTrigger>
+        {cut && <TooltipContent side="top">{name}</TooltipContent>}
+      </Tooltip>
+    </TooltipProvider>
   )
 }
 
