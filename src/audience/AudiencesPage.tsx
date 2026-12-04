@@ -22,7 +22,7 @@ import { Icon } from '../components/Icon'
 import { navigate, routeHash } from '../study/router'
 import { AudienceEditor } from './AudienceEditor'
 import { MODAL_HIDDEN, editorRoute, isEditorVersion, setEditorVersion, useEditorVersion } from './editorVersion'
-import { MAX_AUDIENCES, audienceLabel, criteriaEntries, otherEntries, segmentLabel, type ProjectAudience } from './model'
+import { MAX_AUDIENCES, SESSIONS_DEFAULT, audienceLabel, criteriaEntries, otherEntries, segmentLabel, type ProjectAudience } from './model'
 import { deleteAudience, useProjectAudiences } from './store'
 
 /** Zones in short words, for the criteria chips. */
@@ -44,9 +44,12 @@ function criteriaChips(a: ProjectAudience): string[] {
   ]
 }
 
+/** "1 session", "10 sessions". */
+const sessionsLabel = (n: number) => `${n} ${n === 1 ? 'session' : 'sessions'}`
+
 /**
  * The Audience Profiles page: the project's profiles (five at most) as cards one below the other, each with
- * its name, who it is in plain words and its criteria. A card opens its editor; edit, "view in
+ * its name, who it is in plain words, its number of sessions and its criteria. A card opens its editor; edit, "view in
  * grid" and delete are in its menu. The Overview only links here.
  *
  * Built with the Discuss Design System (@discuss-ds/ui): buttons, criteria badges, the card menu and the
@@ -121,13 +124,16 @@ export function AudiencesPage({ editing }: { editing?: string }) {
                 <button type="button" className="card profile-card" onClick={() => openEditor(a.id)}>
                   <span className="profile-card-name">{audienceLabel(a)}</span>
                   {a.description && <span className="profile-card-desc">{a.description}</span>}
-                  {chips.length > 0 ? (
-                    <span className="profile-card-criteria">
-                      {chips.map((c) => <Badge key={c} type="secondary">{c}</Badge>)}
-                    </span>
-                  ) : (
-                    <span className="profile-card-empty">No segments yet</span>
-                  )}
+                  {/* One line: the number of sessions, a dot, then the criteria */}
+                  <span className="profile-card-criteria">
+                    <span className="profile-card-sessions">{sessionsLabel(a.sessions ?? SESSIONS_DEFAULT)}</span>
+                    <span className="profile-card-dot" aria-hidden="true">·</span>
+                    {chips.length > 0 ? (
+                      chips.map((c) => <Badge key={c} type="secondary">{c}</Badge>)
+                    ) : (
+                      <span className="profile-card-empty">No segments yet</span>
+                    )}
+                  </span>
                 </button>
                 {/* Beside the card, not inside it: a button can't hold another button */}
                 <DropdownMenu>
