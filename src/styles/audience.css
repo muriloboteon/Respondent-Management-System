@@ -90,11 +90,11 @@
   font-family: var(--sys-text-body-base-font-family); font-weight: var(--sys-text-body-base-font-weight);
   font-size: var(--sys-text-body-base-font-size); line-height: var(--sys-text-body-base-line-height);
 }
-/* The last line: how many sessions the profile runs, a dot, then the criteria chips */
+/* The last line: a tag for how many sessions the profile runs, a dot, then the criteria tags */
 .profile-card-criteria { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .profile-card-criteria > * { white-space: normal; }
-.profile-card-sessions, .profile-card-dot {
-  color: var(--sys-color-secondary-muted-foreground); white-space: nowrap;
+.profile-card-dot {
+  color: var(--sys-color-secondary-muted-foreground);
   font-size: var(--sys-text-body-small-font-size); line-height: var(--sys-text-body-small-line-height);
 }
 .profile-card-empty { font-size: var(--fs-sm); line-height: 20px; font-style: italic; color: var(--sys-color-secondary-muted-foreground); }

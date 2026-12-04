@@ -124,9 +124,9 @@ export function AudiencesPage({ editing }: { editing?: string }) {
                 <button type="button" className="card profile-card" onClick={() => openEditor(a.id)}>
                   <span className="profile-card-name">{audienceLabel(a)}</span>
                   {a.description && <span className="profile-card-desc">{a.description}</span>}
-                  {/* One line: the number of sessions, a dot, then the criteria */}
+                  {/* One line of tags: the number of sessions, a dot, then the criteria */}
                   <span className="profile-card-criteria">
-                    <span className="profile-card-sessions">{sessionsLabel(a.sessions ?? SESSIONS_DEFAULT)}</span>
+                    <Badge type="secondary">{sessionsLabel(a.sessions ?? SESSIONS_DEFAULT)}</Badge>
                     <span className="profile-card-dot" aria-hidden="true">·</span>
                     {chips.length > 0 ? (
                       chips.map((c) => <Badge key={c} type="secondary">{c}</Badge>)
