@@ -3,9 +3,10 @@
    Audiences page and its editor
    ========================================================================== */
 
-/* Overview (Figma "Project overview", 267:128): a main column and a 320px side column of cards.
+/* Overview (Figma "Project overview", 267:128): a main column and a side column of cards, spaced as
+   in the activity builder's Overview (395px side column, 24px gaps, one column under 1024px).
    Everything but the Audience Profiles card is a grey placeholder for content outside this prototype. */
-.overview-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--sp-6); align-items: start; }
+.overview-layout { display: grid; grid-template-columns: minmax(0, 1fr) 395px; gap: var(--sp-6); align-items: start; }
 .overview-column { display: flex; flex-direction: column; gap: var(--sp-6); min-width: 0; }
 .overview-placeholder {
   display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5);
@@ -14,29 +15,39 @@
 .overview-placeholder-title, .overview-placeholder-line { display: block; max-width: 100%; border-radius: var(--radius-xs); background: var(--oat-300); }
 .overview-placeholder-title { height: 16px; }
 .overview-placeholder-line { height: 10px; }
-/* Overview cards have one action each: the link in the head, or the one button of an empty state.
-   The Audience Profiles card: icon, title and "Manage" on one line; then a question and one button
-   while the project has none, or the profiles' names (read only) once it has some. */
-.overview-card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-5); }
-.overview-card-head { display: flex; align-items: center; gap: var(--sp-2); align-self: stretch; }
-.overview-card-icon {
-  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px;
-  border-radius: var(--radius-md); background: var(--background-accent-soft); color: var(--foreground-accent);
+/* The Audience Profiles card, styled like the activity builder's Overview cards (Project Members,
+   Services): 20px padding, 12px radius, no shadow, an H4 title with its one action on the right,
+   in the design system's tokens. Then a question and one button while the project has none, or the
+   profiles' names (read only) once it has some. */
+.overview-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-5);
+  border-color: var(--sys-color-border); border-radius: var(--sys-radius-lg); background: var(--sys-color-surface-background); box-shadow: none;
 }
-.overview-card h2 { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-base); line-height: 24px; font-weight: 600; color: var(--foreground-primary); }
-.overview-card-link { flex: none; font-size: var(--fs-sm); line-height: 20px; font-weight: 500; color: var(--foreground-accent); text-decoration: none; }
-.overview-card-link:hover { text-decoration: underline; }
-.overview-card .overview-card-lead { margin: var(--sp-1) 0 calc(-1 * var(--sp-2)); font-size: var(--fs-sm); line-height: 20px; font-weight: 600; color: var(--foreground); }
-.overview-card .overview-card-text { margin: 0 0 var(--sp-1); font-size: var(--fs-sm); line-height: 20px; color: var(--foreground-secondary-muted); }
-.overview-card a.btn { text-decoration: none; color: var(--foreground); }
+.overview-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3) var(--sp-2); align-self: stretch; }
+.overview-card h2 {
+  min-width: 0; margin: 0; color: var(--sys-color-surface-foreground);
+  font-family: var(--sys-text-heading-h4-font-family); font-weight: var(--sys-text-heading-h4-font-weight);
+  font-size: var(--sys-text-heading-h4-font-size); line-height: var(--sys-text-heading-h4-line-height);
+  letter-spacing: var(--sys-text-heading-h4-letter-spacing);
+}
+.overview-card .overview-card-lead,
+.overview-card .overview-card-text {
+  margin: 0; color: var(--sys-color-surface-foreground);
+  font-size: var(--sys-text-body-small-font-size); line-height: var(--sys-text-body-small-line-height);
+}
+/* The question and its explanation read as one block */
+.overview-card .overview-card-lead { margin-bottom: calc(var(--sp-1) - var(--sp-4)); font-weight: 600; }
 
 .overview-profiles { display: flex; flex-direction: column; align-self: stretch; margin: 0; padding: 0; list-style: none; }
 .overview-profiles li {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: var(--sp-2) 0;
-  font-size: var(--fs-sm); line-height: 20px; color: var(--foreground);
+  color: var(--sys-color-surface-foreground);
+  font-size: var(--sys-text-body-small-font-size); line-height: var(--sys-text-body-small-line-height);
 }
-.overview-profiles li + li { border-top: 1px solid var(--foreground-border); }
-@media (max-width: 900px) {
+.overview-profiles li:first-child { padding-top: 0; }
+.overview-profiles li:last-child { padding-bottom: 0; }
+.overview-profiles li + li { border-top: 1px solid var(--sys-color-border); }
+@media (max-width: 1023.98px) {
   .overview-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -46,23 +57,44 @@
    Hierarchy: name > who they are (description) > criteria; the menu stays quiet. */
 .profile-grid { display: flex; flex-direction: column; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
 .profile-item { position: relative; min-width: 0; }
+/* Styled like the activity builder's cards ("How do you want to create your AI interview?"), with
+   the design system's tokens: plum H3 title, body text, a 16px-radius card that lifts on hover with
+   an accent border and a shadow. The item lifts, not the card, so the ⋯ menu moves with it. */
 .profile-card {
-  display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); width: 100%;
-  padding: var(--sp-4) calc(var(--sp-5) + 32px) var(--sp-4) var(--sp-5);
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); width: 100%;
+  padding: var(--sp-4) calc(var(--sp-4) + 32px + var(--sp-2)) var(--sp-4) var(--sp-4);
+  border-color: var(--sys-color-border); border-radius: var(--sys-radius-xl); background: var(--sys-color-surface-background); box-shadow: none;
   font: inherit; color: inherit; text-align: left; cursor: pointer;
-  transition: border-color .12s ease, background-color .12s ease;
+  transition: border-color .2s cubic-bezier(0, 0, 0.2, 1), box-shadow .2s cubic-bezier(0, 0, 0.2, 1);
 }
-.profile-card:hover { border-color: var(--foreground-input-muted); background: var(--oat-50); }
-.profile-card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.profile-card-name { font-size: var(--fs-base); line-height: 24px; font-weight: 600; color: var(--foreground-primary); overflow-wrap: anywhere; }
+.profile-item { transition: translate .2s cubic-bezier(0, 0, 0.2, 1); }
+@media (hover: hover) {
+  .profile-item:hover { translate: 0 -4px; }
+  .profile-item:hover .profile-card { border-color: var(--sys-color-accent); box-shadow: var(--sys-shadow-md); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-item:hover { translate: none; }
+}
+.profile-card:focus-visible { outline: 2px solid var(--sys-color-primary); outline-offset: 0; box-shadow: none; }
+.profile-card-name {
+  color: var(--sys-color-primary); overflow-wrap: anywhere;
+  font-family: var(--sys-text-heading-h3-font-family); font-weight: var(--sys-text-heading-h3-font-weight);
+  font-size: var(--sys-text-heading-h3-font-size); line-height: var(--sys-text-heading-h3-line-height);
+  letter-spacing: var(--sys-text-heading-h3-letter-spacing);
+}
+/* The H3's 36px line already leaves 8px under the name: the description sits 4px below that line */
+.profile-card-name + .profile-card-desc { margin-top: calc(var(--sp-1) - var(--sp-3)); }
 .profile-card-desc {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
-  font-size: var(--fs-sm); line-height: 20px; color: var(--foreground-secondary-muted);
+  color: var(--sys-color-surface-foreground);
+  font-family: var(--sys-text-body-base-font-family); font-weight: var(--sys-text-body-base-font-weight);
+  font-size: var(--sys-text-body-base-font-size); line-height: var(--sys-text-body-base-line-height);
 }
-.profile-card-criteria { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-1); }
-.profile-card-criteria .tag { white-space: normal; }
-.profile-card-empty { margin-top: var(--sp-1); font-size: var(--fs-sm); line-height: 20px; font-style: italic; color: var(--foreground-secondary-muted); }
-.profile-card-menu { position: absolute; top: var(--sp-3); right: var(--sp-3); color: var(--foreground-secondary-muted); }
+.profile-card-criteria { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.profile-card-criteria > * { white-space: normal; }
+.profile-card-empty { font-size: var(--fs-sm); line-height: 20px; font-style: italic; color: var(--sys-color-secondary-muted-foreground); }
+/* Centered on the title's first line (36px tall) */
+.profile-card-menu { position: absolute; top: calc(var(--sp-4) + 2px); right: var(--sp-3); color: var(--foreground-secondary-muted); }
 
 /* No profiles yet */
 .oa-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); padding: var(--sp-5); }
@@ -76,7 +108,6 @@
 .audience-modal { width: min(800px, calc(100vw - 32px)); }
 .audience-modal .modal-body { min-height: 0; }
 .audience-editor { gap: var(--sp-3); }
-.audience-desc { display: flex; flex-direction: column; gap: var(--sp-1); }
 .audience-criteria { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: var(--sp-2); }
 .audience-criteria h3 { margin: 0; }
 /* "Criteria" and one line under it */
@@ -112,15 +143,9 @@
 .seg-values-text.is-placeholder { color: var(--foreground-muted); }
 .seg-remove { color: var(--foreground-secondary-muted); }
 
-.criteria-add {
-  display: inline-flex; align-items: center; gap: var(--sp-1-5); align-self: flex-start; padding: 0; border: 0; background: none; cursor: pointer;
-  font: inherit; font-size: var(--fs-sm); line-height: 20px; font-weight: 500; color: var(--foreground-accent);
-}
-.criteria-add:hover { text-decoration: underline; }
-.criteria-add:focus-visible { outline: none; border-radius: var(--radius-xs); box-shadow: var(--focus-ring); }
-.criteria-add:disabled { color: var(--foreground-muted); text-decoration: none; cursor: default; }
-/* Under the rows: "Add segment" and "Suggest from description", one line */
-.seg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-5); }
+/* Under the rows: "Add segment" and "Suggest from description", one line. The buttons' own
+   padding is pulled back so their text lines up with the fields above. */
+.seg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin-left: calc(-1 * var(--sp-2-5)); }
 
 /* Exactly as wide as its field: no minimum width of its own */
 .menu.criteria-menu { min-width: 0; max-height: min(360px, calc(100vh - 32px)); overflow-y: auto; }
@@ -130,12 +155,133 @@
 /* "Suggest from description": what came back */
 .suggest-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .suggest-head h3 { margin: 0; }
-.audience-suggest-empty {
-  display: flex; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
-  border: 1px solid var(--accent-soft-border); border-radius: var(--radius-md); background: var(--accent-soft);
-  font-size: var(--fs-sm); line-height: 20px; color: var(--foreground);
-}
-.audience-suggest-empty > .icon { flex: none; margin-top: 2px; color: var(--accent-soft-fg); }
-.audience-suggest-empty > span { flex: 1; }
-.audience-suggest-empty .icon-btn { margin: -4px 0; }
 
+/* ==========================================================================
+   The audience editor as a full page (AudienceEditorPage, second version to
+   compare with the modal; after Lyssna's demographics picker): Details and
+   Criteria cards on the left, a sticky Summary card of the picks on the right. Design system tokens throughout.
+   ========================================================================== */
+.ae-layout { display: grid; grid-template-columns: minmax(0, 1fr) 395px; gap: var(--sp-6); align-items: start; }
+.ae-main { display: flex; flex-direction: column; gap: var(--sp-6); min-width: 0; }
+.ae-card {
+  display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5);
+  border-color: var(--sys-color-border); border-radius: var(--sys-radius-lg); background: var(--sys-color-surface-background); box-shadow: none;
+}
+.ae-card-head { display: flex; flex-direction: column; gap: var(--sp-1); }
+.ae-card-title {
+  margin: 0; color: var(--sys-color-surface-foreground);
+  font-family: var(--sys-text-heading-h4-font-family); font-weight: var(--sys-text-heading-h4-font-weight);
+  font-size: var(--sys-text-heading-h4-font-size); line-height: var(--sys-text-heading-h4-line-height);
+  letter-spacing: var(--sys-text-heading-h4-letter-spacing);
+}
+.ae-card-help, .ae-empty {
+  margin: 0; color: var(--sys-color-secondary-muted-foreground);
+  font-size: var(--sys-text-body-small-font-size); line-height: var(--sys-text-body-small-line-height);
+}
+/* Every field on the page shows the DS focus ring (the offset outline Name and Description get from
+   the DS). The DS search field shows an accent border and ring instead: here it gets the same ring.
+   With text in it (it has its clear button then), it keeps the DS accent border. */
+.ae-page .ae-search:has(input:focus-visible) {
+  outline: var(--sys-focus-ring-width) solid var(--sys-focus-ring-color);
+  outline-offset: var(--sys-focus-ring-offset);
+}
+.ae-page .ae-search:focus-within:not(:has(button)) { border-color: var(--sys-color-input-muted); box-shadow: none; }
+.ae-message { align-items: flex-start; }
+
+/* Number of sessions: the slider with its marks (a number over a dot), the number field on the right */
+.ae-sessions { display: flex; align-items: flex-end; gap: var(--sp-6); }
+.ae-sessions-track { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); padding-bottom: 12px; }
+.ae-marks { position: relative; height: 28px; }
+.ae-mark {
+  position: absolute; bottom: 0; translate: -50% 0;
+  display: flex; flex-direction: column; align-items: center; gap: var(--sp-1);
+  color: var(--sys-color-secondary-muted-foreground);
+  font-size: var(--sys-text-ui-caption-font-size); line-height: var(--sys-text-ui-caption-line-height); font-weight: var(--sys-text-ui-caption-font-weight);
+}
+.ae-mark::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--sys-color-secondary-muted-foreground); }
+/* The number field: a plain text field, just wide enough for the number */
+.ae-sessions .ae-number { width: 88px; flex: none; }
+.ae-message p { margin: 0; color: var(--sys-color-surface-foreground); }
+
+/* Search | Find with AI */
+.ae-tabs { height: 44px; }
+.ae-tab-panel { padding-top: var(--sp-4); }
+.ae-tab-panel:focus-visible { outline: 2px solid var(--sys-color-primary); outline-offset: 2px; }
+
+/* Segments in groups; each row opens to show its values */
+.ae-browser { display: flex; flex-direction: column; gap: var(--sp-5); }
+.ae-group { display: flex; flex-direction: column; gap: var(--sp-2); }
+.ae-group-title {
+  margin: 0; color: var(--sys-color-secondary-muted-foreground); text-transform: uppercase; letter-spacing: .04em;
+  font-size: var(--sys-text-ui-caption-font-size); line-height: var(--sys-text-ui-caption-line-height); font-weight: 600;
+}
+.ae-rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--sys-color-border); border-radius: var(--sys-radius-lg); }
+.ae-row + .ae-row { border-top: 1px solid var(--sys-color-border); }
+.ae-row-head { margin: 0; font: inherit; }
+.ae-row-trigger {
+  display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 48px; padding: var(--sp-2) var(--sp-4);
+  border: 0; background: transparent; text-align: left; cursor: pointer; color: var(--sys-color-surface-foreground);
+  font-family: var(--sys-text-body-section-font-family); font-weight: var(--sys-text-body-section-font-weight);
+  font-size: var(--sys-text-body-small-font-size); line-height: var(--sys-text-body-small-line-height);
+}
+.ae-row:first-child .ae-row-trigger { border-top-left-radius: var(--sys-radius-lg); border-top-right-radius: var(--sys-radius-lg); }
+.ae-row:last-child:not(.is-open) .ae-row-trigger { border-bottom-left-radius: var(--sys-radius-lg); border-bottom-right-radius: var(--sys-radius-lg); }
+.ae-row-trigger:focus-visible { outline: 2px solid var(--sys-color-primary); outline-offset: -2px; }
+.ae-row-name { flex: 1; min-width: 0; }
+.ae-row-caret { flex: none; color: var(--sys-color-secondary-muted-foreground); }
+.ae-row-panel { padding: 0 var(--sp-4) var(--sp-4); }
+.ae-new-panel { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
+
+/* Value chips: the design system's interactable badges, in a wrapping row. Their drag handle (shown
+   on hover, for reordering) is hidden and the text keeps its place: values here aren't reordered.
+   Overrides the badge's insides, so check it when the design system is updated. */
+.ae-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.ae-value > svg { display: none; }
+.ae-value:hover { padding-left: 10px; }
+
+/* Long lists (countries): picked tags, a field, then matching options */
+.ae-long { display: flex; flex-direction: column; gap: var(--sp-3); }
+.ae-long .chip-list { margin: 0; padding: 0; list-style: none; gap: var(--sp-2); }
+/* The dropdown field: a DS Input with a caret, and a list styled like the DS dropdown menu */
+.ae-combo { position: relative; }
+.ae-combo .ae-combo-input { padding-right: calc(var(--sp-3) + 16px + var(--sp-2)); cursor: pointer; }
+.ae-combo-caret { position: absolute; top: 12px; right: var(--sp-3); color: var(--sys-color-secondary-muted-foreground); pointer-events: none; }
+.ae-combo-list {
+  position: absolute; z-index: 10; top: calc(100% + var(--sp-1)); left: 0; right: 0;
+  max-height: 280px; overflow-y: auto; margin: 0; padding: var(--sp-1); list-style: none;
+  border: 1px solid var(--sys-color-border); border-radius: var(--sys-radius-md);
+  background: var(--sys-color-surface-background); box-shadow: var(--sys-shadow-md);
+}
+.ae-combo-option {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
+  padding: var(--sp-1-5) var(--sp-2); border-radius: var(--sys-radius-sm); cursor: pointer;
+  color: var(--sys-color-surface-foreground);
+  font-size: var(--sys-text-body-small-font-size); line-height: var(--sys-text-body-small-line-height);
+}
+.ae-combo-option.is-active { background: var(--sys-color-secondary); }
+.ae-combo-check { flex: none; color: var(--sys-color-accent); }
+.ae-combo-empty {
+  padding: var(--sp-1-5) var(--sp-2); color: var(--sys-color-secondary-muted-foreground);
+  font-size: var(--sys-text-body-small-font-size); line-height: var(--sys-text-body-small-line-height);
+}
+
+.ae-ai { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-3); }
+
+/* Summary: sticky beside the form */
+.ae-summary { position: sticky; top: calc(var(--app-header-h) + var(--page-gutter)); max-height: calc(100vh - var(--app-header-h) - 2 * var(--page-gutter)); overflow-y: auto; }
+.ae-summary-sessions { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding-bottom: var(--sp-4); border-bottom: 1px solid var(--sys-color-border); }
+.ae-summary-sessions-value { margin: 0; color: var(--sys-color-surface-foreground); font-size: var(--sys-text-body-base-font-size); line-height: var(--sys-text-body-base-line-height); font-weight: 600; }
+.ae-picked { display: flex; flex-direction: column; gap: var(--sp-2); }
+.ae-picked-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 32px; }
+.ae-picked-list { display: flex; flex-direction: column; gap: var(--sp-3); margin: 0; }
+.ae-picked-row { display: flex; flex-direction: column; gap: var(--sp-1); }
+.ae-picked-row dt { color: var(--sys-color-surface-foreground); font-size: var(--sys-text-body-small-font-size); line-height: var(--sys-text-body-small-line-height); font-weight: 600; }
+.ae-picked-row dd { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin: 0; }
+.ae-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding-top: var(--sp-4); border-top: 1px solid var(--sys-color-border); }
+.ae-actions-end { display: inline-flex; gap: var(--sp-2); margin-left: auto; }
+.ae-actions .audience-delete { margin-left: calc(-1 * var(--sp-3)); }
+
+@media (max-width: 1023.98px) {
+  .ae-layout { grid-template-columns: minmax(0, 1fr); }
+  .ae-summary { position: static; max-height: none; }
+}

@@ -130,7 +130,7 @@ export function PasteImportDialog({ initialText, existing, onClose, onAdd }: Pro
           </label>
           {pasteError && <p className="form-error" role="alert">{pasteError}</p>}
           <div className="paste-fields">
-            <span className="overline">Columns you can paste</span>
+            <span className="paste-columns-label">Columns you can paste</span>
             <span className="chip-list">
               {IMPORT_FIELDS.map((f) => <Tag key={f.key}>{f.label}</Tag>)}
             </span>

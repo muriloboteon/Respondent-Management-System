@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { AudienceProfilesCard } from '../../audience/AudienceProfilesCard'
 import { useProjectAudiences } from '../../audience/store'
 
@@ -24,20 +23,14 @@ const SIDE: Skeleton[] = [
  * prototype, except the Audience Profiles card in the side column: first while the project has
  * none (it's the first setup step), second once it has some.
  */
-export function OverviewPage({ navToggle }: { navToggle: ReactNode }) {
+export function OverviewPage() {
   const audiences = useProjectAudiences()
   const [firstSide, ...restSide] = SIDE
   const card = <AudienceProfilesCard audiences={audiences} />
   return (
-    <>
+    <div className="page-frame">
       <header className="page-head">
-        <div className="title-group">
-          {navToggle}
-          <h1 id="page-title" tabIndex={-1}>Overview</h1>
-        </div>
-        <div className="page-actions">
-          <button type="button" className="btn btn-primary">Primary action</button>
-        </div>
+        <h1 id="page-title" tabIndex={-1}>Overview</h1>
       </header>
       <div className="overview-layout">
         <div className="overview-column">
@@ -58,7 +51,7 @@ export function OverviewPage({ navToggle }: { navToggle: ReactNode }) {
           {restSide.map((s, i) => <Placeholder key={i} {...s} />)}
         </aside>
       </div>
-    </>
+    </div>
   )
 }
 

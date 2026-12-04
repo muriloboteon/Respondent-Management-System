@@ -24,7 +24,8 @@ import { ColumnsPanel } from './components/ColumnsPanel'
 import { ViewsPanel } from './components/SavedViews'
 import { SidePanel } from './components/SidePanel'
 import { OrgRail } from './components/OrgRail'
-import { ProjectSidebar, ProjectSidebarToggle } from './components/ProjectSidebar'
+import { ProjectSidebar } from './components/ProjectSidebar'
+import { AppHeader } from './components/AppHeader'
 import { RespondentsTable } from './components/RespondentsTable'
 import { RemoveConfirm } from './components/RemoveConfirm'
 import { BulkActions } from './components/BulkActions'
@@ -471,13 +472,11 @@ function RespondentsPage() {
       style={{ '--detail-w': `${panelWidth}px` } as CSSProperties}
     >
       <OrgRail />
+      <AppHeader navOpen={projectNavOpen} onToggleNav={() => setProjectNavOpen(!projectNavOpen)} page="Respondents" />
       <ProjectSidebar hidden={!projectNavOpen} current={{ section: 'Fielding', item: 'Respondents' }} onNavigate={navigateFromSidebar} />
       <main className="page" id="respondents">
         <header className="page-head">
-          <div className="title-group">
-            <ProjectSidebarToggle open={projectNavOpen} onToggle={() => setProjectNavOpen(!projectNavOpen)} />
-            <h1 id="list-h">Respondents</h1>
-          </div>
+          <h1 id="list-h">Respondents</h1>
           <div className="page-actions">
             <button
               type="button"

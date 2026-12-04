@@ -4,10 +4,8 @@ import caretUp from '../assets/sidebar/caret-up.svg'
 import clipboard from '../assets/sidebar/clipboard.svg'
 import houseFill from '../assets/sidebar/house-fill.svg'
 import house from '../assets/sidebar/house.svg'
-import leftSidebar from '../assets/sidebar/left-sidebar.svg'
 import lightbulb from '../assets/sidebar/lightbulb.svg'
 import pencilRuler from '../assets/sidebar/pencil-ruler.svg'
-import rightSidebar from '../assets/sidebar/right-sidebar.svg'
 import sliders from '../assets/sidebar/sliders.svg'
 import video from '../assets/sidebar/video.svg'
 
@@ -30,22 +28,6 @@ function MaskIcon({ src }: { src: string }) {
   return <span className="ps-icon" style={{ '--icon': `url("${src}")` } as CSSProperties} aria-hidden="true" />
 }
 
-/** DS "Collapse sidebar": the left-panel icon while the sidebar is open, the right-panel one while it is closed. */
-export function ProjectSidebarToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
-  return (
-    <button
-      type="button"
-      className="nav-toggle"
-      aria-label={open ? 'Hide project menu' : 'Show project menu'}
-      aria-expanded={open}
-      aria-controls={PROJECT_SIDEBAR_ID}
-      onClick={onToggle}
-    >
-      <MaskIcon src={open ? leftSidebar : rightSidebar} />
-    </button>
-  )
-}
-
 type ProjectSidebarProps = {
   hidden: boolean
   /** The page being shown: a section, or a submenu item inside one. */
@@ -55,8 +37,8 @@ type ProjectSidebarProps = {
 }
 
 /**
- * Discuss DS "Project Sidebar" (Figma: 04 — Collapsible): project switcher, then the project's
- * sections. Sections with a submenu toggle open and closed; the current page's section starts open.
+ * Discuss DS "Project Sidebar" (Figma: 04 — Collapsible): a "Project" heading, then the project's
+ * sections (the project switcher is in the app header). Sections with a submenu toggle open and closed; the current page's section starts open.
  */
 export function ProjectSidebar({ hidden, current, onNavigate }: ProjectSidebarProps) {
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set([current.section]))
@@ -69,11 +51,9 @@ export function ProjectSidebar({ hidden, current, onNavigate }: ProjectSidebarPr
 
   return (
     <aside className="project-sidebar" id={PROJECT_SIDEBAR_ID} aria-label="Project" hidden={hidden}>
-      <button type="button" className="project-switcher">
-        <span className="project-switcher-name">Project One</span>
-        <MaskIcon src={caretDown} />
-      </button>
       <nav className="ps-nav" aria-label="Project">
+        {/* The project switcher is in the app header's breadcrumb */}
+        <p className="ps-heading">Project</p>
         {SECTIONS.map((s) => {
           if (!s.items) {
             const selected = s.label === current.section

@@ -72,4 +72,6 @@
 
   /* Layout */
   --page-gutter: var(--sp-6);
+  /* Page widths: wide (grids, Overview) is the page frame's own; narrow is for Audience Profiles and its editor */
+  --page-w-narrow: 1060px;
 }

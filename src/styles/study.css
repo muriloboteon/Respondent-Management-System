@@ -7,6 +7,12 @@
 .study-page h1 { outline: none; }
 .study-page h2 { margin: 0; }
 .study-page p { margin: 0; }
+/* Same frame as the activity builder's Overview: content 1480px wide at most with its 24px sides
+   (the page's own gutter here), centered; 32px above the title and 24px between title and content. */
+.page-frame { max-width: calc(1480px - 2 * var(--page-gutter)); margin-inline: auto; padding-top: var(--sp-2); }
+.page-frame > .page-head { margin-bottom: var(--sp-6); }
+/* Narrow pages (Audience Profiles and its editor): centered like the wide ones, title and content together */
+.page-frame.is-narrow { max-width: var(--page-w-narrow); }
 
 .muted { color: var(--foreground-secondary-muted); }
 .cell-sub { margin-top: 2px; font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); }

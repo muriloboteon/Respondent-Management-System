@@ -1,3 +1,4 @@
+import { Button } from '@discuss-ds/ui'
 import { Icon } from '../components/Icon'
 import type { Suggestion } from './ai'
 import { segmentLabel, valueLabel } from './model'
@@ -24,10 +25,10 @@ export function SuggestionList({ title, suggestions, onAccept, onDismiss, onAcce
           </span>
         </h3>
         {onAcceptAll && suggestions.length > 1 && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onAcceptAll}>
+          <Button variant="ghost" size="sm" onClick={onAcceptAll}>
             <Icon name="plus" />
             Add all
-          </button>
+          </Button>
         )}
       </div>
       <ul className="brief-suggestions">
@@ -47,11 +48,11 @@ export function SuggestionList({ title, suggestions, onAccept, onDismiss, onAcce
               )}
             </div>
             <span className="brief-suggestion-actions">
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => onDismiss(s)}>Dismiss</button>
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => onAccept(s)}>
+              <Button variant="ghost" size="sm" onClick={() => onDismiss(s)}>Dismiss</Button>
+              <Button variant="outline" size="sm" onClick={() => onAccept(s)}>
                 <Icon name="plus" />
                 Add
-              </button>
+              </Button>
             </span>
           </li>
         ))}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Button, EditableTag, Input, Textarea, ToastInline } from '@discuss-ds/ui'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Icon } from '../components/Icon'
 import { WRITE_MS, accept, suggestCriteria, type Suggestion } from './ai'
@@ -9,9 +10,10 @@ import { SegmentsPicker } from './segments/SegmentsPicker'
 import { DESCRIPTION_MAX, NAME_MAX, blankDraft, criteriaCount, criteriaEntries, type AudienceDraft, type ProjectAudience } from './model'
 import { addAudiences, deleteAudience, updateAudience } from './store'
 
-type Errors = Partial<Record<'name' | 'description' | 'criteria', string>>
+export type Errors = Partial<Record<'name' | 'description' | 'criteria', string>>
 
-function validate(d: AudienceDraft): Errors {
+/** What keeps an audience profile from being saved. Shared by both editor versions. */
+export function validate(d: AudienceDraft): Errors {
   const errors: Errors = {}
   if (!d.name.trim()) errors.name = 'Give the audience profile a name.'
   if (!d.description.trim()) errors.description = 'Say who this audience profile is.'
@@ -23,6 +25,9 @@ function validate(d: AudienceDraft): Errors {
  * Creates or edits one project audience in a modal over the Audiences page: name, description and
  * criteria as rows ("Segment is any of values").
  * Nothing is saved until Create or Save, so Cancel (or Escape) leaves the audience as it was.
+ *
+ * The modal stays a native <dialog>: the segment menus inside it and its delete confirmation rely on
+ * that. Its fields and buttons are Discuss Design System components (@discuss-ds/ui).
  */
 export function AudienceEditor({ audience, onClose }: {
   /** The audience to edit, or undefined for a new one. */
@@ -125,43 +130,35 @@ export function AudienceEditor({ audience, onClose }: {
           <h2 id="audience-editor-title">{audience ? 'Edit audience profile' : 'New audience profile'}</h2>
           <p className="modal-sub">Who this audience profile is, and the segments that define it.</p>
         </div>
-        <button type="button" className="icon-btn bordered" aria-label="Close" onClick={onClose}>
+        <Button variant="outline" size="icon" aria-label="Close" onClick={onClose}>
           <Icon name="x" />
-        </button>
+        </Button>
       </div>
 
       <div className="modal-body audience-editor">
 
-        <label className="form-label">
-          Name
-          <input
-            id="audience-editor-name"
-            className="input"
-            value={draft.name}
-            maxLength={NAME_MAX}
-            placeholder="For example: Women in Uruguay, medium income"
-            aria-invalid={errors.name ? true : undefined}
-            aria-describedby={errors.name ? 'audience-name-error' : undefined}
-            onChange={(e) => patch({ name: e.target.value })}
-          />
-        </label>
-        {errors.name && <FieldError id="audience-name-error">{errors.name}</FieldError>}
+        <Input
+          id="audience-editor-name"
+          label="Name"
+          value={draft.name}
+          maxLength={NAME_MAX}
+          placeholder="For example: Women in Uruguay, medium income"
+          status={errors.name ? 'error' : 'default'}
+          message={errors.name}
+          onChange={(e) => patch({ name: e.target.value })}
+        />
 
-        <div className="audience-desc">
-          <label className="form-label" htmlFor="audience-editor-desc">Description</label>
-          <textarea
-            id="audience-editor-desc"
-            className="input textarea"
-            rows={3}
-            value={draft.description}
-            maxLength={DESCRIPTION_MAX}
-            placeholder="Who they are and why this project wants to hear from them."
-            aria-invalid={errors.description ? true : undefined}
-            aria-describedby={errors.description ? 'audience-desc-error' : undefined}
-            onChange={(e) => patch({ description: e.target.value })}
-          />
-        </div>
-        {errors.description && <FieldError id="audience-desc-error">{errors.description}</FieldError>}
+        <Textarea
+          id="audience-editor-desc"
+          label="Description"
+          rows={3}
+          value={draft.description}
+          maxLength={DESCRIPTION_MAX}
+          placeholder="Who they are and why this project wants to hear from them."
+          status={errors.description ? 'error' : 'default'}
+          message={errors.description}
+          onChange={(e) => patch({ description: e.target.value })}
+        />
 
         <section className="audience-criteria" aria-labelledby="audience-criteria-h">
           <div className="audience-criteria-head">
@@ -171,11 +168,10 @@ export function AudienceEditor({ audience, onClose }: {
           {draft.newSegments.length > 0 && (
             <ul className="chip-list" aria-label="New segments">
               {draft.newSegments.map((s) => (
-                <li key={s.id} className="tag tag-mid removable">
-                  New segment · {s.name}: {s.value}
-                  <button type="button" className="chip-remove" aria-label={`Remove ${s.name}`} onClick={() => patch({ newSegments: draft.newSegments.filter((x) => x.id !== s.id) })}>
-                    <Icon name="x" small />
-                  </button>
+                <li key={s.id}>
+                  <EditableTag type="editable" onRemove={() => patch({ newSegments: draft.newSegments.filter((x) => x.id !== s.id) })}>
+                    {`New segment · ${s.name}: ${s.value}`}
+                  </EditableTag>
                 </li>
               ))}
             </ul>
@@ -185,16 +181,16 @@ export function AudienceEditor({ audience, onClose }: {
             value={draft.criteria}
             onChange={(criteria) => patch({ criteria })}
             actions={
-              <button
-                type="button"
-                className="criteria-add"
+              <Button
+                variant="ghost"
+                size="sm"
                 disabled={!canSuggest}
                 title={draft.description.trim() ? undefined : 'Write a description first'}
                 onClick={suggest}
               >
                 <Icon name="sparkle" small />
                 {suggesting ? 'Reading the description…' : 'Suggest from description'}
-              </button>
+              </Button>
             }
           />
           {suggestions !== null &&
@@ -207,13 +203,9 @@ export function AudienceEditor({ audience, onClose }: {
                 onAcceptAll={() => take(suggestions)}
               />
             ) : (
-              <p className="audience-suggest-empty" role="status">
-                <Icon name="sparkle" />
-                <span>Nothing new to suggest. Say who they are in the description (gender, country, age, income) and try again.</span>
-                <button type="button" className="icon-btn" aria-label="Hide" title="Hide" onClick={() => setSuggestions(null)}>
-                  <Icon name="x" />
-                </button>
-              </p>
+              <ToastInline variant="info" closeLabel="Hide" onClose={() => setSuggestions(null)}>
+                Nothing new to suggest. Say who they are in the description (gender, country, age, income) and try again.
+              </ToastInline>
             ))}
           {errors.criteria && (
             <p className="field-error criteria-error" tabIndex={-1}>
@@ -227,14 +219,14 @@ export function AudienceEditor({ audience, onClose }: {
       {/* Delete on the left of the footer, apart from Cancel and Save */}
       <div className="modal-foot">
         {audience && (
-          <button type="button" className="btn btn-ghost audience-delete" onClick={() => setConfirmDelete(true)}>
+          <Button variant="ghost" className="audience-delete" onClick={() => setConfirmDelete(true)}>
             <Icon name="trash" />
             Delete
-          </button>
+          </Button>
         )}
         <div className="modal-actions">
-          <button type="button" className="btn btn-outline" onClick={onClose}>Cancel</button>
-          <button type="button" className="btn btn-primary" onClick={save}>{audience ? 'Save' : 'Create audience profile'}</button>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={save}>{audience ? 'Save' : 'Create audience profile'}</Button>
         </div>
       </div>
 
@@ -250,15 +242,5 @@ export function AudienceEditor({ audience, onClose }: {
       )}
     </dialog>,
     document.body,
-  )
-}
-
-
-function FieldError({ id, children }: { id: string; children: string }) {
-  return (
-    <p className="field-error" id={id}>
-      <Icon name="warningCircleFill" small />
-      {children}
-    </p>
   )
 }

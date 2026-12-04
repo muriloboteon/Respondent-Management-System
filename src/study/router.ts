@@ -10,11 +10,14 @@ export type Route =
   | { name: 'overview' }
   /** The project's audiences; `audience` opens an audience's editor: its id, or 'new' for a blank one. */
   | { name: 'audiences'; audience?: string }
+  /** The full-page audience editor (second version, to compare with the modal): an audience's id, or 'new'. */
+  | { name: 'audience-page'; audience: string }
 
 export function parseHash(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean)
-  const [first, second] = parts
+  const [first, second, third] = parts
   if (first === 'overview') return { name: 'overview' }
+  if (first === 'audiences' && second === 'page') return { name: 'audience-page', audience: third ? decodeURIComponent(third) : 'new' }
   if (first === 'audiences') return second ? { name: 'audiences', audience: decodeURIComponent(second) } : { name: 'audiences' }
   return { name: 'respondents' }
 }
@@ -24,6 +27,7 @@ export function routeHash(route: Route): string {
     case 'respondents': return '#/respondents'
     case 'overview': return '#/overview'
     case 'audiences': return route.audience ? `#/audiences/${encodeURIComponent(route.audience)}` : '#/audiences'
+    case 'audience-page': return `#/audiences/page/${encodeURIComponent(route.audience)}`
   }
 }
 

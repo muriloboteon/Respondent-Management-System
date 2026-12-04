@@ -1,0 +1,9 @@
+/* ==========================================================================
+   Discuss Design System (@discuss-ds/ui): its tokens, Tailwind theme and the
+   styles of its components. Imported before our own CSS (see main.tsx).
+   ========================================================================== */
+@import '@discuss-ds/ui/styles.css';
+
+/* Tailwind reads class names from the DS components only (the package points it at them).
+   Our own src stays out: class names of ours such as "sticky" would become utilities too. */
+@source not '..';

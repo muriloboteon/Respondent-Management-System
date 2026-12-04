@@ -17,6 +17,10 @@ import { SEGMENTS, type Respondent, type SegmentKey, type SegmentValues } from '
 export const MAX_AUDIENCES = 5
 export const NAME_MAX = 60
 export const DESCRIPTION_MAX = 300
+/** Sessions to run with an audience profile: the slider goes 1 to 25, the field takes any whole number from 1; 5 until someone changes it. */
+export const SESSIONS_MIN = 1
+export const SESSIONS_MAX = 25
+export const SESSIONS_DEFAULT = 5
 
 /** A segment the AI suggested that the project's segments don't have yet, accepted for this audience. */
 export interface NewSegment {
@@ -44,15 +48,55 @@ export interface ProjectAudience {
    * To confirm with the team: the grid doesn't show these segments as columns yet.
    */
   newSegments: NewSegment[]
+  /**
+   * Values per org segment of another type (OTHER_SEGMENTS), picked in the full-page editor. Optional,
+   * so profiles saved before it stay valid.
+   */
+  otherCriteria?: OtherValues
+  /** How many sessions to run with this profile: a whole number from SESSIONS_MIN, no upper limit. Optional, so older profiles stay valid. */
+  sessions?: number
+}
+
+/**
+ * Org segments of a type other than Demographic or Behavioral. Prototype only: they live in the
+ * full-page audience editor (its "Others" group), not in the Respondents grid, so no respondent has a
+ * value for them and a profile that uses one matches no one (see `matches`).
+ */
+export interface OtherSegmentDef {
+  key: string
+  label: string
+  options: readonly string[]
+}
+export const OTHER_SEGMENTS: readonly OtherSegmentDef[] = [
+  { key: 'device', label: 'Primary device', options: ['iPhone', 'Android phone', 'Desktop or laptop', 'Tablet'] },
+  { key: 'pets', label: 'Pet ownership', options: ['Dog', 'Cat', 'Other pet', 'No pets'] },
+  { key: 'diet', label: 'Dietary preference', options: ['Vegetarian', 'Vegan', 'Gluten-free', 'No restriction'] },
+]
+export type OtherValues = Record<string, string[]>
+
+/** The other segments in use, with their picked values, in list order. */
+export function otherEntries(c: OtherValues | undefined): [OtherSegmentDef, string[]][] {
+  return OTHER_SEGMENTS.flatMap((s) => {
+    const values = c?.[s.key] ?? []
+    return values.length > 0 ? [[s, values] as [OtherSegmentDef, string[]]] : []
+  })
+}
+
+/** Adds or removes one value of an other segment, keeping the segment's option order. */
+export function toggleOther(c: OtherValues | undefined, key: string, v: string): OtherValues {
+  const def = OTHER_SEGMENTS.find((s) => s.key === key)
+  const picked = c?.[key] ?? []
+  const next = picked.includes(v) ? picked.filter((x) => x !== v) : [...picked, v]
+  return { ...c, [key]: def ? def.options.filter((o) => next.includes(o)) : next }
 }
 
 export type AudienceDraft = Omit<ProjectAudience, 'id'>
 
 /**
- * The segments a criterion can use, in table order: only Demographic ones for now (gender, country,
- * income, age…). Behavioral segments (consumption, purchase channel…) aren't supported yet.
+ * The segments a criterion can use, in table order: Demographic (gender, country, income, age…) and,
+ * since Dec 4 (a product decision after the Nov 18 call), Behavioral (consumption, purchase channel…).
  */
-export const CRITERIA_SEGMENTS = SEGMENTS.filter((s) => s.type === 'Demographic')
+export const CRITERIA_SEGMENTS = SEGMENTS
 const SUPPORTED = new Set<SegmentKey>(CRITERIA_SEGMENTS.map((s) => s.key))
 export const isCriteriaSegment = (key: SegmentKey) => SUPPORTED.has(key)
 
@@ -66,17 +110,17 @@ export function criteriaEntries(c: SegmentValues): [SegmentKey, string[]][] {
   })
 }
 
-export const criteriaCount = (a: Pick<ProjectAudience, 'criteria' | 'newSegments'>) =>
-  criteriaEntries(a.criteria).length + a.newSegments.length
+export const criteriaCount = (a: Pick<ProjectAudience, 'criteria' | 'newSegments' | 'otherCriteria'>) =>
+  criteriaEntries(a.criteria).length + a.newSegments.length + otherEntries(a.otherCriteria).length
 
 /**
  * Whether a respondent is in the audience: they have at least one of the picked values in every
  * segment the criteria use. An audience with no criteria has no one in it, and neither does one
- * that asks for a new segment: nobody has a value for it yet.
+ * that asks for a new segment or an other segment: nobody has a value for those yet.
  */
-export function matches(r: Respondent, a: Pick<ProjectAudience, 'criteria' | 'newSegments'>): boolean {
+export function matches(r: Respondent, a: Pick<ProjectAudience, 'criteria' | 'newSegments' | 'otherCriteria'>): boolean {
   const entries = criteriaEntries(a.criteria)
-  if (entries.length === 0 || a.newSegments.length > 0) return false
+  if (entries.length === 0 || a.newSegments.length > 0 || otherEntries(a.otherCriteria).length > 0) return false
   return entries.every(([key, values]) => (r.segments[key] ?? []).some((v) => values.includes(v)))
 }
 

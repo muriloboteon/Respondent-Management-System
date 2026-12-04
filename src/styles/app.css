@@ -13,11 +13,16 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 body.scroll-lock { overflow: hidden; }
-button, input, select { font: inherit; color: inherit; }
-button { cursor: pointer; }
-a { color: var(--foreground-accent); text-underline-offset: 2px; }
-a:hover { color: var(--orchid-700); }
-:focus-visible { outline: 2px solid var(--foreground-ring); outline-offset: 2px; }
+/* In the base layer, under the design system's utilities: its buttons and fields set their own font and color. */
+@layer base {
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  a { color: var(--foreground-accent); text-underline-offset: 2px; }
+  a:hover { color: var(--orchid-700); }
+  /* The default focus ring. In this layer so the design system's components keep their own focus
+     style (its search field's inner input would otherwise get a second ring inside the field). */
+  :focus-visible { outline: 2px solid var(--foreground-ring); outline-offset: 2px; }
+}
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 svg.icon { width: 16px; height: 16px; flex: none; display: block; }
 svg.icon-sm { width: 12px; height: 12px; }
@@ -373,10 +378,13 @@ svg.icon-sm { width: 12px; height: 12px; }
    Page layout
    ========================================================================== */
 /* --page-head-h is the title row plus its gap, so the list card can fit the rest of the viewport */
-.page { --page-head-h: calc(40px + var(--sp-4)); margin-left: var(--nav-w); padding: var(--page-gutter); }
+.page {
+  --page-head-h: calc(48px + var(--sp-4));
+  margin-left: var(--nav-w); padding: var(--page-gutter); padding-top: calc(var(--app-header-h) + var(--page-gutter));
+}
 
 /* Left navigation: the org rail, plus the project sidebar while it is open. The page sits to their right. */
-:root { --rail-w: 72px; --project-sidebar-w: 240px; --nav-w: var(--rail-w); }
+:root { --rail-w: 72px; --project-sidebar-w: 240px; --nav-w: var(--rail-w); --app-header-h: 64px; }
 .is-project-nav-open { --nav-w: calc(var(--rail-w) + var(--project-sidebar-w)); }
 
 /* Org rail — DS "Org Rail": fixed to the left edge */
@@ -424,9 +432,38 @@ svg.icon-sm { width: 12px; height: 12px; }
 .org-rail-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .org-rail-ai:focus-visible, .org-rail-avatar:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
-/* Project sidebar — DS "Project Sidebar" (04 — Collapsible): fixed beside the org rail */
+/* App header (components/AppHeader.tsx): fixed across the top, right of the org rail and above the
+   project sidebar. Its buttons and menu are design system components. */
+.app-header {
+  position: fixed; top: 0; left: var(--rail-w); right: 0; z-index: 30;
+  display: flex; align-items: center; gap: var(--sp-4); height: var(--app-header-h); padding: 0 var(--sp-3);
+  background: var(--surface-background); border-bottom: 1px solid var(--foreground-border);
+}
+/* Colors from the design system's tokens, as in the activity builder: its "foreground" is the dark plum,
+   while ours (--foreground) is near-black */
+.breadcrumb { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; font-size: var(--fs-sm); line-height: 1.5; }
+.breadcrumb-link {
+  flex: none; padding: 0; border: 0; border-radius: var(--radius-sm); background: none;
+  color: var(--sys-color-muted-foreground); transition: color .12s ease;
+}
+.breadcrumb-link:hover { color: var(--sys-color-foreground); }
+/* The project as a crumb ("Project / Page"): its folder fills on hover and focus */
+.breadcrumb-project { display: inline-flex; align-items: center; gap: var(--sp-1-5); min-width: 0; max-width: 192px; }
+.breadcrumb-project > svg { flex: none; }
+.breadcrumb-project .folder-hover,
+.breadcrumb-project:is(:hover, :focus-visible) .folder-idle { display: none; }
+.breadcrumb-project:is(:hover, :focus-visible) .folder-hover { display: block; }
+.breadcrumb-sep { flex: none; color: var(--sys-color-muted-foreground); }
+/* The current page's name: cut with an ellipsis past 320px (a long audience profile name), whole in a tooltip */
+.breadcrumb-current { display: inline-flex; align-items: center; gap: var(--sp-1-5); min-width: 0; max-width: 320px; font-weight: 600; color: var(--sys-color-foreground); }
+.breadcrumb-current > svg { flex: none; }
+.breadcrumb-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The project switcher's menu */
+.project-menu { min-width: 320px; }
+
+/* Project sidebar — DS "Project Sidebar" (04 — Collapsible): fixed beside the org rail, under the app header */
 .project-sidebar {
-  position: fixed; top: 0; bottom: 0; left: var(--rail-w); z-index: 30;
+  position: fixed; top: var(--app-header-h); bottom: 0; left: var(--rail-w); z-index: 30;
   display: flex; flex-direction: column; width: var(--project-sidebar-w); overflow-y: auto;
   background: var(--surface-background); border-right: 1px solid var(--foreground-border);
 }
@@ -435,12 +472,12 @@ svg.icon-sm { width: 12px; height: 12px; }
   display: block; flex: none; width: 16px; height: 16px; background-color: currentColor;
   -webkit-mask: var(--icon) center / 16px 16px no-repeat; mask: var(--icon) center / 16px 16px no-repeat;
 }
-.project-switcher {
-  display: flex; flex: none; align-items: center; gap: var(--sp-2); width: 100%; height: 64px; padding: 0 var(--sp-3);
-  border: 0; border-bottom: 1px solid var(--foreground-border); background: none; cursor: pointer;
-  color: var(--foreground); font-size: var(--fs-sm); font-weight: 500; line-height: 16px; text-align: left;
+/* Design system "UI / Caption", as in the activity builder */
+.ps-heading {
+  margin: 0; padding: var(--sp-1) var(--sp-2) 0; color: var(--sys-color-secondary-muted-foreground);
+  font-family: var(--sys-text-ui-caption-font-family); font-weight: var(--sys-text-ui-caption-font-weight);
+  font-size: var(--sys-text-ui-caption-font-size); line-height: var(--sys-text-ui-caption-line-height);
 }
-.project-switcher-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ps-nav { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); }
 .ps-item, .ps-subitem {
   display: flex; align-items: center; gap: var(--sp-2); width: 100%; height: 32px; padding: 0 var(--sp-2);
@@ -452,20 +489,13 @@ svg.icon-sm { width: 12px; height: 12px; }
   background: linear-gradient(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.05)), var(--oat-100);
 }
 .ps-item:hover, .ps-subitem:hover { background: var(--background-accent-selected); color: var(--foreground-accent-soft); }
-.ps-item:focus-visible, .ps-subitem:focus-visible, .project-switcher:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ps-item:focus-visible, .ps-subitem:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* Submenu: indented, with a rule down its left side */
 .ps-submenu {
   display: flex; flex-direction: column; gap: var(--sp-1);
   margin: calc(var(--sp-2) + 2px) 0 2px 14px; padding: 0 0 0 10px; list-style: none; border-left: 1px solid var(--foreground-border);
 }
 
-/* Shows / hides the project sidebar — DS "Collapse sidebar" */
-.nav-toggle {
-  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; padding: 0;
-  border: 0; border-radius: var(--radius-md); background: transparent; color: var(--foreground); cursor: pointer;
-}
-.nav-toggle:hover { background: var(--background-secondary-hover); }
-.nav-toggle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .page-head {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-3);
   min-height: 40px; margin-bottom: var(--sp-4);
@@ -564,9 +594,14 @@ svg.icon-sm { width: 12px; height: 12px; }
    top-left corner look cramped). */
 .band-filters { padding: var(--sp-3); min-height: 45px; }
 .band-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); margin-left: auto; }
-.title-group { display: flex; align-items: center; gap: var(--sp-2); }
 .page-actions { display: flex; align-items: center; gap: var(--sp-2); }
-.title-group h1 { margin: 0; font-size: var(--fs-xl); line-height: 28px; font-weight: 600; color: var(--foreground-primary); letter-spacing: -0.2px; }
+/* Design system "Heading / H1", as in the activity builder (Bricolage Grotesque, 32/48) */
+.page-head h1 {
+  margin: 0; color: var(--sys-color-surface-foreground);
+  font-family: var(--sys-text-heading-h1-font-family); font-weight: var(--sys-text-heading-h1-font-weight);
+  font-size: var(--sys-text-heading-h1-font-size); line-height: var(--sys-text-heading-h1-line-height);
+  letter-spacing: var(--sys-text-heading-h1-letter-spacing);
+}
 /* The search and the applied filters sit on the left of the filters band and the tools on the right,
    with the search shrinking first; the band only wraps once the card itself is too narrow
    (the detail panel also takes width on wide screens) */
@@ -707,8 +742,8 @@ svg.icon-sm { width: 12px; height: 12px; }
    landscape) keep the page-level scroll, where a boxed table would be tiny. */
 @media (min-height: 600px) {
   .list-card {
-    height: calc(100vh - 2 * var(--page-gutter) - var(--page-head-h) - var(--metrics-h));
-    height: calc(100dvh - 2 * var(--page-gutter) - var(--page-head-h) - var(--metrics-h));
+    height: calc(100vh - var(--app-header-h) - 2 * var(--page-gutter) - var(--page-head-h) - var(--metrics-h));
+    height: calc(100dvh - var(--app-header-h) - 2 * var(--page-gutter) - var(--page-head-h) - var(--metrics-h));
     /* Grows and shrinks with the metric strip as it condenses */
     transition: height var(--metrics-dur) var(--metrics-ease);
   }
@@ -990,7 +1025,8 @@ button.th-label { padding: 0; border: 0; background: none; font: inherit; color:
 /* Detail panel — Jira-style: a toolbar that stays put, then a scrolling body.
    Docked flush to the right edge on wide screens; slide-over drawer on narrow ones. */
 .detail {
-  position: fixed; top: 0; right: 0; bottom: 0; z-index: 50;
+  /* Under the app header */
+  position: fixed; top: var(--app-header-h); right: 0; bottom: 0; z-index: 50;
   display: flex; flex-direction: column;
   width: min(var(--detail-w, 440px), 100%);
   background: var(--surface-background); border-left: 1px solid var(--foreground-border);
@@ -1228,6 +1264,8 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 .notice .icon-btn { color: var(--success-soft-fg); }
 
 .modal {
+  /* margin: auto centers the native dialog; the design system's reset sets every margin to 0 */
+  margin: auto;
   width: min(1120px, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 32px);
   padding: 0; border: 1px solid var(--foreground-border); border-radius: var(--radius-xl);
   background: var(--surface-background); color: var(--surface-foreground); box-shadow: var(--shadow-md);

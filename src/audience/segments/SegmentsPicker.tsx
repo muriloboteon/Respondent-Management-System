@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
+import { Button } from '@discuss-ds/ui'
 import type { SegmentKey } from '@data/respondents'
 import { Icon } from '../../components/Icon'
 import { SegmentMenu, ValuesMenu } from './menus'
@@ -79,19 +80,19 @@ export function SegmentsPicker({ value, onChange, actions }: SegmentsProps & { a
                     {picked.length && key ? valuesText(key, picked) : 'Choose values'}
                   </span>
                 </button>
-                <button type="button" className="icon-btn seg-remove" aria-label="Remove segment" title="Remove segment" onClick={() => removeRow(rowId)}>
+                <Button variant="ghost" size="icon-sm" className="seg-remove" aria-label="Remove segment" title="Remove segment" onClick={() => removeRow(rowId)}>
                   <Icon name="x" />
-                </button>
+                </Button>
               </li>
             )
           })}
         </ul>
       )}
       <div className="seg-actions">
-        <button type="button" className="criteria-add" onClick={() => setRows((r) => [...r, row(null)])}>
+        <Button variant="ghost" size="sm" onClick={() => setRows((r) => [...r, row(null)])}>
           <Icon name="plus" small />
           Add segment
-        </button>
+        </Button>
         {actions}
       </div>
       {menu?.kind === 'segment' && (() => {

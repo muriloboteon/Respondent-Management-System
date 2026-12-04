@@ -1,7 +1,11 @@
 import { useEffect, useRef } from 'react'
+import { AudienceEditorPage } from '../audience/AudienceEditorPage'
 import { AudiencesPage } from '../audience/AudiencesPage'
+import { audienceLabel } from '../audience/model'
+import { useProjectAudiences } from '../audience/store'
+import { AppHeader } from '../components/AppHeader'
 import { OrgRail } from '../components/OrgRail'
-import { ProjectSidebar, ProjectSidebarToggle } from '../components/ProjectSidebar'
+import { ProjectSidebar } from '../components/ProjectSidebar'
 import { useStoredState } from '../hooks/useStoredState'
 import { OverviewPage } from './pages/OverviewPage'
 import { navigateFromSidebar, type Route } from './router'
@@ -11,22 +15,38 @@ const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean'
 export type StudyRoute = Exclude<Route, { name: 'respondents' }>
 
 /**
- * The Overview and Audiences pages, in the same shell as the Respondents page: org rail, project
- * sidebar (same remembered open/closed state) and the page beside them.
+ * The Overview and Audiences pages, in the same shell as the Respondents page: org rail, app header,
+ * project sidebar (same remembered open/closed state) and the page beside them.
  */
 export function StudyApp({ route }: { route: StudyRoute }) {
   const [projectNavOpen, setProjectNavOpen] = useStoredState('respondent-hub:drawer-2:project-nav-open', true, isBoolean)
-  const navToggle = <ProjectSidebarToggle open={projectNavOpen} onToggle={() => setProjectNavOpen(!projectNavOpen)} />
   // Keyed on the page only: opening an audience's editor keeps the page as it is.
   useFocusTitleOnPageChange(route.name)
 
   const page =
-    route.name === 'overview' ? <OverviewPage navToggle={navToggle} /> : <AudiencesPage navToggle={navToggle} editing={route.audience} />
+    route.name === 'overview' ? <OverviewPage />
+    : route.name === 'audience-page' ? <AudienceEditorPage key={route.audience} audienceId={route.audience} />
+    : <AudiencesPage editing={route.audience} />
   const current = route.name === 'overview' ? { section: 'Overview' } : { section: 'Research Design', item: 'Audience Profiles' }
+  // The editor's last crumb is the profile's saved name (what the page is about), not the action
+  const audiences = useProjectAudiences()
+  const edited = route.name === 'audience-page' ? audiences.find((a) => a.id === route.audience) : undefined
+  const crumbs =
+    route.name === 'audiences' ? { page: 'Audience Profiles' }
+    : route.name === 'audience-page' ? {
+      parent: { label: 'Audience Profiles', route: { name: 'audiences' } as const },
+      page: route.audience === 'new' ? 'New audience profile' : edited ? audienceLabel(edited) : 'Audience profile not found',
+    }
+    : {}
 
   return (
     <div className={projectNavOpen ? 'is-project-nav-open' : undefined}>
       <OrgRail />
+      <AppHeader
+        navOpen={projectNavOpen}
+        onToggleNav={() => setProjectNavOpen(!projectNavOpen)}
+        {...crumbs}
+      />
       <ProjectSidebar
         hidden={!projectNavOpen}
         current={current}

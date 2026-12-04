@@ -1,5 +1,7 @@
+import { Button } from '@discuss-ds/ui'
 import { Icon } from '../components/Icon'
 import { routeHash } from '../study/router'
+import { editorRoute, useEditorVersion } from './editorVersion'
 import { audienceLabel, type ProjectAudience } from './model'
 
 /**
@@ -9,15 +11,15 @@ import { audienceLabel, type ProjectAudience } from './model'
  */
 export function AudienceProfilesCard({ audiences }: { audiences: readonly ProjectAudience[] }) {
   const empty = audiences.length === 0
+  const version = useEditorVersion()
   return (
     <section className="card overview-card" aria-labelledby="overview-audiences-h">
       <header className="overview-card-head">
-        <span className="overview-card-icon" aria-hidden="true">
-          <Icon name="user" />
-        </span>
         <h2 id="overview-audiences-h">Audience Profiles</h2>
         {!empty && (
-          <a className="overview-card-link" href={routeHash({ name: 'audiences' })}>Manage</a>
+          <Button asChild variant="outline">
+            <a href={routeHash({ name: 'audiences' })}>Manage</a>
+          </Button>
         )}
       </header>
 
@@ -25,10 +27,12 @@ export function AudienceProfilesCard({ audiences }: { audiences: readonly Projec
         <>
           <p className="overview-card-lead">Who is this project for?</p>
           <p className="overview-card-text">Describe the groups you want to hear from, before setting up anything else.</p>
-          <a className="btn btn-outline btn-sm" href={routeHash({ name: 'audiences', audience: 'new' })}>
-            <Icon name="plus" />
-            Create audience profile
-          </a>
+          <Button asChild variant="outline">
+            <a href={routeHash(editorRoute(version, 'new'))}>
+              <Icon name="plus" />
+              Create audience profile
+            </a>
+          </Button>
         </>
       ) : (
         <ul className="overview-profiles">
