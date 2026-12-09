@@ -34,13 +34,13 @@ export function OverviewPage() {
       <header className="page-head">
         <h1 id="page-title" tabIndex={-1}>Overview</h1>
         <div className="page-actions">
-          {/* Self-Paced opens the study builder; the others do nothing yet */}
+          {/* Option 1 opens the study builder; the others do nothing yet */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button>Create Study</Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => navigate({ name: 'study-new' })}>Self-Paced</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => navigate({ name: 'study-new' })}>Option 1</DropdownMenuItem>
               <DropdownMenuItem>Option 2</DropdownMenuItem>
               <DropdownMenuItem>Option 3</DropdownMenuItem>
             </DropdownMenuContent>
