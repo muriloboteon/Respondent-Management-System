@@ -1,5 +1,7 @@
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@discuss-ds/ui'
 import { AudienceProfilesCard } from '../../audience/AudienceProfilesCard'
 import { useProjectAudiences } from '../../audience/store'
+import { navigate } from '../router'
 
 /** One placeholder card: its height, then its lines as widths (%); the first line is the title. */
 type Skeleton = { height: number; lines: number[] }
@@ -31,6 +33,19 @@ export function OverviewPage() {
     <div className="page-frame">
       <header className="page-head">
         <h1 id="page-title" tabIndex={-1}>Overview</h1>
+        <div className="page-actions">
+          {/* Self-Paced opens the study builder; the others do nothing yet */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button>Create Study</Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => navigate({ name: 'study-new' })}>Self-Paced</DropdownMenuItem>
+              <DropdownMenuItem>Option 2</DropdownMenuItem>
+              <DropdownMenuItem>Option 3</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </header>
       <div className="overview-layout">
         <div className="overview-column">

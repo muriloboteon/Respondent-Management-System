@@ -18,9 +18,9 @@ import { navigate, type Route } from '../study/router'
 import { PROJECT_SIDEBAR_ID } from './ProjectSidebar'
 
 /** The projects the switcher offers. The prototype has one project's data, so switching changes only the name. */
-const PROJECTS = ['Meal kit retention', 'Checkout redesign', 'Brand perception'] as const
+export const PROJECTS = ['Meal kit retention', 'Checkout redesign', 'Brand perception'] as const
 type Project = (typeof PROJECTS)[number]
-const isProject = (v: unknown): v is Project => PROJECTS.includes(v as Project)
+export const isProject = (v: unknown): v is Project => PROJECTS.includes(v as Project)
 
 /**
  * The bar across the top of every page, right of the org rail and above the project sidebar (as in
@@ -133,7 +133,7 @@ function CurrentCrumb({ label }: { label: string }) {
   )
 }
 
-function WithTooltip({ label, children }: { label: string; children: ReactElement }) {
+export function WithTooltip({ label, children }: { label: string; children: ReactElement }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>

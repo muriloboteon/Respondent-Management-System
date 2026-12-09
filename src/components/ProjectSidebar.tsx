@@ -1,24 +1,20 @@
 import { useState, type CSSProperties } from 'react'
 import caretDown from '../assets/sidebar/caret-down.svg'
 import caretUp from '../assets/sidebar/caret-up.svg'
-import clipboard from '../assets/sidebar/clipboard.svg'
 import houseFill from '../assets/sidebar/house-fill.svg'
 import house from '../assets/sidebar/house.svg'
-import lightbulb from '../assets/sidebar/lightbulb.svg'
-import pencilRuler from '../assets/sidebar/pencil-ruler.svg'
-import sliders from '../assets/sidebar/sliders.svg'
-import video from '../assets/sidebar/video.svg'
+import listChecks from '../assets/sidebar/list-checks.svg'
+import usersThree from '../assets/sidebar/users-three.svg'
+import users from '../assets/sidebar/users.svg'
 
 type Section = { label: string; icon: string; selectedIcon?: string; items?: string[] }
 
 /** Sections with `items` expand into a submenu; the others are plain links. */
 const SECTIONS: Section[] = [
   { label: 'Overview', icon: house, selectedIcon: houseFill },
-  { label: 'Research Design', icon: pencilRuler, items: ['Audience Profiles', 'Live Interviews', 'AI Interviews', 'Self-Paced Activities'] },
-  { label: 'Fielding', icon: clipboard, items: ['Respondents'] },
-  { label: 'Responses', icon: video, items: [] },
-  { label: 'Insights', icon: lightbulb, items: [] },
-  { label: 'Settings', icon: sliders, items: [] },
+  { label: 'Audience Profiles', icon: usersThree },
+  { label: 'Screener', icon: listChecks },
+  { label: 'Respondents', icon: users },
 ]
 
 export const PROJECT_SIDEBAR_ID = 'project-sidebar'

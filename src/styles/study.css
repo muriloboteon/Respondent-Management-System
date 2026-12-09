@@ -77,3 +77,65 @@
 .respondent-audience-name:hover { text-decoration: underline; color: var(--foreground-primary); }
 .respondent-audience-sub { font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); overflow-wrap: anywhere; }
 
+
+/* Study builder: full screen like the activity builder, its header across the top */
+.study-builder { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+.builder-header {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; align-items: center; gap: var(--sp-4); height: var(--app-header-h); flex: none; padding: 0 var(--sp-3);
+  background: var(--surface-background); border-bottom: 1px solid var(--foreground-border);
+}
+/* Both sides take the same room, so the tabs sit in the middle. When that room runs short, the
+   breadcrumb keeps 320px and the right side gives up the difference: the tabs move right. */
+.builder-header-start, .builder-header-end { display: flex; flex: 1 1 0; align-items: center; gap: var(--sp-4); min-width: 0; }
+.builder-header-start { min-width: 320px; }
+.builder-header-end { justify-content: flex-end; gap: var(--sp-3); }
+/* In that room both crumbs get cut: the project first (down to its folder), the study name never
+   below 96px, so it doesn't vanish */
+.builder-header .breadcrumb { flex: 1 1 auto; }
+.builder-header .breadcrumb-project { flex: 0 1 auto; min-width: 24px; }
+.builder-header .breadcrumb-current { flex: 0 1 auto; min-width: 96px; }
+.builder-tabs { flex: none; align-self: stretch; height: 100%; }
+/* A tab's small note beside its name, e.g. "(name to be defined)" */
+.builder-tab-note { font-size: var(--fs-xs); font-weight: 400; color: var(--foreground-secondary-muted); }
+.builder-edited { margin-right: var(--sp-2); white-space: nowrap; font-size: var(--fs-sm); color: var(--foreground-secondary-muted); }
+/* Hidden where the six tabs leave no room for it */
+@media (max-width: 1199px) { .builder-edited { display: none; } }
+.builder-header .is-mirrored { transform: scaleX(-1); }
+.builder-stage { flex: 1; outline: none; }
+/* A tab's form: one 600px column, centered, 32px between fields (as in the activity builder) */
+.builder-form { display: flex; flex-direction: column; gap: var(--sp-8); width: min(600px, 100% - 2 * var(--page-gutter)); margin: 0 auto; padding: var(--sp-12) 0; }
+.field-required { color: var(--sys-color-destructive-foreground); }
+/* Stands in for fields not designed yet */
+.builder-form-placeholder {
+  display: flex; align-items: center; justify-content: center; min-height: 120px; padding: var(--sp-6);
+  border: 1px dashed var(--foreground-accent); border-radius: var(--radius-md);
+  font-size: var(--fs-sm); color: var(--foreground-secondary-muted); text-align: center;
+}
+
+/* Study builder, Recruit tab: recruitment method and quotas (cards share the ae-card styles) */
+.rq-methods { display: flex; flex-direction: column; gap: var(--sp-3); }
+.rq-total { width: 200px; }
+.rq-group { display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-4); border-top: 1px solid var(--foreground-border); }
+.rq-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
+.rq-group-name { font-weight: 600; }
+.rq-group-sum { font-size: var(--fs-sm); color: var(--foreground-secondary-muted); white-space: nowrap; }
+.rq-group-sum.is-over, .rq-over { color: var(--sys-color-destructive-foreground); }
+.rq-rows { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.rq-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.rq-row-label { min-width: 0; overflow-wrap: anywhere; }
+.rq-row-count { flex: none; width: 120px; }
+.rq-over { margin: 0; font-size: var(--fs-sm); }
+
+/* Study builder, Screener tab: the project screener picker */
+.sc-pick { display: flex; flex-direction: column; gap: var(--sp-2); }
+.builder-date { width: 260px; max-width: 100%; }
+.rq-help { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--sp-4); }
+.rq-help-button { flex: none; }
+@media (max-width: 640px) { .rq-help { flex-direction: column; align-items: flex-start; } }
+
+/* A short line under a page's title (Screener, Audience Profiles). Scoped to .study-page so it wins
+   over `.study-page p { margin: 0 }` above. */
+.study-page .page-subtitle { margin: calc(-1 * var(--sp-2)) 0 var(--sp-6); font-size: var(--fs-sm); color: var(--foreground-secondary-muted); }
+/* The picked audience profile's criteria (Recruit tab, Criteria card) */
+.sc-tags { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-1) 0 0; padding: 0; list-style: none; }

@@ -98,6 +98,7 @@ export function AudiencesPage({ editing }: { editing?: string }) {
           )}
         </div>
       </header>
+      <p className="page-subtitle">Audience profiles in this project. A study can reuse any of them.</p>
 
       {audiences.length === 0 ? (
         <section className="card oa-empty" aria-label="Audience profiles">

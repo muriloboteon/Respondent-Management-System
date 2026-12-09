@@ -473,7 +473,7 @@ function RespondentsPage() {
     >
       <OrgRail />
       <AppHeader navOpen={projectNavOpen} onToggleNav={() => setProjectNavOpen(!projectNavOpen)} page="Respondents" />
-      <ProjectSidebar hidden={!projectNavOpen} current={{ section: 'Fielding', item: 'Respondents' }} onNavigate={navigateFromSidebar} />
+      <ProjectSidebar hidden={!projectNavOpen} current={{ section: 'Respondents' }} onNavigate={navigateFromSidebar} />
       <main className="page" id="respondents">
         <header className="page-head">
           <h1 id="list-h">Respondents</h1>
