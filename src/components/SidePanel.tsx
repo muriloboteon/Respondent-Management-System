@@ -7,9 +7,7 @@ interface Props {
   id: string
   title: string
   icon: IconName
-  /** True when the panel slides over the page (narrow screens). */
-  asDialog: boolean
-  /** True when the docked panel can be resized (wide screens). */
+  /** True when the docked panel can be resized. */
   resizable: boolean
   width: number
   onWidthChange: (width: number) => void
@@ -23,9 +21,9 @@ interface Props {
  * Columns open here, so Filters, Views and Columns all open the same way. Shares the filters
  * drawer's width.
  */
-export function SidePanel({ id, title, icon, asDialog, resizable, width, onWidthChange, closeRef, onClose, children }: Props) {
+export function SidePanel({ id, title, icon, resizable, width, onWidthChange, closeRef, onClose, children }: Props) {
   return (
-    <aside id={id} className="detail tool-panel" aria-labelledby={`${id}-h`} role={asDialog ? 'dialog' : undefined} aria-modal={asDialog || undefined}>
+    <aside id={id} className="detail tool-panel" aria-labelledby={`${id}-h`}>
       {resizable && (
         <PanelResize label={`Resize ${title.toLowerCase()} panel`} width={width} min={FILTER_MIN_W} max={FILTER_MAX_W} onWidthChange={onWidthChange} />
       )}

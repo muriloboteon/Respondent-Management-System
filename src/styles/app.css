@@ -356,6 +356,11 @@ svg.icon-sm { width: 12px; height: 12px; }
 .menu-item-desc { font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); }
 .menu-item-trail { margin-left: auto; padding-left: var(--sp-4); align-self: center; color: var(--foreground-secondary-muted); }
 .menu-item:hover .menu-item-trail, .menu-item:focus-visible .menu-item-trail { color: var(--foreground-accent); }
+/* The same trailing arrow on a design system menu item (DropdownMenuItem has no trailing slot):
+   room on the right, the arrow centred there; accent while the item is highlighted */
+.ds-menu-item-trail { padding-right: calc(var(--sp-2) + 16px + var(--sp-4)); }
+.ds-menu-trail { position: absolute; right: var(--sp-2); top: 50%; transform: translateY(-50%); color: var(--foreground-secondary-muted); }
+.ds-menu-item-trail[data-highlighted] .ds-menu-trail { color: var(--foreground-accent); }
 .menu-item.danger { color: var(--coral-700); }
 .menu-item.danger:hover { background: var(--destructive-soft); }
 .menu-sep { height: 1px; margin: var(--sp-1) 0; background: var(--foreground-border); }
@@ -515,7 +520,7 @@ svg.icon-sm { width: 12px; height: 12px; }
 }
 .page { --metrics-h: calc(var(--metrics-strip-h) + var(--sp-4)); }
 .metrics-condensed { --metrics-strip-h: 36px; --metrics-dur: .42s; }
-/* Strip hidden (METRIC_STRIP_ENABLED in App.tsx): the list card takes its height */
+/* Strip hidden (FEATURES.metricStrip in features.ts): the list card takes its height */
 .no-metrics .page { --metrics-h: 0px; }
 /* The cards always share the strip's width (never clipped at the edge); long text truncates */
 .metrics {
@@ -597,6 +602,11 @@ svg.icon-sm { width: 12px; height: 12px; }
 .band-filters { padding: var(--sp-3); min-height: 45px; }
 .band-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); margin-left: auto; }
 .page-actions { display: flex; align-items: center; gap: var(--sp-2); }
+/* Design system outline buttons that open a panel or menu (Filters, Views, Columns, More actions):
+   while open they keep the DS hover look (accent-soft fill and text, input-muted border) */
+.tools > button[aria-expanded="true"], .page-actions > button[aria-expanded="true"] {
+  background: var(--sys-color-accent-soft); border-color: var(--sys-color-input-muted); color: var(--sys-color-accent-soft-foreground);
+}
 /* Design system "Heading / H1", as in the activity builder (Bricolage Grotesque, 32/48) */
 .page-head h1 {
   margin: 0; color: var(--sys-color-surface-foreground);
@@ -627,6 +637,10 @@ svg.icon-sm { width: 12px; height: 12px; }
    field, focused, lists examples under it. A fixed width (wider than a plain search, for
    descriptions and the button); it only shrinks when the band runs out of room */
 .search-ai { position: relative; display: flex; }
+/* The design system's SearchBar (search with AI off): 32px like the small buttons beside it, and the
+   same focus ring as the DS buttons and fields instead of the bar's own 1px ring (also shown while it has text) */
+.search-bar-sm { height: 32px; padding-block: 0; border-radius: var(--sys-radius-sm); box-shadow: none; }
+.search-bar-sm:has(input:focus-visible) { outline: 2px solid var(--foreground-ring); outline-offset: 2px; }
 .band-filters .search-ai { flex: 0 1 360px; }
 .search-ai > .field { flex: 1 1 auto; min-width: 0; }
 .search-ai.is-busy > .field { border-color: var(--foreground-input-accent); }
@@ -1179,21 +1193,9 @@ body.is-resizing { cursor: col-resize; user-select: none; }
    Responsive
    ========================================================================== */
 
-/* Wide: the side panel is docked flush to the right edge and the page makes room for it */
-@media (min-width: 1280px) {
-  .is-docked .page { margin-right: var(--detail-w); }
-}
-
-/* Narrower: the side panel slides over the table */
-@media (max-width: 1279.98px) {
-  .detail {
-    box-shadow: var(--shadow-md);
-    transform: translateX(100%); visibility: hidden;
-    transition: transform .2s ease, visibility 0s linear .2s;
-  }
-  .is-drawer-open .detail { transform: none; visibility: visible; transition: transform .2s ease; }
-  .is-drawer-open .scrim { display: block; position: fixed; inset: 0; z-index: 45; background: var(--overlay); }
-}
+/* The side panel is docked flush to the right edge and the page makes room for it, at any width:
+   it never slides over the table */
+.is-docked .page { margin-right: var(--detail-w); }
 
 @media (max-width: 900px) {
   .tools { width: 100%; }
@@ -1202,10 +1204,10 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 
 @media (max-width: 640px) {
   .band-filters .search { flex-basis: 100%; }
-  .tools .pop-wrap, .tools > .btn { flex: 1 1 0; }
+  .tools .pop-wrap, .tools > button { flex: 1 1 0; }
   .tools .pop-wrap > .btn { width: 100%; }
   .band-tools { flex-direction: column; align-items: stretch; }
-  .tools .pop-wrap:has(> .btn-icon), .tools > .btn-icon { flex: none; }
+  .tools .pop-wrap:has(> .btn-icon), .tools > .btn-icon, .tools > [data-tool="columns"] { flex: none; }
   .tools, .band-end { margin-left: 0; }
   /* Phones: the bar spans the width, left to right */
   .bulk-bar { left: var(--sp-2); right: var(--sp-2); transform: translateY(56px); max-width: none; overflow-x: auto; }
@@ -1241,7 +1243,7 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .detail, .is-drawer-open .detail, .fold > summary .icon, .glance > summary .icon { transition: none; }
+  .detail, .fold > summary .icon, .glance > summary .icon { transition: none; }
   /* Metric strip: no glide and no resizing motion; the cards' text crossfades instead (two
      keyframe names, so the fade replays in both directions) */
   .metrics, .list-card, .metric-hint, .metrics-condensed .metric-hint { transition: none; }

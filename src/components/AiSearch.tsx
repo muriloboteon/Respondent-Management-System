@@ -1,4 +1,6 @@
+import { SearchBar } from '@discuss-ds/ui'
 import { useId, useRef, useState } from 'react'
+import { FEATURES } from '../features'
 import { AI_EXAMPLES } from '../filters/aiFilters'
 import { Icon, type IconName } from './Icon'
 
@@ -36,6 +38,7 @@ interface Option {
  * only the empty field, focused, offers a few example descriptions under it. When a description
  * gives no filters, the same spot says so (with examples and a way to the filters drawer) until
  * the text changes or focus leaves; the text stays in the field to edit.
+ * With FEATURES.aiSearch off, the design system's SearchBar takes its place: search only.
  */
 export function AiSearch({ query, onQueryChange, onAsk, busy, failure, onDismissFailure, onOpenFilters }: Props) {
   const input = useRef<HTMLInputElement>(null)
@@ -44,6 +47,7 @@ export function AiSearch({ query, onQueryChange, onAsk, busy, failure, onDismiss
   const [active, setActive] = useState(-1)
   /** After a run the field is empty and still focused: the examples stay closed so the new results show. */
   const [asked, setAsked] = useState(false)
+  const ai = FEATURES.aiSearch
   const text = query.trim()
   const failed = failure !== null && !busy
   const showExamples = focused && !text && !busy && !asked
@@ -95,6 +99,30 @@ export function AiSearch({ query, onQueryChange, onAsk, busy, failure, onDismiss
     </div>
   )
 
+  // AI off: the design system's search bar, searching names and emails only.
+  if (!ai) {
+    return (
+      <div className="search search-ai">
+        <SearchBar
+          className="search-bar-sm"
+          aria-label="Search respondents"
+          placeholder="Search by name or email"
+          value={query}
+          onChange={(e) => onQueryChange(e.target.value)}
+          onClear={() => onQueryChange('')}
+          onKeyDown={(e) => {
+            // Esc clears the text, as a search field does; with nothing to clear it passes on (closes a panel).
+            if (e.key === 'Escape' && query) {
+              e.preventDefault()
+              e.stopPropagation()
+              onQueryChange('')
+            }
+          }}
+        />
+      </div>
+    )
+  }
+
   return (
     <div
       className={busy ? 'search search-ai is-busy' : 'search search-ai'}
@@ -120,7 +148,7 @@ export function AiSearch({ query, onQueryChange, onAsk, busy, failure, onDismiss
           aria-activedescendant={listOpen && active >= 0 ? `${listId}-${active}` : undefined}
           aria-busy={busy || undefined}
           placeholder="Search or describe with AI"
-          title="Search by name, email or ID, or describe who you’re looking for and press Enter."
+          title="Search by name or email, or describe who you’re looking for and press Enter."
           value={query}
           readOnly={busy}
           onChange={(e) => {

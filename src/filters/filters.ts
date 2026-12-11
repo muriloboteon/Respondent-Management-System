@@ -33,7 +33,7 @@ export interface Condition {
 }
 
 export interface Filters {
-  /** Free-text search box: names, emails or IDs, comma-separated. */
+  /** Free-text search box: names or emails, comma-separated. */
   query: string
   conditions: Condition[]
 }
@@ -129,7 +129,7 @@ export function searchTerms(query: string): string[] {
 export function matchesFilters(r: Respondent, f: Filters): boolean {
   const terms = searchTerms(f.query)
   if (terms.length) {
-    const hay = `${r.name} ${r.email ?? ''} ${r.rio ?? ''}`.toLowerCase()
+    const hay = `${r.name} ${r.email ?? ''}`.toLowerCase()
     if (!terms.some((t) => hay.includes(t))) return false
   }
   return matchesConditions(r, f.conditions)

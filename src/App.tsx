@@ -9,6 +9,7 @@ import {
   type SortingState,
 } from '@tanstack/react-table'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@discuss-ds/ui'
 import { navigateFromSidebar, useRoute } from './study/router'
 import { StudyApp } from './study/StudyApp'
 import { Toast, type ToastMessage } from './components/Toast'
@@ -45,7 +46,7 @@ import { propertyForColumn } from './filters/properties'
 import { applyInterpretation, changesSomething, interpret, interpretationNotes, type AiNote } from './filters/aiFilters'
 import type { AiFailure } from './components/AiSearch'
 import { MetricStrip } from './components/MetricStrip'
-import { useMediaQuery } from './hooks/useMediaQuery'
+import { FEATURES } from './features'
 import { useStoredState } from './hooks/useStoredState'
 import { moveColumn, shownNeighbour } from './table/columnOrder'
 import { DEFAULT_COLUMN_SIZING, isDefaultColumnSizing, loadColumnSizing, saveColumnSizing } from './table/columnSizingStorage'
@@ -57,12 +58,6 @@ import {
   type MenuState,
   type RecordingKind,
 } from './table/respondentsTable'
-
-/** Paste-from-spreadsheet import (button and page-wide paste); hidden for now. */
-const PASTE_IMPORT_ENABLED = false
-
-/** Metric strip above the table (All respondents, Metric 1–3); hidden for now. */
-const METRIC_STRIP_ENABLED = false
 
 /** True when a paste lands somewhere that should keep its normal paste behaviour. */
 function isEditableTarget(target: EventTarget | null) {
@@ -164,7 +159,6 @@ function RespondentsPage() {
   const pinLimit = tableWidth * PINNED_WIDTH_SHARE
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [drawerOpen, setDrawerOpen] = useState(false)
   /** The detail is shown as a centered modal instead of the side panel. */
   const [detailExpanded, setDetailExpanded] = useState(false)
   const [detailWidth, setDetailWidth] = useStoredState('respondent-hub:drawer-2:detail-width', 440, isNumber)
@@ -180,35 +174,36 @@ function RespondentsPage() {
   const [tool, setTool] = useState<Tool | null>(null)
   /** A row whose name should turn into a text field ("Rename" in the row menu). */
   const [renamingId, setRenamingId] = useState<string | null>(null)
-  /** The "more actions" menu next to Upload Respondents. */
-  const [pageMenuOpen, setPageMenuOpen] = useState(false)
   /** Respondents waiting on the remove confirmation. */
   const [removing, setRemoving] = useState<string[] | null>(null)
   /** The recordings open for a row: its self captures list, or its tech check video. */
   const [playing, setPlaying] = useState<{ id: string; kind: RecordingKind } | null>(null)
   const playingRespondent = playing ? data.find((r) => r.id === playing.id) : undefined
 
-  const isWide = useMediaQuery('(min-width: 1280px)')
   const closeBtn = useRef<HTMLButtonElement>(null)
+  // The docked panel's width is clamped to the window (clampPanelWidth): clamp again when it resizes.
+  const [, setWindowWidth] = useState(() => window.innerWidth)
+  useEffect(() => {
+    const onResize = () => setWindowWidth(window.innerWidth)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   // The respondent detail, the filters, Views and Columns share the side panel: opening one closes the others.
   const openDetail = (id: string) => {
     setFilterPanel(null)
     setTool(null)
     setSelectedId(id)
-    setDrawerOpen(true)
     setMenu(null)
   }
   const closeDetail = () => {
     const id = selectedId
     setSelectedId(null)
-    setDrawerOpen(false)
     setDetailExpanded(false)
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-opener="${id}"]`)?.focus())
   }
   const openFilters = (prop: string | null) => {
     setSelectedId(null)
-    setDrawerOpen(false)
     setDetailExpanded(false)
     setMenu(null)
     setTool(null)
@@ -220,7 +215,6 @@ function RespondentsPage() {
   }
   const openTool = (next: Tool) => {
     setSelectedId(null)
-    setDrawerOpen(false)
     setDetailExpanded(false)
     setMenu(null)
     setFilterPanel(null)
@@ -286,7 +280,7 @@ function RespondentsPage() {
 
   // Pasting spreadsheet rows anywhere on the page (outside form fields) opens the preview.
   useEffect(() => {
-    if (!PASTE_IMPORT_ENABLED || pasteText !== null) return
+    if (!FEATURES.pasteImport || pasteText !== null) return
     const onPaste = (e: ClipboardEvent) => {
       if (isEditableTarget(e.target)) return
       const text = e.clipboardData?.getData('text/plain') ?? ''
@@ -326,7 +320,6 @@ function RespondentsPage() {
     setRowSelection((sel) => Object.fromEntries(Object.entries(sel).filter(([id]) => !ids.has(id))))
     if (selectedId && ids.has(selectedId)) {
       setSelectedId(null)
-      setDrawerOpen(false)
       setDetailExpanded(false)
     }
     setLastAdded(null)
@@ -336,13 +329,10 @@ function RespondentsPage() {
   const filtersOpen = filterPanel !== null
   /** Filters, Views or Columns fills the side panel (they share the filters drawer's width). */
   const toolOpen = filtersOpen || tool !== null
-  /** On narrow screens the side panel slides over the table. */
-  const asDialog = !isWide
   /** Expanded: the detail opens as a centered modal at any width. */
   const modalOpen = selected !== null && detailExpanded
-  const drawerOverlay = asDialog && (toolOpen || (selected !== null && drawerOpen && !detailExpanded))
-  const overlayOpen = drawerOverlay || modalOpen
-  const docked = !asDialog && (toolOpen || (selected !== null && !detailExpanded))
+  /** The side panel is always docked beside the table, at any width: it never covers the page. */
+  const docked = toolOpen || (selected !== null && !detailExpanded)
   const panelWidth = toolOpen ? clampFilterWidth(filterWidth, projectNavOpen) : clampDetailWidth(detailWidth, projectNavOpen)
 
   // Previous / next follow the table's current order (sorting and filters).
@@ -351,16 +341,16 @@ function RespondentsPage() {
   const prevId = at > 0 ? order[at - 1] : null
   const nextId = at >= 0 && at < order.length - 1 ? order[at + 1] : null
 
-  // Modal or drawer: lock page scroll, move focus in, close on Escape.
+  // Expanded detail (modal): lock page scroll, move focus in, close on Escape.
   useEffect(() => {
-    document.body.classList.toggle('scroll-lock', overlayOpen)
-    if (!overlayOpen) return
+    document.body.classList.toggle('scroll-lock', modalOpen)
+    if (!modalOpen) return
     if (!document.activeElement?.closest('.detail')) closeBtn.current?.focus()
     const onKey = (e: KeyboardEvent) =>
       e.key === 'Escape' && !document.querySelector('dialog[open], .menu') && closeSidePanel()
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [overlayOpen, filtersOpen, tool])
+  }, [modalOpen, filtersOpen, tool])
 
   const pickedCount = data.filter((r) => rowSelection[r.id]).length
   const total = TOTAL_RESPONDENTS + data.length - respondents.length
@@ -468,8 +458,8 @@ function RespondentsPage() {
 
   return (
     <div
-      className={[drawerOverlay && 'is-drawer-open', modalOpen && 'is-detail-modal', docked && 'is-docked', projectNavOpen && 'is-project-nav-open',
-        !METRIC_STRIP_ENABLED ? 'no-metrics' : tableScrolled && 'metrics-condensed']
+      className={[modalOpen && 'is-detail-modal', docked && 'is-docked', projectNavOpen && 'is-project-nav-open',
+        !FEATURES.metricStrip ? 'no-metrics' : tableScrolled && 'metrics-condensed']
         .filter(Boolean)
         .join(' ')}
       style={{ '--detail-w': `${panelWidth}px` } as CSSProperties}
@@ -480,43 +470,45 @@ function RespondentsPage() {
       <main className="page" id="respondents">
         <header className="page-head">
           <h1 id="list-h">Respondents</h1>
+          {/* Design system buttons and menu. The options are placeholders: they only close the menu for now. */}
           <div className="page-actions">
-            <button
-              type="button"
-              className="btn btn-outline"
-              data-menu-anchor="page:more"
-              aria-haspopup="menu"
-              aria-expanded={pageMenuOpen}
-              onClick={() => {
-                setMenu(null)
-                setPageMenuOpen(!pageMenuOpen)
+            <DropdownMenu
+              onOpenChange={(open) => {
+                // One menu at a time: opening this one closes a row menu.
+                if (open) setMenu(null)
               }}
             >
-              More actions
-              <Icon name="caretDown" small />
-            </button>
-            <button type="button" className="btn btn-primary">
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  More actions
+                  <Icon name="caretDown" small />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" aria-label="More actions">
+                {/* Leads to another page (none yet), hence the trailing arrow and the divider below it.
+                    The DS item has no trailing slot: the arrow sits at its right edge (app.css). */}
+                <DropdownMenuItem className="ds-menu-item-trail" icon={<Icon name="chartDonut" />} description="Go to the Segments page">
+                  Manage Segments
+                  <span className="ds-menu-trail">
+                    <Icon name="arrowRight" />
+                  </span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem icon={<Icon name="plus" />} description="Add a blank column to the end of the table">
+                  New Custom Column
+                </DropdownMenuItem>
+                <DropdownMenuItem icon={<Icon name="arrowsLeftRight" />} description="Create segments from existing custom columns">
+                  Recreate custom columns as segments
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button>
               <Icon name="upload" />
               Upload Respondents
-            </button>
+            </Button>
           </div>
         </header>
-        {/* Placeholder options: they only close the menu for now */}
-        {pageMenuOpen && (
-          <FloatingMenu
-            anchorKey="page:more"
-            label="More actions"
-            align="end"
-            onClose={() => setPageMenuOpen(false)}
-            items={[
-              // Leads to another page (none yet), hence the trailing arrow and the divider below it
-              { label: 'Manage Segments', icon: 'chartDonut', description: 'Go to the Segments page', trailingIcon: 'arrowRight' },
-              { label: 'New Custom Column', icon: 'plus', description: 'Add a blank column to the end of the table', separatorBefore: true },
-              { label: 'Recreate custom columns as segments', icon: 'arrowsLeftRight', description: 'Create segments from existing custom columns' },
-            ]}
-          />
-        )}
-        {METRIC_STRIP_ENABLED && <MetricStrip
+        {FEATURES.metricStrip && <MetricStrip
           data={data}
           total={total}
           active={metric}
@@ -547,7 +539,7 @@ function RespondentsPage() {
               aiNotes={aiNotes}
               onAiNotesChange={setAiNotes}
               pickedCount={pickedCount}
-              onPasteClick={PASTE_IMPORT_ENABLED ? () => setPasteText('') : undefined}
+              onPasteClick={FEATURES.pasteImport ? () => setPasteText('') : undefined}
               notice={
                 lastAdded && (
                   <div className="notice" role="status">
@@ -592,7 +584,6 @@ function RespondentsPage() {
               filters={filters}
               data={data}
               toProject={(n) => projectCount(n, data.length, total)}
-              asDialog={asDialog}
               resizable={docked}
               width={panelWidth}
               onWidthChange={(w) => setFilterWidth(clampFilterWidth(w, projectNavOpen))}
@@ -607,7 +598,6 @@ function RespondentsPage() {
               id={tool === 'views' ? 'views-panel' : 'columns-panel'}
               title={tool === 'views' ? 'Views' : 'Columns'}
               icon={tool === 'views' ? 'stack' : 'columns'}
-              asDialog={asDialog}
               resizable={docked}
               width={panelWidth}
               onWidthChange={(w) => setFilterWidth(clampFilterWidth(w, projectNavOpen))}
@@ -620,10 +610,9 @@ function RespondentsPage() {
           {selected && !filterPanel && !tool && (
             <DetailPanel
               r={selected}
-              asDialog={asDialog || modalOpen}
+              asDialog={modalOpen}
               resizable={docked}
               width={panelWidth}
-              hidden={asDialog && !drawerOpen && !modalOpen}
               closeRef={closeBtn}
               prevId={prevId}
               nextId={nextId}

@@ -1,3 +1,4 @@
+import { Button } from '@discuss-ds/ui'
 import type { ReactTable } from '@tanstack/react-table'
 import { useRef, type ReactNode } from 'react'
 import { projectCount, type Respondent } from '@data/respondents'
@@ -117,10 +118,11 @@ export function ListHeader({ table, total, filters, onFiltersChange, views, tool
           {/* Filters, Views and Columns sit together and open the same way: each opens the side panel
               (in the detail panel's place) with its own content; the open one stays pressed, and
               clicking it again closes the panel. */}
-          <button
+          {/* Design system buttons (outline, small); the open one keeps the hover look (app.css). */}
+          <Button
             ref={filtersBtn}
-            type="button"
-            className="btn btn-sm btn-outline"
+            variant="outline"
+            size="sm"
             data-filters-toggle=""
             aria-expanded={filtersOpen}
             aria-controls="filter-panel"
@@ -129,11 +131,11 @@ export function ListHeader({ table, total, filters, onFiltersChange, views, tool
             <Icon name="funnel" />
             Filters
             {activeCount > 0 && <span className="filter-count">{activeCount}</span>}
-          </button>
+          </Button>
           <ViewsButton views={views} open={tool === 'views'} onToggle={() => onToggleTool('views')} />
-          <button
-            type="button"
-            className="btn btn-sm btn-outline btn-icon"
+          <Button
+            variant="outline"
+            size="icon-sm"
             data-tool="columns"
             aria-label="Columns"
             title="Columns"
@@ -142,7 +144,7 @@ export function ListHeader({ table, total, filters, onFiltersChange, views, tool
             onClick={() => onToggleTool('columns')}
           >
             <Icon name="columns" />
-          </button>
+          </Button>
 
           {onPasteClick && (
             <button type="button" className="btn btn-sm btn-outline" onClick={onPasteClick}>

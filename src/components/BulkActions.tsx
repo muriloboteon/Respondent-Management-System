@@ -104,7 +104,7 @@ function Bar({ count, open, onExited, onClear, onRemove }: { count: number; open
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       if (e.target instanceof Element && e.target.closest('input:not([type="checkbox"]), textarea, select')) return
-      if (document.querySelector('dialog[open], .menu, .panel, .is-drawer-open')) return
+      if (document.querySelector('dialog[open], .menu, .panel')) return
       clear()
     }
     document.addEventListener('keydown', onKey)

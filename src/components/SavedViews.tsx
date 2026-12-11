@@ -1,3 +1,4 @@
+import { Button } from '@discuss-ds/ui'
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { summarize } from '../filters/filters'
 import type { SavedViewsApi } from '../views/useSavedViews'
@@ -27,9 +28,10 @@ type Selection = { kind: 'view'; id: string | null } | { kind: 'new' }
 export function ViewsButton({ views, open, onToggle }: { views: SavedViewsApi; open: boolean; onToggle: () => void }) {
   const name = views.activeView?.name ?? DEFAULT_VIEW_NAME
   return (
-    <button
-      type="button"
-      className="btn btn-sm btn-outline views-btn"
+    <Button
+      variant="outline"
+      size="sm"
+      className="views-btn"
       data-tool="views"
       aria-expanded={open}
       aria-controls="views-panel"
@@ -39,7 +41,7 @@ export function ViewsButton({ views, open, onToggle }: { views: SavedViewsApi; o
     >
       <Icon name="stack" />
       Views
-    </button>
+    </Button>
   )
 }
 

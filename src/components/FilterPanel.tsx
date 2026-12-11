@@ -185,9 +185,7 @@ interface Props {
   data: readonly Respondent[]
   /** Scales a count in the loaded sample to the whole project, like the other counts. */
   toProject: (sampleCount: number) => number
-  /** True when the drawer slides over the page (narrow screens). */
-  asDialog: boolean
-  /** True when the docked drawer can be resized (wide screens). */
+  /** True when the docked drawer can be resized. */
   resizable: boolean
   width: number
   onWidthChange: (width: number) => void
@@ -207,7 +205,7 @@ const PICKER_ROWS = 8
  * searchable list right under it. A picked property joins the
  * top of the list, open, ready for its values; ticking a value filters the table right away.
  */
-export function FilterPanel({ filters, data, toProject, asDialog, resizable, width, onWidthChange, focus, closeRef, onConditionsChange, onClose }: Props) {
+export function FilterPanel({ filters, data, toProject, resizable, width, onWidthChange, focus, closeRef, onConditionsChange, onClose }: Props) {
   const conditions = filters.conditions
   const scrollRef = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -338,8 +336,6 @@ export function FilterPanel({ filters, data, toProject, asDialog, resizable, wid
       id="filter-panel"
       className="detail filter-panel"
       aria-labelledby="filters-h"
-      role={asDialog ? 'dialog' : undefined}
-      aria-modal={asDialog || undefined}
     >
       {resizable && (
         <PanelResize label="Resize filters panel" width={width} min={FILTER_MIN_W} max={FILTER_MAX_W} onWidthChange={onWidthChange} />

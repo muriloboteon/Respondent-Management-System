@@ -245,12 +245,11 @@ function ScreenerTab({ r, onQualificationChange }: { r: Respondent; onQualificat
 
 interface Props {
   r: Respondent
-  /** True when the panel slides over the page (narrow screens). */
+  /** True when the detail is expanded into a centered modal. */
   asDialog: boolean
-  /** True when the docked panel can be resized (wide screens). */
+  /** True when the docked panel can be resized. */
   resizable: boolean
   width: number
-  hidden: boolean
   closeRef: Ref<HTMLButtonElement>
   prevId: string | null
   nextId: string | null
@@ -267,7 +266,7 @@ interface Props {
 }
 
 export function DetailPanel({
-  r, asDialog, resizable, width, hidden, closeRef, prevId, nextId, onNavigate, onWidthChange, expanded, onToggleExpand, onClose, onRemove, onUpdate,
+  r, asDialog, resizable, width, closeRef, prevId, nextId, onNavigate, onWidthChange, expanded, onToggleExpand, onClose, onRemove, onUpdate,
 }: Props) {
   const [assignOpen, setAssignOpen] = useState(false)
   // Kept while moving to the previous or next respondent, so screener answers can be read in a row
@@ -290,7 +289,6 @@ export function DetailPanel({
       aria-labelledby="detail-h"
       role={asDialog ? 'dialog' : undefined}
       aria-modal={asDialog || undefined}
-      inert={hidden}
     >
       {resizable && (
         <PanelResize label="Resize respondent panel" width={width} min={DETAIL_MIN_W} max={DETAIL_MAX_W} onWidthChange={onWidthChange} />
