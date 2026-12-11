@@ -61,6 +61,9 @@ import {
 /** Paste-from-spreadsheet import (button and page-wide paste); hidden for now. */
 const PASTE_IMPORT_ENABLED = false
 
+/** Metric strip above the table (All respondents, Metric 1–3); hidden for now. */
+const METRIC_STRIP_ENABLED = false
+
 /** True when a paste lands somewhere that should keep its normal paste behaviour. */
 function isEditableTarget(target: EventTarget | null) {
   return target instanceof Element && target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], dialog') !== null
@@ -466,14 +469,14 @@ function RespondentsPage() {
   return (
     <div
       className={[drawerOverlay && 'is-drawer-open', modalOpen && 'is-detail-modal', docked && 'is-docked', projectNavOpen && 'is-project-nav-open',
-        tableScrolled && 'metrics-condensed']
+        !METRIC_STRIP_ENABLED ? 'no-metrics' : tableScrolled && 'metrics-condensed']
         .filter(Boolean)
         .join(' ')}
       style={{ '--detail-w': `${panelWidth}px` } as CSSProperties}
     >
       <OrgRail />
       <AppHeader navOpen={projectNavOpen} onToggleNav={() => setProjectNavOpen(!projectNavOpen)} page="Respondents" />
-      <ProjectSidebar hidden={!projectNavOpen} current={{ section: 'Respondents' }} onNavigate={navigateFromSidebar} />
+      <ProjectSidebar hidden={!projectNavOpen} current={{ section: 'Fielding', item: 'Respondents' }} onNavigate={navigateFromSidebar} />
       <main className="page" id="respondents">
         <header className="page-head">
           <h1 id="list-h">Respondents</h1>
@@ -513,7 +516,7 @@ function RespondentsPage() {
             ]}
           />
         )}
-        <MetricStrip
+        {METRIC_STRIP_ENABLED && <MetricStrip
           data={data}
           total={total}
           active={metric}
@@ -523,7 +526,7 @@ function RespondentsPage() {
             // back to everyone. The other parts of the open view stay as they are.
             setFilters({ query: '', conditions: metricConditions(metric === id ? 'all' : id) })
           }}
-        />
+        />}
         <div className="layout">
           <section className="card list-card" aria-labelledby="list-h">
             <ListHeader

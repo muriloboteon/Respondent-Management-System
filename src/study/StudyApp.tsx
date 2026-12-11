@@ -10,6 +10,7 @@ import { useStoredState } from '../hooks/useStoredState'
 import { OverviewPage } from './pages/OverviewPage'
 import { ScreenersPage } from './pages/ScreenersPage'
 import { StudyBuilderPage } from './pages/StudyBuilderPage'
+import { UpcomingInterviewsPage } from './pages/UpcomingInterviewsPage'
 import { navigateFromSidebar, type Route } from './router'
 
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean'
@@ -17,7 +18,7 @@ const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean'
 export type StudyRoute = Exclude<Route, { name: 'respondents' }>
 
 /**
- * The Overview, Audiences and Screener pages, in the same shell as the Respondents page: org rail, app header,
+ * The Overview, Audiences, Screener and Upcoming Interviews pages, in the same shell as the Respondents page: org rail, app header,
  * project sidebar (same remembered open/closed state) and the page beside them. The study builder
  * has the whole screen.
  */
@@ -33,17 +34,20 @@ export function StudyApp({ route }: { route: StudyRoute }) {
   const page =
     route.name === 'overview' ? <OverviewPage />
     : route.name === 'screeners' ? <ScreenersPage />
+    : route.name === 'interviews' ? <UpcomingInterviewsPage />
     : route.name === 'audience-page' ? <AudienceEditorPage key={route.audience} audienceId={route.audience} />
     : <AudiencesPage editing={route.audience} />
   const current =
     route.name === 'overview' ? { section: 'Overview' }
     : route.name === 'screeners' ? { section: 'Screener' }
+    : route.name === 'interviews' ? { section: 'Fielding', item: 'Upcoming Interviews' }
     : { section: 'Audience Profiles' }
   // The editor's last crumb is the profile's saved name (what the page is about), not the action
   const edited = route.name === 'audience-page' ? audiences.find((a) => a.id === route.audience) : undefined
   const crumbs =
     route.name === 'audiences' ? { page: 'Audience Profiles' }
     : route.name === 'screeners' ? { page: 'Screener' }
+    : route.name === 'interviews' ? { page: 'Upcoming Interviews' }
     : route.name === 'audience-page' ? {
       parent: { label: 'Audience Profiles', route: { name: 'audiences' } as const },
       page: route.audience === 'new' ? 'New audience profile' : edited ? audienceLabel(edited) : 'Audience profile not found',

@@ -515,6 +515,8 @@ svg.icon-sm { width: 12px; height: 12px; }
 }
 .page { --metrics-h: calc(var(--metrics-strip-h) + var(--sp-4)); }
 .metrics-condensed { --metrics-strip-h: 36px; --metrics-dur: .42s; }
+/* Strip hidden (METRIC_STRIP_ENABLED in App.tsx): the list card takes its height */
+.no-metrics .page { --metrics-h: 0px; }
 /* The cards always share the strip's width (never clipped at the edge); long text truncates */
 .metrics {
   display: flex; gap: var(--sp-3); height: var(--metrics-strip-h); margin-bottom: var(--sp-4);
