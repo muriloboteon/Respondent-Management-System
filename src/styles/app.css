@@ -957,6 +957,9 @@ button.th-label { padding: 0; border: 0; background: none; font: inherit; color:
 /* Entry row: an empty last row, like a spreadsheet's next free row, where respondents are typed or
    pasted. Its cells are as tall as a respondent's (the 32px row controls plus the cell padding). */
 .entry-row .td { min-height: calc(32px + 2 * var(--sp-2)); }
+/* The + in the empty Respondent cell: rows can be added (typed or pasted) here; its tooltip says so */
+.entry-add { display: inline-flex; flex: none; color: var(--foreground-secondary-muted); }
+.entry-row .td:hover .entry-add, .entry-row .td:focus .entry-add { color: var(--foreground); }
 /* The pinned Respondent cell's field reaches the cell's end (its end padding is narrower than other
    cells'). With the row number in the cell, the field starts after it, where the names start. */
 .entry-row .td.sticky > :is(.cell-edit, .cell-input) { margin-right: calc(var(--sp-1) * -1); }

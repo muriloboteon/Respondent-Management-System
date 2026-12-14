@@ -3,6 +3,8 @@ import { isMultiCell } from '../import/spreadsheetPaste'
 import { NAME_RULE, PHONE_RULE, emailRule, type RespondentTableMeta } from '../table/respondentsTable'
 import { useCellStart, useInlineEdit, type TextRule } from './EditableCell'
 import { CELL_START, cellFrom, focusAfterEdit } from './gridCells'
+import { Icon } from './Icon'
+import { useHoverTooltip } from './Tooltip'
 
 /** `data-row` of the entry row's cells. */
 export const ENTRY_ROW_ID = '__entry'
@@ -22,16 +24,20 @@ export interface EntryColumn {
  * Saving the name adds the respondent: Tab then moves on to their next cell, Enter stays in the
  * entry row for the next one.
  */
-function EntryCell({ colId, label, value, rule, onCommit }: {
+function EntryCell({ colId, label, value, rule, addHint, onCommit }: {
   colId: string
   label: string
   value: string
   rule: TextRule
+  /** While empty, the cell shows a + with this tooltip (shown on hovering the cell). */
+  addHint?: string
   /** Returns the new respondent's row id when the save added one. */
   onCommit: (next: string) => string | undefined
 }) {
   const display = useRef<HTMLDivElement>(null)
+  const plus = useRef<HTMLSpanElement>(null)
   const cell = useRef<HTMLElement | null>(null)
+  const { tooltip, show, hide } = useHoverTooltip()
   const added = useRef<string | null>(null)
   const { start, cancel, inputProps, hint } = useInlineEdit(
     value,
@@ -71,8 +77,23 @@ function EntryCell({ colId, label, value, rule, onCommit }: {
       </>
     )
   return (
-    <div ref={display} className="cell-edit" onClick={() => begin('click')}>
-      {value && <span className="cell-main">{value}</span>}
+    <div
+      ref={display}
+      className="cell-edit"
+      onClick={() => begin('click')}
+      onMouseEnter={() => addHint && !value && plus.current && show(plus.current, addHint)}
+      onMouseLeave={hide}
+    >
+      {value ? (
+        <span className="cell-main">{value}</span>
+      ) : (
+        addHint && (
+          <span ref={plus} className="entry-add" aria-hidden="true">
+            <Icon name="plus" />
+          </span>
+        )
+      )}
+      {tooltip}
     </div>
   )
 }
@@ -126,6 +147,7 @@ export function EntryRow({ columns, numbered, meta }: {
             label="Name of a new respondent"
             value=""
             rule={NAME_RULE}
+            addHint="Add a respondent or paste your data"
             onCommit={(name) => {
               if (!name) return undefined
               const added = meta.onAddRespondent({ name, email: draft.email, phone: draft.phone, segments: {} })
