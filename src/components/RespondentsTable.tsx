@@ -1,9 +1,12 @@
 import type { ReactTable } from '@tanstack/react-table'
-import { useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type UIEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type ClipboardEvent, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type UIEvent } from 'react'
 import type { Respondent } from '@data/respondents'
 import type { OrderColumn } from '../table/columnOrder'
-import type { features } from '../table/respondentsTable'
+import { FEATURES } from '../features'
+import { isMultiCell } from '../import/spreadsheetPaste'
+import { withTrailing, type features } from '../table/respondentsTable'
 import { Checkbox } from './Checkbox'
+import { ENTRY_ROW_ID, EntryRow } from './EntryRow'
 import { CELL_PEEK, CELL_START, cellFrom, cellMove, startsEdit } from './gridCells'
 import { Icon } from './Icon'
 import { IconLabel, TruncatedText } from './Tooltip'
@@ -84,8 +87,11 @@ function ResizeHandle({ table, header }: { table: Table; header: Header }) {
   )
 }
 
-/** The Respondent column: always pinned first, with the row checkboxes. */
+/** The Respondent column: always pinned first, with the row checkboxes unless they are in the number column. */
 const ROW_HEADER_ID = 'respondent'
+
+/** Width of the row number column (FEATURES.rowNumberColumn), before every other column. */
+const NUMBER_COLUMN_W = 48
 
 /** Where a column sticks while scrolling sideways: its offset, and whether it is the last one that sticks. */
 type StickyPos = { left: number; edge: boolean }
@@ -95,9 +101,9 @@ type StickyPos = { left: number; edge: boolean }
  * in order while their total width fits in `limit`. Columns that no longer fit (after a resize
  * or a narrower window) stay pinned but scroll with the table until there is room again.
  */
-function stickyPositions(table: Table, limit: number) {
+function stickyPositions(table: Table, limit: number, start: number) {
   const positions = new Map<string, StickyPos>()
-  let left = 0
+  let left = start
   let last: StickyPos | undefined
   for (const column of table.getStartVisibleLeafColumns()) {
     if (column.id !== ROW_HEADER_ID && left + column.getSize() > limit) break
@@ -112,8 +118,20 @@ function stickyPositions(table: Table, limit: number) {
 function stickyProps(base: string, sticky: StickyPos | undefined, isRowHeader: boolean) {
   return {
     className: [base, isRowHeader ? 'sticky' : sticky && 'pinned', sticky?.edge && 'pin-edge'].filter(Boolean).join(' '),
-    style: sticky && !isRowHeader ? { left: sticky.left } : undefined,
+    // Respondent sticks at 0 (see .sticky) unless the row number column comes first.
+    style: sticky && (!isRowHeader || sticky.left) ? { left: sticky.left } : undefined,
   }
+}
+
+function SelectAll({ table }: { table: Table }) {
+  return (
+    <Checkbox
+      checked={table.getIsAllRowsSelected()}
+      indeterminate={table.getIsSomeRowsSelected()}
+      onChange={table.getToggleAllRowsSelectedHandler()}
+      aria-label="Select all shown respondents"
+    />
+  )
 }
 
 /** The sort arrow after a header's title. Unsorted, it shows the next direction (ascending), faded, on hover. */
@@ -170,12 +188,7 @@ function HeaderCell({ table, header, sticky, dragged, onDragStart }: {
   if (isRowHeader) {
     return (
       <div {...cellProps}>
-        <Checkbox
-          checked={table.getIsAllRowsSelected()}
-          indeterminate={table.getIsSomeRowsSelected()}
-          onChange={table.getToggleAllRowsSelectedHandler()}
-          aria-label="Select all shown respondents"
-        />
+        {!FEATURES.rowNumberColumn && <SelectAll table={table} />}
         {/* No click handler of its own: the click reaches the header's. */}
         <button type="button" className="th-label">
           <span className="th-text">
@@ -315,21 +328,25 @@ export function RespondentsTable({
 
   // Headers and cells come in pinning order (pinned columns first), so the grid tracks follow the headers.
   const headers = table.getHeaderGroups()[0].headers
-  const sticky = stickyPositions(table, pinLimit)
+  const numbered = FEATURES.rowNumberColumn
+  const numberWidth = numbered ? NUMBER_COLUMN_W : 0
+  const sticky = stickyPositions(table, pinLimit, numberWidth)
   // Column widths come from TanStack sizing state. A trailing 1fr track fills any
   // leftover width, so the table still spans the card when columns are narrow.
   const tableStyle = {
-    '--grid-cols': `${headers.map((h) => `${h.column.getSize()}px`).join(' ')} minmax(0, 1fr)`,
-    minWidth: `${table.getTotalSize()}px`,
+    '--grid-cols': `${numbered ? `${NUMBER_COLUMN_W}px ` : ''}${headers.map((h) => `${h.column.getSize()}px`).join(' ')} minmax(0, 1fr)`,
+    minWidth: `${table.getTotalSize() + numberWidth}px`,
   } as CSSProperties
-  const rows = table.getRowModel().rows
+  const rows = withTrailing(table.getRowModel().rows, meta.trailingIds)
   const isResizing = table.state.columnResizing.isResizingColumn !== false
 
   // The grid is one Tab stop: the last focused cell, or the first cell when that one is gone.
   const [active, setActive] = useState<{ row: string; col: string } | null>(null)
   const activeShown =
-    active && rows.some((row) => row.id === active.row) && headers.some((h) => h.column.id === active.col)
-  const tabStop = activeShown ? active : rows[0] && { row: rows[0].id, col: headers[0].column.id }
+    active &&
+    (active.row === ENTRY_ROW_ID || rows.some((row) => row.id === active.row)) &&
+    headers.some((h) => h.column.id === active.col)
+  const tabStop = activeShown ? active : { row: rows[0]?.id ?? ENTRY_ROW_ID, col: headers[0].column.id }
   const onCellFocus = (e: FocusEvent<HTMLDivElement>) => {
     const td = (e.target as Element).closest<HTMLElement>('.td[data-row]')
     if (!td) return
@@ -344,6 +361,20 @@ export function RespondentsTable({
 
   const { draggingId, onHeaderPointerDown, overlay } = useHeaderDrag(table, scrollRef, pinnedWidth)
 
+  const entryColumns = headers.map((h) => ({
+    id: h.column.id,
+    ...stickyProps('td', sticky.get(h.column.id), h.column.id === ROW_HEADER_ID),
+    tabIndex: tabStop.row === ENTRY_ROW_ID && tabStop.col === h.column.id ? 0 : -1,
+  }))
+  // Several cells pasted on a respondent's row: rows are added in the entry row (which handles its own pastes).
+  const onBodyPaste = (e: ClipboardEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement
+    if (target.closest('.entry-row') || target.matches('input, textarea') || !target.closest('.td[data-row]')) return
+    if (!isMultiCell(e.clipboardData.getData('text/plain'))) return
+    e.preventDefault()
+    meta.onPasteOutsideEntry()
+  }
+
   return (
     <div ref={scrollRef} className="table-scroll" style={{ scrollPaddingLeft: pinnedWidth }} onScroll={onScroll}>
       {overlay}
@@ -356,6 +387,11 @@ export function RespondentsTable({
         <div role="rowgroup" className="thead-group">
           {/* Columns are not grouped, so there is a single header row. */}
           <div role="row" className="tr thead">
+            {numbered && (
+              <div role="columnheader" className="row-head" aria-label="Row number">
+                <SelectAll table={table} />
+              </div>
+            )}
             {headers.map((header) => (
               <HeaderCell
                 key={header.id}
@@ -374,6 +410,7 @@ export function RespondentsTable({
           className="tbody"
           onFocus={onCellFocus}
           onKeyDown={onCellKeyDown}
+          onPaste={onBodyPaste}
         >
           {rows.length === 0 && (
             <div className="empty" role="row">
@@ -387,6 +424,20 @@ export function RespondentsTable({
               className={['tr', row.id === meta.selectedId && 'is-selected', row.getIsSelected() && 'is-picked'].filter(Boolean).join(' ')}
               aria-selected={row.id === meta.selectedId || undefined}
             >
+              {numbered && (
+                // Not a .td: arrow keys move between the data cells only.
+                <div role="gridcell" className="row-head">
+                  <span className="row-select">
+                    <Checkbox
+                      tabIndex={-1}
+                      checked={row.getIsSelected()}
+                      onChange={row.getToggleSelectedHandler()}
+                      aria-label={`Select ${row.original.name}`}
+                    />
+                    <span className="row-num" aria-hidden="true" />
+                  </span>
+                </div>
+              )}
               {row.getVisibleCells().map((cell) => {
                 const isRowHeader = cell.column.id === ROW_HEADER_ID
                 return (
@@ -404,6 +455,7 @@ export function RespondentsTable({
               })}
             </div>
           ))}
+          <EntryRow columns={entryColumns} numbered={numbered} meta={meta} />
         </div>
       </div>
     </div>

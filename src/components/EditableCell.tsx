@@ -142,7 +142,9 @@ export function useInlineEdit(
         over={next.length > rule.max}
       />
     ) : null
-  return { start, inputProps, hint }
+  /** Drops the edit without saving, e.g. when a paste of several cells takes over. */
+  const cancel = () => finish(false)
+  return { start, cancel, inputProps, hint }
 }
 
 /**
@@ -170,7 +172,7 @@ function EditHint({ anchorKey, id, error, count, over }: { anchorKey: string; id
 }
 
 /** Calls `onStart` when the grid asks the cell to start editing (see onCellKeyDown). */
-function useCellStart(ref: RefObject<HTMLElement | null>, onStart: (key: string) => void) {
+export function useCellStart(ref: RefObject<HTMLElement | null>, onStart: (key: string) => void) {
   const callback = useRef(onStart)
   callback.current = onStart
   // No deps: the element mounts again each time an edit ends.

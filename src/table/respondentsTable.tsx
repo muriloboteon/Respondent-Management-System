@@ -37,9 +37,11 @@ import {
   type SegmentDef,
 } from '@data/respondents'
 import { allTimezones, timezoneDescription, timezoneInfo, timezoneSearchText } from '@data/timezones'
+import { FEATURES } from '../features'
 import { matchesFilters, type Filters } from '../filters/filters'
 import { QUALIFICATIONS, qualification, type Qualification } from './qualification'
 import { respondentAudienceNames } from './audienceMembership'
+import { segmentColumnId, type Draft } from '../import/spreadsheetPaste'
 
 export interface RespondentColumnMeta {
   kind: 'int' | 'std' | 'core' | 'seg'
@@ -60,8 +62,6 @@ export const PINNED_WIDTH_SHARE = 0.5
 
 export interface RespondentTableMeta {
   selectedId: string | null
-  /** Respondents added in this session (shown with a "New" tag). */
-  newIds: ReadonlySet<string>
   menu: MenuState
   /** "Rename" was picked in this row's menu: its name turns into a text field. */
   renamingId: string | null
@@ -73,6 +73,24 @@ export interface RespondentTableMeta {
   onUpdate: (id: string, patch: Partial<Respondent>) => void
   /** Opens a respondent's self captures list or tech check dialog. */
   onPlay: (id: string, kind: RecordingKind) => void
+  /** Another respondent (not `exceptId`) already has this email, compared ignoring case and spaces. */
+  emailTaken: (email: string, exceptId?: string) => boolean
+  /** Respondents added since the sort last changed: they stay at the end, above the entry row. */
+  trailingIds: readonly string[]
+  /** Adds a respondent typed in the entry row; returns its row id. */
+  onAddRespondent: (draft: Draft) => string
+  /** Rows pasted in the entry row; `columnIds` are the shown columns from the pasted cell on. */
+  onPasteRows: (text: string, columnIds: string[]) => void
+  /** Several cells pasted on a respondent's row instead of the entry row. */
+  onPasteOutsideEntry: () => void
+}
+
+/** Puts the respondents added since the last sort at the end, in the order they were added. */
+export function withTrailing<T extends { id: string }>(rows: T[], trailing: readonly string[]): T[] {
+  if (!trailing.length) return rows
+  const last = new Set(trailing)
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  return [...rows.filter((r) => !last.has(r.id)), ...trailing.flatMap((id) => byId.get(id) ?? [])]
 }
 
 export const features = tableFeatures({
@@ -157,14 +175,19 @@ function SegmentCell({ values }: { values: readonly string[] }) {
 }
 
 /* Limits on the text typed into cells. A value that breaks one shows an error and isn't saved. */
-const NAME_RULE: TextRule = { label: 'Name', max: 100, required: true }
-const EMAIL_RULE: TextRule = {
-  label: 'Email',
-  // The longest address mail servers accept
-  max: 254,
-  check: (v) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? null : 'Enter an email like name@example.com.'),
+export const NAME_RULE: TextRule = { label: 'Name', max: 100, required: true }
+export const DUPLICATE_EMAIL = 'Another respondent already uses this email.'
+/** `taken` says whether another respondent already has the address (compared ignoring case). */
+export function emailRule(taken: (email: string) => boolean): TextRule {
+  return {
+    label: 'Email',
+    // The longest address mail servers accept
+    max: 254,
+    check: (v) =>
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? 'Enter an email like name@example.com.' : taken(v) ? DUPLICATE_EMAIL : null,
+  }
 }
-const PHONE_RULE: TextRule = {
+export const PHONE_RULE: TextRule = {
   label: 'Phone',
   max: 20,
   check: (v) => (/^[\d\s+()-]+$/.test(v) ? null : 'Use only digits, spaces, +, - and parentheses.'),
@@ -193,12 +216,19 @@ function RespondentCell({ row, meta }: { row: RespondentRow; meta: RespondentTab
   }, [renameRequested])
   return (
     <>
-      <Checkbox
-        tabIndex={-1}
-        checked={row.getIsSelected()}
-        onChange={row.getToggleSelectedHandler()}
-        aria-label={`Select ${r.name}`}
-      />
+      {/* The row's number, like a spreadsheet; it turns into the checkbox on hover (see .row-select).
+          With FEATURES.rowNumberColumn both are in the number column instead. */}
+      {!FEATURES.rowNumberColumn && (
+        <span className="row-select">
+          <Checkbox
+            tabIndex={-1}
+            checked={row.getIsSelected()}
+            onChange={row.getToggleSelectedHandler()}
+            aria-label={`Select ${r.name}`}
+          />
+          <span className="row-num" aria-hidden="true" />
+        </span>
+      )}
       <span className="who">
         {inputProps ? (
           <>
@@ -206,18 +236,15 @@ function RespondentCell({ row, meta }: { row: RespondentRow; meta: RespondentTab
             {hint}
           </>
         ) : (
-          <>
-            <button
-              type="button"
-              tabIndex={-1}
-              className="who-name"
-              data-opener={r.id}
-              onClick={() => meta.onOpen(r.id)}
-            >
-              {r.name}
-            </button>
-            {meta.newIds.has(r.id) && <Tag variant="feature">New</Tag>}
-          </>
+          <button
+            type="button"
+            tabIndex={-1}
+            className="who-name"
+            data-opener={r.id}
+            onClick={() => meta.onOpen(r.id)}
+          >
+            {r.name}
+          </button>
         )}
       </span>
       <button
@@ -290,7 +317,7 @@ const SEGMENT_SEARCH_FROM = 8
 
 /** One column per segment, e.g. "segAge"; values are edited in the cell. */
 function segmentColumn(def: SegmentDef) {
-  const id = `seg${def.key.charAt(0).toUpperCase()}${def.key.slice(1)}`
+  const id = segmentColumnId(def.key)
   return helper.accessor((r) => (r.segments[def.key] ?? []).join(', '), {
     id,
     header: def.label,
@@ -329,7 +356,7 @@ function ContactCell({ r, field, shown, meta }: { r: Respondent; field: 'email' 
     <EditableText
       label={`${field === 'email' ? 'Email' : 'Phone'} for ${r.name}`}
       type={field === 'email' ? 'email' : 'tel'}
-      rule={field === 'email' ? EMAIL_RULE : PHONE_RULE}
+      rule={field === 'email' ? emailRule((v) => meta.emailTaken(v, r.id)) : PHONE_RULE}
       value={r[field] ?? ''}
       onCommit={(v) => meta.onUpdate(r.id, { [field]: v || undefined })}
     >

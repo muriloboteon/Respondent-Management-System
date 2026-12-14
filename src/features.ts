@@ -9,4 +9,10 @@ export const FEATURES = {
   metricStrip: false,
   /** AI filtering in the search field (Enter, "Filter with AI", example descriptions); the field only searches. */
   aiSearch: false,
+  /**
+   * Row numbers in their own first column, styled like the header row, as in a spreadsheet; the row
+   * checkboxes move into it. Set to false for the other version: the number sits in the Respondent
+   * cell, in the checkbox's place.
+   */
+  rowNumberColumn: true,
 } as const

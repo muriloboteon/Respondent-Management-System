@@ -894,6 +894,44 @@ button.th-label { padding: 0; border: 0; background: none; font: inherit; color:
 /* Rows picked with the checkbox, and the row open in the detail panel, get a primary bar on the left */
 .tbody .tr.is-selected .sticky,
 .tbody .tr.is-picked .sticky { box-shadow: inset 3px 0 0 var(--background-primary), var(--pin-edge, 0 0 transparent); }
+/* Row numbers, like a spreadsheet: a CSS counter numbers the rows in the order shown (after sorting
+   and filters), the entry row included. The number gives way to the checkbox on hover, on keyboard
+   focus and on picked rows; a click on it picks the row. */
+.tbody { counter-reset: row; }
+.tbody > .tr { counter-increment: row; }
+.row-select { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; }
+.row-select > * { grid-area: 1 / 1; }
+.row-num {
+  font-size: var(--fs-xs); line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap;
+  color: var(--foreground-muted); pointer-events: none;
+}
+.row-num::before { content: counter(row); }
+.row-select > .checkbox { opacity: 0; }
+:is(.tr:hover, .tr:focus-within, .tr.is-picked) .row-select > .checkbox { opacity: 1; }
+:is(.tr:hover, .tr:focus-within, .tr.is-picked) .row-select > .checkbox + .row-num { visibility: hidden; }
+/* No hover on touch screens: the checkboxes stay */
+@media (hover: none) {
+  .row-select > .checkbox { opacity: 1; }
+  .row-select > .checkbox + .row-num { visibility: hidden; }
+}
+/* The row number column (FEATURES.rowNumberColumn): first and always pinned, with the header row's
+   fill and text, like a spreadsheet's row headers. The select-all checkbox sits in its header. */
+.row-head {
+  position: sticky; left: 0; z-index: 2;
+  display: flex; align-items: center; justify-content: center; min-width: 0;
+  border-right: 1px solid var(--foreground-border); background: var(--background-secondary);
+  font-size: var(--fs-xs); font-weight: 500; line-height: 16px; color: var(--foreground-secondary-muted);
+}
+.thead .row-head { z-index: 4; }
+/* The picked row and the row open in Respondent details, with the number column: the bar moves to
+   the row's start, on the number cell's left edge, and the number cell gets a stronger fill and
+   accent text, like a spreadsheet's selected row header. */
+.tbl:has(.row-head) .tbody .tr:is(.is-selected, .is-picked) .sticky { box-shadow: var(--pin-edge, 0 0 transparent); }
+.tbody .tr:is(.is-selected, .is-picked) .row-head {
+  box-shadow: inset 3px 0 0 var(--background-primary);
+  background: var(--background-accent-selected); color: var(--foreground-accent-soft);
+}
+.row-head .row-num { font-size: inherit; font-weight: inherit; color: inherit; }
 .td > .who { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; flex: 1; }
 .who-name {
   flex: 0 1 auto; min-width: 0; padding: 0; border: 0; background: none; text-align: left;
@@ -916,6 +954,14 @@ button.th-label { padding: 0; border: 0; background: none; font: inherit; color:
 }
 .cell-main { font-weight: 400; color: var(--foreground); }.cell-sub { font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); }
 .cell-dash { color: var(--foreground-muted); }
+/* Entry row: an empty last row, like a spreadsheet's next free row, where respondents are typed or
+   pasted. Its cells are as tall as a respondent's (the 32px row controls plus the cell padding). */
+.entry-row .td { min-height: calc(32px + 2 * var(--sp-2)); }
+/* The pinned Respondent cell's field reaches the cell's end (its end padding is narrower than other
+   cells'). With the row number in the cell, the field starts after it, where the names start. */
+.entry-row .td.sticky > :is(.cell-edit, .cell-input) { margin-right: calc(var(--sp-1) * -1); }
+.entry-row .td.sticky > .row-select + .cell-edit { margin-left: 0; padding-left: 0; }
+.entry-row .td.sticky > .row-select + .cell-input { margin-left: calc(var(--sp-2) * -1); padding-left: var(--sp-2); }
 .chip-list { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 /* In table cells, text that doesn't fit ends in an ellipsis; extra chips are clipped */
 .td > .cell-main, .td > .cell-sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -1362,6 +1408,10 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 .alert-error { border-color: var(--destructive-soft-border); background: var(--destructive-soft); color: var(--destructive-soft-fg); }
 
 .import-scroll { padding-top: var(--sp-3); }
+/* Rows pasted in the entry row that have issues: row, name, email and issue */
+.modal-issues { width: min(820px, calc(100vw - 32px)); }
+.issues-table { width: 100%; }
+.issues-table .col-status { max-width: 300px; }
 .import-table { border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); }
 .import-table th {
   position: sticky; top: calc(var(--sp-3) * -1); z-index: 1; padding: var(--sp-2); text-align: left; vertical-align: bottom;

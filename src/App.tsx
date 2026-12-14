@@ -8,7 +8,7 @@ import {
   type RowSelectionState,
   type SortingState,
 } from '@tanstack/react-table'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@discuss-ds/ui'
 import { navigateFromSidebar, useRoute } from './study/router'
 import { StudyApp } from './study/StudyApp'
@@ -18,6 +18,8 @@ import type { ViewState } from './views/views'
 import { DETAIL_MAX_W, DETAIL_MIN_W, DetailPanel } from './components/DetailPanel'
 import { Icon } from './components/Icon'
 import { PasteImportDialog } from './components/PasteImportDialog'
+import { PasteIssuesDialog } from './components/PasteIssuesDialog'
+import { checkRows, createRespondents, fieldForColumn, readEntryPaste, type Mapping } from './import/spreadsheetPaste'
 import { FloatingMenu, type MenuItem } from './components/FloatingMenu'
 import { FILTER_DEFAULT_W, FILTER_MAX_W, FILTER_MIN_W, FilterPanel } from './components/FilterPanel'
 import { ListHeader, type Tool } from './components/ListHeader'
@@ -55,6 +57,7 @@ import {
   columns,
   features,
   respondentFilter,
+  withTrailing,
   type MenuState,
   type RecordingKind,
 } from './table/respondentsTable'
@@ -90,10 +93,22 @@ export function App() {
 
 function RespondentsPage() {
   const [data, setData] = useState<Respondent[]>(respondents)
-  const [newIds, setNewIds] = useState<ReadonlySet<string>>(() => new Set())
   /** Clipboard text for the paste dialog: null when closed, '' when opened from the button. */
   const [pasteText, setPasteText] = useState<string | null>(null)
   const [lastAdded, setLastAdded] = useState<{ ids: string[]; hidden: number } | null>(null)
+  /** Rows pasted in the entry row that have issues, waiting in the dialog: nothing is added yet. */
+  const [pasteIssues, setPasteIssues] = useState<{ rows: string[][]; mapping: Mapping; labels: string[] } | null>(null)
+  /** Respondents added since the sort last changed: they stay at the end of the table, above the entry row. */
+  const [trailing, setTrailing] = useState<string[]>([])
+  /** Respondent ids by email (trimmed, lowercase), for the duplicate check. */
+  const emailOwners = useMemo(() => {
+    const owners = new Map<string, string[]>()
+    for (const r of data) {
+      const key = r.email?.trim().toLowerCase()
+      if (key) owners.set(key, [...(owners.get(key) ?? []), r.id])
+    }
+    return owners
+  }, [data])
   /** The view open when the page was left, or "All respondents" as the user last left it. */
   const [initialSetup] = useState(loadInitialSetup)
   const [filters, setFilters] = useState<Filters>({ query: '', conditions: initialSetup.state.conditions })
@@ -256,7 +271,6 @@ function RespondentsPage() {
     enableSortingRemoval: false,
     meta: {
       selectedId,
-      newIds,
       menu,
       renamingId,
       onRenameStarted: () => setRenamingId(null),
@@ -269,8 +283,48 @@ function RespondentsPage() {
         setMenu(null)
         setPlaying({ id, kind })
       },
+      emailTaken: (email, exceptId) => (emailOwners.get(email.trim().toLowerCase()) ?? []).some((id) => id !== exceptId),
+      trailingIds: trailing,
+      onAddRespondent: (draft) => {
+        const [added] = createRespondents([draft], data)
+        setData((d) => [...d, added])
+        setTrailing((t) => [...t, added.id])
+        if (!matchesFilters(added, filters)) {
+          notify(`${added.name} was added. The current filters hide them.`, { label: 'Show all', onClick: () => setFilters(EMPTY_FILTERS) })
+        }
+        return added.id
+      },
+      onPasteRows: (text, columnIds) => pasteRows(text, columnIds),
+      onPasteOutsideEntry: () => notify('To add respondents, paste in the last row of the table.'),
     },
   })
+
+  // A new sort puts the respondents added since the last one in their sorted place.
+  useEffect(() => setTrailing([]), [sorting])
+
+  /**
+   * Rows pasted in the entry row fill the columns from the pasted cell on, by position, skipping
+   * the columns the product fills. Rows without issues are added at once; any issue (a duplicate
+   * email, an empty name…) opens the dialog first, and nothing is added until the user picks there.
+   */
+  const pasteRows = (text: string, columnIds: string[]) => {
+    setMenu(null)
+    const targets = columnIds.flatMap((id) => {
+      const field = fieldForColumn(id)
+      return field ? [{ field, label: String(table.getColumn(id)?.columnDef.header ?? id) }] : []
+    })
+    if (!targets.length) return notify('Paste starting in the Respondent, Email, Phone or a segment column.')
+    const result = readEntryPaste(text)
+    if ('error' in result) return notify(result.error)
+    const { rows } = result
+    const width = rows[0].length
+    const mapping: Mapping = Array.from({ length: width }, (_, i) => targets[i]?.field ?? null)
+    const labels = Array.from({ length: width }, (_, i) => targets[i]?.label ?? '')
+    if (rows.some((r) => r.slice(targets.length).some(Boolean))) notify('Some cells didn’t fit the table’s columns and were skipped.')
+    const checked = checkRows(rows, mapping, data)
+    if (checked.every((c) => c.draft)) addRespondents(createRespondents(checked.map((c) => c.draft!), data))
+    else setPasteIssues({ rows, mapping, labels })
+  }
 
   // Save widths once a drag ends (sizing updates on every pointer move while dragging).
   const isResizing = table.state.columnResizing.isResizingColumn !== false
@@ -296,15 +350,15 @@ function RespondentsPage() {
 
   const addRespondents = (added: Respondent[]) => {
     setData((d) => [...d, ...added])
-    setNewIds((ids) => new Set([...ids, ...added.map((r) => r.id)]))
+    setTrailing((t) => [...t, ...added.map((r) => r.id)])
     setLastAdded({ ids: added.map((r) => r.id), hidden: added.filter((r) => !matchesFilters(r, filters)).length })
     setPasteText(null)
+    setPasteIssues(null)
   }
   const undoAdd = () => {
     if (!lastAdded) return
     const ids = new Set(lastAdded.ids)
     setData((d) => d.filter((r) => !ids.has(r.id)))
-    setNewIds((cur) => new Set([...cur].filter((id) => !ids.has(id))))
     setRowSelection((sel) => Object.fromEntries(Object.entries(sel).filter(([id]) => !ids.has(id))))
     if (selectedId && ids.has(selectedId)) setSelectedId(null)
     setLastAdded(null)
@@ -316,7 +370,6 @@ function RespondentsPage() {
   }
   const removeRespondents = (ids: ReadonlySet<string>) => {
     setData((d) => d.filter((r) => !ids.has(r.id)))
-    setNewIds((cur) => new Set([...cur].filter((id) => !ids.has(id))))
     setRowSelection((sel) => Object.fromEntries(Object.entries(sel).filter(([id]) => !ids.has(id))))
     if (selectedId && ids.has(selectedId)) {
       setSelectedId(null)
@@ -336,7 +389,7 @@ function RespondentsPage() {
   const panelWidth = toolOpen ? clampFilterWidth(filterWidth, projectNavOpen) : clampDetailWidth(detailWidth, projectNavOpen)
 
   // Previous / next follow the table's current order (sorting and filters).
-  const order = table.getRowModel().rows.map((row) => row.id)
+  const order = withTrailing(table.getRowModel().rows, trailing).map((row) => row.id)
   const at = selectedId ? order.indexOf(selectedId) : -1
   const prevId = at > 0 ? order[at - 1] : null
   const nextId = at >= 0 && at < order.length - 1 ? order[at + 1] : null
@@ -653,6 +706,9 @@ function RespondentsPage() {
       <Toast toast={toast} onDismiss={() => setToast(null)} />
       {pasteText !== null && (
         <PasteImportDialog initialText={pasteText} existing={data} onClose={() => setPasteText(null)} onAdd={addRespondents} />
+      )}
+      {pasteIssues && (
+        <PasteIssuesDialog {...pasteIssues} existing={data} onClose={() => setPasteIssues(null)} onAdd={addRespondents} />
       )}
     </div>
   )

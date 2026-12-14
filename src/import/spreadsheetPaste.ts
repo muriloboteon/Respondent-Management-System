@@ -34,8 +34,11 @@ export interface PastedTable {
 
 /* ---------- Parsing ---------- */
 
-/** Splits clipboard text into a rectangular grid, dropping empty rows and columns. */
-export function parseClipboardTable(text: string): string[][] {
+/**
+ * Splits clipboard text into a rectangular grid, dropping empty rows and, unless
+ * `keepEmptyColumns` (cells pasted by position), empty columns.
+ */
+export function parseClipboardTable(text: string, keepEmptyColumns = false): string[][] {
   const src = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n')
   const rows: string[][] = []
   let row: string[] = []
@@ -59,7 +62,7 @@ export function parseClipboardTable(text: string): string[][] {
     .map((r) => r.map((c) => c.replace(/\s+/g, ' ').trim()))
     .filter((r) => r.some((c) => c !== ''))
   const width = Math.max(0, ...cleaned.map((r) => r.length))
-  const usedColumns = Array.from({ length: width }, (_, i) => i).filter((i) => cleaned.some((r) => (r[i] ?? '') !== ''))
+  const usedColumns = Array.from({ length: width }, (_, i) => i).filter((i) => keepEmptyColumns || cleaned.some((r) => (r[i] ?? '') !== ''))
   return cleaned.map((r) => usedColumns.map((i) => r[i] ?? ''))
 }
 
@@ -155,6 +158,51 @@ export function readPaste(text: string): PastedTable | { error: string } {
   return { rows, hasHeader, mapping: guessMapping(rows, hasHeader) }
 }
 
+/* ---------- Pasting into the table's entry row ---------- */
+
+/** The respondents table's column for a segment, e.g. "segAge". */
+export function segmentColumnId(key: SegmentKey) {
+  return `seg${key.charAt(0).toUpperCase()}${key.slice(1)}`
+}
+
+/** What a table column takes from a pasted cell, or null for columns the product fills (statuses, audiences…). */
+export function fieldForColumn(columnId: string): ImportField | null {
+  if (columnId === 'respondent') return 'name'
+  if (columnId === 'email' || columnId === 'phone') return columnId
+  return SEGMENTS.find((s) => segmentColumnId(s.key) === columnId)?.key ?? null
+}
+
+/** Header of the column "Copy rows with issues" adds; it is dropped when those rows are pasted back. */
+export const ISSUE_HEADER = 'Issue'
+
+/** Several cells (tabs or line breaks) rather than a single value. */
+export function isMultiCell(text: string) {
+  return /[\t\n]/.test(text.trim())
+}
+
+/**
+ * Rows pasted in the entry row, kept by position (empty columns too), like a spreadsheet. A header
+ * row is dropped, with the Issue column added by "Copy rows with issues".
+ */
+export function readEntryPaste(text: string): { rows: string[][] } | { error: string } {
+  let rows = parseClipboardTable(text, true)
+  if (rows.length && detectHeader(rows[0])) {
+    const keep = rows[0].map((h) => norm(h) !== norm(ISSUE_HEADER))
+    rows = rows.slice(1).map((r) => r.filter((_, i) => keep[i]))
+  }
+  if (!rows.length) return { error: 'Nothing to paste. Copy the cells in your spreadsheet first.' }
+  if (rows.length > MAX_PASTE_ROWS) {
+    return { error: `That is more than ${MAX_PASTE_ROWS.toLocaleString('en-US')} rows. Paste up to ${MAX_PASTE_ROWS.toLocaleString('en-US')} at a time.` }
+  }
+  return { rows }
+}
+
+/** Tab-separated text a spreadsheet pastes as cells; values with tabs, line breaks or quotes are quoted. */
+export function toClipboardTable(rows: string[][]) {
+  const cell = (v: string) => (/[\t\n"]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
+  return rows.map((r) => r.map(cell).join('\t')).join('\n')
+}
+
 /** Problems with the column mapping itself; any of these blocks adding rows. */
 export function mappingProblems(mapping: Mapping): string[] {
   const problems: string[] = []
@@ -198,12 +246,14 @@ export interface Draft {
 
 export interface CheckedRow {
   errors: string[]
+  /** The email is already used, by a respondent or an earlier pasted row. */
+  duplicate: boolean
   draft: Draft | null
 }
 
 /** Validates each pasted row against the mapping, the existing respondents and the other pasted rows. */
 export function checkRows(rows: string[][], mapping: Mapping, existing: readonly Respondent[]): CheckedRow[] {
-  const takenEmails = new Map(existing.filter((r) => r.email).map((r) => [r.email!.toLowerCase(), r.pid]))
+  const takenEmails = new Map(existing.filter((r) => r.email).map((r) => [r.email!.trim().toLowerCase(), r.pid]))
   const seenInPaste = new Map<string, number>()
 
   return rows.map((cells, index) => {
@@ -212,20 +262,22 @@ export function checkRows(rows: string[][], mapping: Mapping, existing: readonly
       return i === -1 ? '' : (cells[i] ?? '')
     }
     const errors: string[] = []
+    let duplicate = false
 
     const name = (mapping.includes('name') ? value('name') : `${value('firstName')} ${value('lastName')}`).trim()
     if (!name) errors.push('Name is empty')
 
-    const email = value('email')
+    const email = value('email').trim()
     if (email && !isEmail(email)) errors.push('Email doesn’t look valid')
     else if (email) {
       const key = email.toLowerCase()
-      if (takenEmails.has(key)) errors.push(`Already in the table (${takenEmails.get(key)})`)
+      duplicate = takenEmails.has(key) || seenInPaste.has(key)
+      if (takenEmails.has(key)) errors.push(`Another respondent already uses this email (${takenEmails.get(key)})`)
       else if (seenInPaste.has(key)) errors.push(`Same email as row ${seenInPaste.get(key)! + 1}`)
       else seenInPaste.set(key, index)
     }
 
-    const phone = value('phone')
+    const phone = value('phone').trim()
     if (phone && !isPhone(phone)) errors.push('Phone doesn’t look valid')
 
     const segments: SegmentValues = {}
@@ -236,9 +288,10 @@ export function checkRows(rows: string[][], mapping: Mapping, existing: readonly
       else segments[s.key] = values
     }
 
-    if (errors.length) return { errors, draft: null }
+    if (errors.length) return { errors, duplicate, draft: null }
     return {
       errors,
+      duplicate,
       draft: { name, email: email || undefined, phone: phone || undefined, segments },
     }
   })
