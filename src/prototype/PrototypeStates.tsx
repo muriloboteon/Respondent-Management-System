@@ -1,0 +1,105 @@
+import { useEffect, useState, type CSSProperties, type Ref } from 'react'
+import sliders from '../assets/sidebar/sliders.svg'
+import { Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@discuss-ds/ui'
+import { Icon } from '../components/Icon'
+import { SCENARIO_CATEGORIES, categoryOf, scenarioLabel, setScenario, useScenario } from './scenarios'
+
+/** Width of the states drawer; the page makes room for it. */
+export const PROTOTYPE_DRAWER_W = 340
+
+const SlidersIcon = () => <span className="ps-icon" style={{ '--icon': `url("${sliders}")` } as CSSProperties} aria-hidden="true" />
+
+/**
+ * Bottom of the project sidebar (Respondents only, for now): the state on view, with Reset, and
+ * the button that opens the states drawer.
+ */
+export function PrototypeStatesButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const scenario = useScenario()
+  return (
+    <div className="proto-states">
+      {scenario.id !== 'default' && (
+        <div className="proto-badge" role="status">
+          <span className="proto-badge-text">
+            Viewing: <strong>{scenarioLabel(scenario.id)}</strong>
+          </span>
+          <button type="button" className="btn-link" onClick={() => setScenario('default')}>
+            Reset
+          </button>
+        </div>
+      )}
+      <button type="button" className="ps-item proto-toggle" aria-expanded={open} aria-controls={open ? 'prototype-states' : undefined} onClick={onToggle}>
+        <SlidersIcon />
+        <span className="ps-label">Prototype states</span>
+      </button>
+    </div>
+  )
+}
+
+/**
+ * A prototype-only drawer docked at the right edge of the window, beside the page's own side
+ * panel, so nothing covers the table. A dropdown picks the category; its states are listed below.
+ * One click on a state applies it, and clicking the current one again replays it.
+ */
+export function PrototypeStatesDrawer({ closeRef, onClose }: { closeRef?: Ref<HTMLButtonElement>; onClose: () => void }) {
+  const scenario = useScenario()
+  const activeCategory = categoryOf(scenario.id).id
+  const [categoryId, setCategoryId] = useState(activeCategory)
+  // A state picked elsewhere (a link, the sidebar's Reset) shows its category.
+  useEffect(() => setCategoryId(activeCategory), [activeCategory])
+  const category = SCENARIO_CATEGORIES.find((c) => c.id === categoryId) ?? SCENARIO_CATEGORIES[0]
+  const active = scenario.id !== 'default'
+
+  return (
+    <aside id="prototype-states" className="proto-drawer" aria-labelledby="prototype-states-h">
+      <div className="detail-bar">
+        <span className="detail-kind" id="prototype-states-h">
+          <SlidersIcon />
+          Prototype states
+        </span>
+        <span className="detail-bar-actions">
+          {active && (
+            <button type="button" className="btn-link proto-reset" onClick={() => setScenario('default')}>
+              Reset
+            </button>
+          )}
+          <button ref={closeRef} type="button" className="icon-btn detail-close" aria-label="Close prototype states" title="Close" onClick={onClose}>
+            <Icon name="x" />
+          </button>
+        </span>
+      </div>
+      <div className="detail-scroll proto-drawer-body">
+        <p className="proto-intro">See this page in its edge-case states. Your data isn’t changed.</p>
+        <div className="proto-field">
+          <Label htmlFor="proto-category">Category</Label>
+          <Select value={category.id} onValueChange={setCategoryId}>
+            <SelectTrigger id="proto-category">
+              <SelectValue />
+            </SelectTrigger>
+            {/* Above the drawer (40): the DS list's own layer is lower */}
+            <SelectContent style={{ zIndex: 60, width: 'var(--radix-select-trigger-width)' }}>
+              {SCENARIO_CATEGORIES.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <p className="proto-list-head" id="proto-states-h">States</p>
+        <ul className="proto-state-list" aria-labelledby="proto-states-h">
+          {category.states.map((s) => (
+            <li key={s.id}>
+              <button type="button" className="proto-state" aria-pressed={s.id === scenario.id} onClick={() => setScenario(s.id)}>
+                <span className="proto-state-text">
+                  <span className="proto-state-label">{s.label}</span>
+                  {s.description && <span className="proto-state-desc">{s.description}</span>}
+                </span>
+                {s.id === scenario.id && <Icon name="check" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </aside>
+  )
+}

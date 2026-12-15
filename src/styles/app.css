@@ -501,6 +501,47 @@ svg.icon-sm { width: 12px; height: 12px; }
   margin: calc(var(--sp-2) + 2px) 0 2px 14px; padding: 0 0 0 10px; list-style: none; border-left: 1px solid var(--foreground-border);
 }
 
+/* Prototype states (bottom of the project sidebar): a prototype-only control, set apart by a dashed rule */
+.proto-states {
+  display: flex; flex-direction: column; gap: var(--sp-2); margin-top: auto;
+  padding: var(--sp-3); border-top: 1px dashed var(--foreground-border);
+}
+.proto-toggle { color: var(--foreground-secondary-muted); }
+.proto-toggle[aria-expanded="true"] { background: var(--background-accent-selected); color: var(--foreground-accent-soft); }
+.proto-badge {
+  display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1-5) var(--sp-2);
+  border-radius: var(--radius-md); background: var(--orchid-100); font-size: var(--fs-xs); line-height: 16px;
+}
+.proto-badge-text { flex: 1; min-width: 0; color: var(--foreground); }
+.proto-badge .btn-link { font-size: var(--fs-xs); }
+/* The states drawer: docked at the right edge of the window, beside the page's own side panel */
+.proto-drawer {
+  /* Under the expanded detail's scrim (45) */
+  position: fixed; top: var(--app-header-h); right: 0; bottom: 0; z-index: 40;
+  display: flex; flex-direction: column; width: var(--proto-w); max-width: 100%;
+  background: var(--surface-background); border-left: 1px solid var(--foreground-border);
+}
+.is-proto-open .page { margin-right: var(--proto-w); }
+.is-proto-open.is-docked .page { margin-right: calc(var(--detail-w) + var(--proto-w)); }
+/* The page's own side panel moves left of the drawer (not when the detail is expanded into the modal) */
+.is-proto-open:not(.is-detail-modal) .detail { right: var(--proto-w); }
+.proto-reset { font-size: var(--fs-sm); margin-right: var(--sp-2); }
+.proto-drawer-body { padding: var(--sp-4) var(--sp-3) var(--sp-6); }
+.proto-intro { margin: 0 var(--sp-2) var(--sp-4); font-size: var(--fs-sm); color: var(--foreground-secondary-muted); }
+.proto-field { display: flex; flex-direction: column; gap: var(--sp-1-5); margin: 0 var(--sp-2) var(--sp-5); }
+.proto-list-head { margin: 0 var(--sp-2) var(--sp-1); font-size: var(--fs-sm); font-weight: 600; color: var(--foreground); }
+.proto-state-list { display: flex; flex-direction: column; gap: var(--sp-1); margin: var(--sp-1) 0 0; padding: 0; list-style: none; }
+.proto-state {
+  display: flex; align-items: center; gap: var(--sp-3); width: 100%; padding: var(--sp-2-5) var(--sp-3);
+  border: 1px solid transparent; border-radius: var(--radius-md); background: none; cursor: pointer; text-align: left; color: var(--foreground);
+}
+.proto-state:hover { background: var(--background-secondary); }
+.proto-state[aria-pressed="true"] { border-color: var(--foreground-accent-soft); background: var(--background-accent-soft); color: var(--foreground-accent); }
+.proto-state:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.proto-state-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.proto-state-label { font-size: var(--fs-sm); line-height: 20px; font-weight: 500; }
+.proto-state-desc { font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); }
+
 .page-head {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-3);
   min-height: 40px; margin-bottom: var(--sp-4);
@@ -1085,6 +1126,44 @@ button.th-label { padding: 0; border: 0; background: none; font: inherit; color:
 .media-btn:hover .media-hover, .media-btn:focus-visible .media-hover { display: inline-flex; }
 
 .empty { padding: var(--sp-8) var(--sp-4); text-align: center; color: var(--foreground-secondary-muted); }
+/* No results (a search, filters or a saved view that leave no one). As the overlays of AG Grid and
+   MUI X: one line of text, centred in the body under the header (the grid fills the scroll area), and kept in view when it scrolls sideways */
+.tbl.has-overlay { display: flex; flex-direction: column; min-height: 100%; }
+.tbl.has-overlay .tbody { flex: 1; display: flex; }
+.empty-row { display: flex; }
+.tbl.has-overlay .empty-row { flex: 1; align-items: center; }
+.empty-state {
+  position: sticky; left: 0; display: flex; justify-content: center;
+  max-width: 100%; padding: var(--sp-8) var(--sp-4); text-align: center;
+}
+/* The message: an illustration over one line of text, a little above the middle (optical centre) */
+.no-results { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); margin-bottom: 8vh; }
+/* Design system "UI / Label large" in secondary muted foreground */
+.no-results-text {
+  margin: 0; color: var(--sys-color-secondary-muted-foreground);
+  font-family: var(--sys-text-ui-label-large-font-family); font-weight: var(--sys-text-ui-label-large-font-weight);
+  font-size: var(--sys-text-ui-label-large-font-size); line-height: var(--sys-text-ui-label-large-line-height);
+}
+.no-results-art .nr-card { fill: var(--surface-background); stroke: var(--foreground-border); }
+.no-results-art .nr-head { fill: var(--background-secondary); }
+.no-results-art .nr-ink { fill: var(--background-muted); }
+.no-results-art .nr-line { fill: var(--background-secondary); }
+.no-results-art .nr-lens { fill: var(--surface-background); }
+.no-results-art .nr-lens-ring, .no-results-art .nr-handle { stroke: var(--orchid-200); }
+.no-results-art .nr-x { stroke: var(--foreground-accent-soft); }
+/* Loading: skeleton rows in the table's own columns. Each bar is one text line high and spans the
+   cell (1em, 100%, as AG Grid and MUI), in the design system's border colour with radius xs, and
+   pulses like the DS DataTable (Tailwind's animate-pulse). */
+.tr.is-skeleton .td { min-height: 44px; }
+.skeleton-bar {
+  display: block; width: 100%; height: 1em; border-radius: var(--sys-radius-xs);
+  background: var(--sys-color-border); animation: skeleton-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+.tr.is-skeleton .td > .skeleton-bar { flex: 1 1 100%; }
+/* Same width as the row menu button (.row-menu) the real Respondent cell has after the name */
+.skeleton-menu-space { flex: none; width: 32px; }
+@keyframes skeleton-pulse { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .skeleton-bar { animation: none; } }
 
 
 /* Detail panel — Jira-style: a toolbar that stays put, then a scrolling body.

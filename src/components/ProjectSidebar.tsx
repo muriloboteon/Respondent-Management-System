@@ -6,6 +6,7 @@ import houseFill from '../assets/sidebar/house-fill.svg'
 import house from '../assets/sidebar/house.svg'
 import listChecks from '../assets/sidebar/list-checks.svg'
 import usersThree from '../assets/sidebar/users-three.svg'
+import { PrototypeStatesButton } from '../prototype/PrototypeStates'
 
 type Section = { label: string; icon: string; selectedIcon?: string; items?: string[] }
 
@@ -30,13 +31,15 @@ type ProjectSidebarProps = {
   current: { section: string; item?: string }
   /** A plain section or a submenu item was picked. */
   onNavigate?: (section: string, item?: string) => void
+  /** Prototype-only: the button that opens the states drawer (Respondents only, for now). */
+  prototypeStates?: { open: boolean; onToggle: () => void }
 }
 
 /**
  * Discuss DS "Project Sidebar" (Figma: 04 — Collapsible): a "Project" heading, then the project's
  * sections (the project switcher is in the app header). Sections with a submenu toggle open and closed; the current page's section starts open.
  */
-export function ProjectSidebar({ hidden, current, onNavigate }: ProjectSidebarProps) {
+export function ProjectSidebar({ hidden, current, onNavigate, prototypeStates }: ProjectSidebarProps) {
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set([current.section]))
   const toggle = (label: string) =>
     setOpen((prev) => {
@@ -102,6 +105,8 @@ export function ProjectSidebar({ hidden, current, onNavigate }: ProjectSidebarPr
           )
         })}
       </nav>
+      {/* Prototype-only: opens the drawer that switches the page into its edge-case states */}
+      {prototypeStates && <PrototypeStatesButton {...prototypeStates} />}
     </aside>
   )
 }

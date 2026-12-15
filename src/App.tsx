@@ -14,7 +14,10 @@ import { navigateFromSidebar, useRoute } from './study/router'
 import { StudyApp } from './study/StudyApp'
 import { Toast, type ToastMessage } from './components/Toast'
 import { loadInitialSetup, useSavedViews } from './views/useSavedViews'
-import type { ViewState } from './views/views'
+import { DEFAULT_VIEW_STATE, snapshot, type SavedView, type ViewState } from './views/views'
+import { useScenario, type ScenarioId } from './prototype/scenarios'
+import { PROTOTYPE_DRAWER_W, PrototypeStatesDrawer } from './prototype/PrototypeStates'
+import { NoResultsOverlay } from './components/EmptyStates'
 import { DETAIL_MAX_W, DETAIL_MIN_W, DetailPanel } from './components/DetailPanel'
 import { Icon } from './components/Icon'
 import { PasteImportDialog } from './components/PasteImportDialog'
@@ -42,6 +45,7 @@ import {
   matchesConditions,
   matchesFilters,
   metricConditions,
+  newCondition,
   type Filters,
 } from './filters/filters'
 import { propertyForColumn } from './filters/properties'
@@ -70,13 +74,39 @@ function isEditableTarget(target: EventTarget | null) {
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean'
 const fmtCount = (n: number) => n.toLocaleString('en-US')
-/** Width of the left navigation (org rail, plus the project sidebar when open); matches --nav-w in app.css. */
-const navWidth = (projectNavOpen: boolean) => 72 + (projectNavOpen ? 240 : 0)
-/** Keeps a docked panel within its limits and leaves room for the table beside the left navigation. */
-const clampPanelWidth = (w: number, min: number, max: number, projectNavOpen: boolean) =>
-  Math.round(Math.max(min, Math.min(w, max, window.innerWidth - navWidth(projectNavOpen) - 640)))
-const clampDetailWidth = (w: number, projectNavOpen: boolean) => clampPanelWidth(w, DETAIL_MIN_W, DETAIL_MAX_W, projectNavOpen)
-const clampFilterWidth = (w: number, projectNavOpen: boolean) => clampPanelWidth(w, FILTER_MIN_W, FILTER_MAX_W, projectNavOpen)
+/**
+ * Width the table can't use: the left navigation (org rail, plus the project sidebar when open;
+ * matches --nav-w in app.css) and the prototype states drawer when open.
+ */
+const sideTaken = (projectNavOpen: boolean, statesOpen: boolean) => 72 + (projectNavOpen ? 240 : 0) + (statesOpen ? PROTOTYPE_DRAWER_W : 0)
+/** Keeps a docked panel within its limits and leaves room for the table beside the navigation and drawer. */
+const clampPanelWidth = (w: number, min: number, max: number, taken: number) =>
+  Math.round(Math.max(min, Math.min(w, max, window.innerWidth - taken - 640)))
+const clampDetailWidth = (w: number, taken: number) => clampPanelWidth(w, DETAIL_MIN_W, DETAIL_MAX_W, taken)
+const clampFilterWidth = (w: number, taken: number) => clampPanelWidth(w, FILTER_MIN_W, FILTER_MAX_W, taken)
+
+/* ---------- Prototype states (see prototype/scenarios.ts) ---------- */
+
+/** "Empty view": a saved view whose filters match no one in the sample (both repeat respondents have signed). */
+const EMPTY_VIEW: SavedView = {
+  id: 'prototype-empty-view',
+  name: 'Repeat respondents, consent pending',
+  owner: 'Prototype',
+  state: { ...DEFAULT_VIEW_STATE, conditions: [newCondition('prior', ['true']), newCondition('consent', ['Not signed'])] },
+}
+const EMPTY_VIEW_LIST = [EMPTY_VIEW]
+/** "No search/filter results": a search that matches no one. */
+const NO_MATCH_QUERY = 'Zara Whitfield'
+/** "Loading, then loaded": how long the skeleton rows stay. */
+const LOADING_MS = 2500
+
+/** What a prototype state replaced, put back when another state is picked. */
+type ScenarioStash = {
+  id: ScenarioId
+  data?: Respondent[]
+  query?: string
+  view?: { id: string | null; state: ViewState }
+}
 
 /**
  * The page follows the hash (study/router.ts): Overview has its own pages, and
@@ -92,6 +122,8 @@ export function App() {
 }
 
 function RespondentsPage() {
+  const scenario = useScenario()
+  const stash = useRef<ScenarioStash | null>(null)
   const [data, setData] = useState<Respondent[]>(respondents)
   /** Clipboard text for the paste dialog: null when closed, '' when opened from the button. */
   const [pasteText, setPasteText] = useState<string | null>(null)
@@ -168,6 +200,8 @@ function RespondentsPage() {
     // Respondents in the whole project a setup's filters show (the search is not part of a view).
     count: (s) => projectCount(data.filter((r) => matchesConditions(r, s.conditions)).length, data.length, total),
     notify,
+    // Kept until the stash is put back, so the open view never goes missing on the way out.
+    extraViews: scenario.id === 'empty-view' || stash.current?.id === 'empty-view' ? EMPTY_VIEW_LIST : undefined,
   })
   /** Visible width of the table's scroll area; caps how much of it pinned columns may take. */
   const [tableWidth, setTableWidth] = useState(0)
@@ -179,6 +213,9 @@ function RespondentsPage() {
   const [detailWidth, setDetailWidth] = useStoredState('respondent-hub:drawer-2:detail-width', 440, isNumber)
   const [filterWidth, setFilterWidth] = useStoredState('respondent-hub:drawer-2:filter-width', FILTER_DEFAULT_W, isNumber)
   const [projectNavOpen, setProjectNavOpen] = useStoredState('respondent-hub:drawer-2:project-nav-open', true, isBoolean)
+  /** Prototype-only: the states drawer, docked at the right edge (see prototype/PrototypeStates). */
+  const [statesOpen, setStatesOpen] = useStoredState('respondent-hub:drawer-2:prototype-states-open', false, isBoolean)
+  const taken = sideTaken(projectNavOpen, statesOpen)
   const [menu, setMenu] = useState<MenuState>(null)
   /**
    * The filters drawer, in the detail panel's place (null when closed). `prop` is the section to
@@ -295,12 +332,49 @@ function RespondentsPage() {
         return added.id
       },
       onPasteRows: (text, columnIds) => pasteRows(text, columnIds),
-      onPasteOutsideEntry: () => notify('To add respondents, paste in the last row of the table.'),
     },
   })
 
   // A new sort puts the respondents added since the last one in their sorted place.
   useEffect(() => setTrailing([]), [sorting])
+
+  // A prototype state puts back what the previous one replaced, then sets up its own data.
+  useEffect(() => {
+    const prev = stash.current
+    if (prev?.id === scenario.id) return
+    if (prev?.data) {
+      setData(prev.data)
+      setTrailing([])
+    }
+    if (prev?.query !== undefined) setFilters((f) => ({ ...f, query: prev.query! }))
+    if (prev?.view) views.restore(prev.view.id, prev.view.state)
+    stash.current = null
+    if (scenario.id === 'default') return
+    stash.current = { id: scenario.id }
+    if (scenario.id === 'empty-project') {
+      stash.current.data = data
+      setData([])
+      setTrailing([])
+      setRowSelection({})
+      setSelectedId(null)
+      setDetailExpanded(false)
+      setLastAdded(null)
+    } else if (scenario.id === 'no-results') {
+      stash.current.query = filters.query
+      setFilters((f) => ({ ...f, query: NO_MATCH_QUERY }))
+    } else if (scenario.id === 'empty-view') {
+      stash.current.view = { id: views.activeView?.id ?? null, state: snapshot(currentView) }
+      views.open(EMPTY_VIEW.id)
+    }
+  }, [scenario.id])
+  // "Loading, then loaded": the rows come in after a moment; picking it again replays it.
+  const [loadedSeq, setLoadedSeq] = useState(-1)
+  useEffect(() => {
+    if (scenario.id !== 'loading-then') return
+    const timer = window.setTimeout(() => setLoadedSeq(scenario.seq), LOADING_MS)
+    return () => window.clearTimeout(timer)
+  }, [scenario.id, scenario.seq])
+  const loading = scenario.id === 'loading' || (scenario.id === 'loading-then' && loadedSeq !== scenario.seq)
 
   /**
    * Rows pasted in the entry row fill the columns from the pasted cell on, by position, skipping
@@ -386,7 +460,7 @@ function RespondentsPage() {
   const modalOpen = selected !== null && detailExpanded
   /** The side panel is always docked beside the table, at any width: it never covers the page. */
   const docked = toolOpen || (selected !== null && !detailExpanded)
-  const panelWidth = toolOpen ? clampFilterWidth(filterWidth, projectNavOpen) : clampDetailWidth(detailWidth, projectNavOpen)
+  const panelWidth = toolOpen ? clampFilterWidth(filterWidth, taken) : clampDetailWidth(detailWidth, taken)
 
   // Previous / next follow the table's current order (sorting and filters).
   const order = withTrailing(table.getRowModel().rows, trailing).map((row) => row.id)
@@ -410,6 +484,9 @@ function RespondentsPage() {
   const metric = activeMetric('all', filters)
   /** Respondents the filters and search leave, scaled from the loaded sample to the whole project. */
   const shownCount = projectCount(table.getFilteredRowModel().rows.length, data.length, total)
+  // No row left: the search, the filters or a saved view leave no one (one message for all of them).
+  // An empty project shows no message: just the blank table with its entry row, to type in the first respondents.
+  const emptyState = data.length === 0 ? null : <NoResultsOverlay />
 
   let menuNode = null
   if (menu?.type === 'col') {
@@ -511,15 +588,20 @@ function RespondentsPage() {
 
   return (
     <div
-      className={[modalOpen && 'is-detail-modal', docked && 'is-docked', projectNavOpen && 'is-project-nav-open',
+      className={[modalOpen && 'is-detail-modal', docked && 'is-docked', projectNavOpen && 'is-project-nav-open', statesOpen && 'is-proto-open',
         !FEATURES.metricStrip ? 'no-metrics' : tableScrolled && 'metrics-condensed']
         .filter(Boolean)
         .join(' ')}
-      style={{ '--detail-w': `${panelWidth}px` } as CSSProperties}
+      style={{ '--detail-w': `${panelWidth}px`, '--proto-w': `${PROTOTYPE_DRAWER_W}px` } as CSSProperties}
     >
       <OrgRail />
       <AppHeader navOpen={projectNavOpen} onToggleNav={() => setProjectNavOpen(!projectNavOpen)} page="Respondents" />
-      <ProjectSidebar hidden={!projectNavOpen} current={{ section: 'Fielding', item: 'Respondents' }} onNavigate={navigateFromSidebar} />
+      <ProjectSidebar
+        hidden={!projectNavOpen}
+        current={{ section: 'Fielding', item: 'Respondents' }}
+        onNavigate={navigateFromSidebar}
+        prototypeStates={{ open: statesOpen, onToggle: () => setStatesOpen(!statesOpen) }}
+      />
       <main className="page" id="respondents">
         <header className="page-head">
           <h1 id="list-h">Respondents</h1>
@@ -614,14 +696,27 @@ function RespondentsPage() {
                 )
               }
             />
-            <RespondentsTable table={table} pinLimit={pinLimit} onWidthChange={setTableWidth} onScrolledChange={setTableScrolled} />
+            <RespondentsTable
+              table={table}
+              pinLimit={pinLimit}
+              onWidthChange={setTableWidth}
+              onScrolledChange={setTableScrolled}
+              loading={loading}
+              // The prototype knows the project's size before loading; the product would need it from the backend.
+              loadingCount={data.length}
+              emptyState={emptyState}
+            />
             {/* Status bar under the grid (as in AG Grid / MUI X): rows shown. The picked count is on the
                 floating bulk actions bar. Screen readers hear both through the status region in the list header. */}
             <div className="table-status" aria-hidden="true">
-              <span>
-                Respondents: <strong>{fmtCount(shownCount)}</strong>
-                {shownCount !== total && <> of {fmtCount(total)}</>}
-              </span>
+              {loading ? (
+                <span>Loading respondents…</span>
+              ) : (
+                <span>
+                  Respondents: <strong>{fmtCount(shownCount)}</strong>
+                  {shownCount !== total && <> of {fmtCount(total)}</>}
+                </span>
+              )}
             </div>
             {/* Floats at the bottom, centred on this card, while rows are picked; it slides in and
                 out by itself, so it stays rendered with no rows picked */}
@@ -639,7 +734,7 @@ function RespondentsPage() {
               toProject={(n) => projectCount(n, data.length, total)}
               resizable={docked}
               width={panelWidth}
-              onWidthChange={(w) => setFilterWidth(clampFilterWidth(w, projectNavOpen))}
+              onWidthChange={(w) => setFilterWidth(clampFilterWidth(w, taken))}
               focus={filterPanel}
               closeRef={closeBtn}
               onConditionsChange={(conditions) => setFilters((prev) => ({ ...prev, conditions }))}
@@ -653,7 +748,7 @@ function RespondentsPage() {
               icon={tool === 'views' ? 'stack' : 'columns'}
               resizable={docked}
               width={panelWidth}
-              onWidthChange={(w) => setFilterWidth(clampFilterWidth(w, projectNavOpen))}
+              onWidthChange={(w) => setFilterWidth(clampFilterWidth(w, taken))}
               closeRef={closeBtn}
               onClose={closeTool}
             >
@@ -673,7 +768,7 @@ function RespondentsPage() {
                 setSelectedId(id)
                 requestAnimationFrame(() => document.querySelector(`[data-opener="${id}"]`)?.scrollIntoView({ block: 'nearest' }))
               }}
-              onWidthChange={(w) => setDetailWidth(clampDetailWidth(w, projectNavOpen))}
+              onWidthChange={(w) => setDetailWidth(clampDetailWidth(w, taken))}
               expanded={detailExpanded}
               onToggleExpand={() => setDetailExpanded(!detailExpanded)}
               onClose={closeDetail}
@@ -683,6 +778,14 @@ function RespondentsPage() {
           )}
         </div>
       </main>
+      {statesOpen && (
+        <PrototypeStatesDrawer
+          onClose={() => {
+            setStatesOpen(false)
+            requestAnimationFrame(() => document.querySelector<HTMLElement>('.proto-toggle')?.focus())
+          }}
+        />
+      )}
       <div className="scrim" onClick={closeSidePanel} />
       <div className="scrim-sheet" />
       {menuNode}

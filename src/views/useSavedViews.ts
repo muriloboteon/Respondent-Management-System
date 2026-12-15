@@ -29,12 +29,15 @@ export function loadInitialSetup(): InitialSetup {
   return { myViews, activeViewId: null, state: forTable(viewStorage.loadDefaultState() ?? DEFAULT_VIEW_STATE) }
 }
 
+const NO_VIEWS: SavedView[] = []
+
 type Notify = (text: string, action?: ToastMessage['action']) => void
 
 /**
  * Saved views on top of the table's own state: which view is open, whether the table still matches
  * it, and the actions of the Views menu and the Manage views modal. `current` is the table's setup;
  * `apply` replaces it; `count` says how many respondents in the project a setup shows.
+ * `extraViews` are read-only views shown with the shared ones while passed (prototype states).
  */
 export function useSavedViews({
   initial,
@@ -42,15 +45,17 @@ export function useSavedViews({
   apply,
   count,
   notify,
+  extraViews = NO_VIEWS,
 }: {
   initial: InitialSetup
   current: ViewState
   apply: (state: ViewState) => void
   count: (state: ViewState) => number
   notify: Notify
+  extraViews?: SavedView[]
 }) {
   const [myViews, setMyViews] = useState(initial.myViews)
-  const sharedViews = useMemo(() => viewStorage.loadSharedViews(), [])
+  const sharedViews = useMemo(() => [...viewStorage.loadSharedViews(), ...extraViews], [extraViews])
   const [activeId, setActiveId] = useState(initial.activeViewId)
   const find = (id: string | null) => myViews.find((v) => v.id === id) ?? sharedViews.find((v) => v.id === id) ?? null
 
@@ -87,6 +92,12 @@ export function useSavedViews({
     const view = find(id)
     apply(forTable(view ? view.state : defaultState()))
     setActiveId(view ? view.id : null)
+  }
+
+  /** Puts back a setup exactly as it was, with the view that was open (null: "All respondents"). */
+  const restore = (id: string | null, state: ViewState) => {
+    apply(forTable(state))
+    setActiveId(id)
   }
 
   /** Saves the table as a new view of mine and opens it; returns its id. */
@@ -148,6 +159,7 @@ export function useSavedViews({
     stateOf,
     count,
     open,
+    restore,
     saveNew,
     rename,
     duplicate,

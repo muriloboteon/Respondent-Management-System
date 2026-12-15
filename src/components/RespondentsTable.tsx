@@ -1,9 +1,8 @@
 import type { ReactTable } from '@tanstack/react-table'
-import { useLayoutEffect, useRef, useState, type ClipboardEvent, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type UIEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type UIEvent } from 'react'
 import type { Respondent } from '@data/respondents'
 import type { OrderColumn } from '../table/columnOrder'
 import { FEATURES } from '../features'
-import { isMultiCell } from '../import/spreadsheetPaste'
 import { withTrailing, type features } from '../table/respondentsTable'
 import { Checkbox } from './Checkbox'
 import { ENTRY_ROW_ID, EntryRow } from './EntryRow'
@@ -286,20 +285,36 @@ function onCellKeyDown(e: KeyboardEvent<HTMLDivElement>) {
   }
 }
 
+/** Height of a skeleton row (44px cell plus its 1px rule). */
+const SKELETON_ROW_H = 45
+/** Skeleton rows before the table's height is known. */
+const SKELETON_ROWS_FALLBACK = 12
+
 /**
  * `pinLimit` is the most width pinned columns may take; `onWidthChange` reports the visible
  * width of the scroll area. `onScrolledChange` reports whether the table is scrolled away from its top.
+ * `loading` shows skeleton rows in place of the rows: as many as fill the visible area (as MUI X's
+ * skeleton overlay), and no more than `loadingCount` when that is known (3 respondents, 3 rows). `emptyState` is the overlay shown when no
+ * row is left (as AG Grid's "no matching rows" and MUI X's "no results" overlays): centred in the
+ * body under the header, without the entry row. With none, an empty table shows just its entry row.
  */
 export function RespondentsTable({
   table,
   pinLimit,
   onWidthChange,
   onScrolledChange,
+  loading = false,
+  loadingCount,
+  emptyState,
 }: {
   table: Table
   pinLimit: number
   onWidthChange?: (width: number) => void
   onScrolledChange?: (scrolled: boolean) => void
+  loading?: boolean
+  /** How many respondents are loading, when known beforehand: caps the skeleton rows. */
+  loadingCount?: number
+  emptyState?: ReactNode
 }) {
   const meta = table.options.meta!
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -318,10 +333,20 @@ export function RespondentsTable({
     onScrolledChange?.(next)
   }
 
+  /** Visible width of the scroll area: the empty state spans it, so it stays centred when the grid is wider. */
+  const [viewWidth, setViewWidth] = useState<number | null>(null)
+  /** Visible height of the body, under the header: how many skeleton rows fill it. */
+  const [bodyHeight, setBodyHeight] = useState<number | null>(null)
   useLayoutEffect(() => {
     const el = scrollRef.current
-    if (!el || !onWidthChange) return
-    const observer = new ResizeObserver(() => onWidthChange(el.clientWidth))
+    if (!el) return
+    const observer = new ResizeObserver(() => {
+      setViewWidth(el.clientWidth)
+      // Capped by the window: on short screens the table isn't boxed, and its height follows its rows.
+      const visible = Math.min(el.clientHeight, window.innerHeight - Math.max(0, el.getBoundingClientRect().top))
+      setBodyHeight(visible - (el.querySelector<HTMLElement>('.thead-group')?.offsetHeight ?? 0))
+      onWidthChange?.(el.clientWidth)
+    })
     observer.observe(el)
     return () => observer.disconnect()
   }, [onWidthChange])
@@ -337,7 +362,10 @@ export function RespondentsTable({
     '--grid-cols': `${numbered ? `${NUMBER_COLUMN_W}px ` : ''}${headers.map((h) => `${h.column.getSize()}px`).join(' ')} minmax(0, 1fr)`,
     minWidth: `${table.getTotalSize() + numberWidth}px`,
   } as CSSProperties
-  const rows = withTrailing(table.getRowModel().rows, meta.trailingIds)
+  const rows = loading ? [] : withTrailing(table.getRowModel().rows, meta.trailingIds)
+  const fitRows = bodyHeight ? Math.max(1, Math.ceil(bodyHeight / SKELETON_ROW_H)) : SKELETON_ROWS_FALLBACK
+  const skeletonRows = loadingCount === undefined ? fitRows : Math.max(1, Math.min(loadingCount, fitRows))
+  const emptyOverlay = !loading && rows.length === 0 && emptyState ? emptyState : null
   const isResizing = table.state.columnResizing.isResizingColumn !== false
 
   // The grid is one Tab stop: the last focused cell, or the first cell when that one is gone.
@@ -366,22 +394,15 @@ export function RespondentsTable({
     ...stickyProps('td', sticky.get(h.column.id), h.column.id === ROW_HEADER_ID),
     tabIndex: tabStop.row === ENTRY_ROW_ID && tabStop.col === h.column.id ? 0 : -1,
   }))
-  // Several cells pasted on a respondent's row: rows are added in the entry row (which handles its own pastes).
-  const onBodyPaste = (e: ClipboardEvent<HTMLDivElement>) => {
-    const target = e.target as HTMLElement
-    if (target.closest('.entry-row') || target.matches('input, textarea') || !target.closest('.td[data-row]')) return
-    if (!isMultiCell(e.clipboardData.getData('text/plain'))) return
-    e.preventDefault()
-    meta.onPasteOutsideEntry()
-  }
 
   return (
     <div ref={scrollRef} className="table-scroll" style={{ scrollPaddingLeft: pinnedWidth }} onScroll={onScroll}>
       {overlay}
       <div
         role="grid"
-        className={['tbl', isResizing && 'is-resizing', scrolledX && 'is-scrolled-x', draggingId && 'is-moving-col'].filter(Boolean).join(' ')}
+        className={['tbl', emptyOverlay && 'has-overlay', isResizing && 'is-resizing', scrolledX && 'is-scrolled-x', draggingId && 'is-moving-col'].filter(Boolean).join(' ')}
         aria-labelledby="list-h"
+        aria-busy={loading || undefined}
         style={tableStyle}
       >
         <div role="rowgroup" className="thead-group">
@@ -410,11 +431,25 @@ export function RespondentsTable({
           className="tbody"
           onFocus={onCellFocus}
           onKeyDown={onCellKeyDown}
-          onPaste={onBodyPaste}
         >
-          {rows.length === 0 && (
-            <div className="empty" role="row">
-              <span role="gridcell">No sample respondents match these filters.</span>
+          {loading &&
+            Array.from({ length: skeletonRows }, (_, i) => (
+              <div key={i} role="row" className="tr is-skeleton" aria-hidden="true">
+                {numbered && <div className="row-head" />}
+                {headers.map((h) => (
+                  <div key={h.id} {...stickyProps('td', sticky.get(h.column.id), h.column.id === ROW_HEADER_ID)}>
+                    <span className="skeleton-bar" />
+                    {/* The Respondent cell keeps room for its row menu button, so the bar covers only the name's space */}
+                    {h.column.id === ROW_HEADER_ID && <span className="skeleton-menu-space" />}
+                  </div>
+                ))}
+              </div>
+            ))}
+          {emptyOverlay && (
+            <div role="row" className="empty-row">
+              <div role="gridcell" className="empty-state" style={{ width: viewWidth ?? '100%' }}>
+                {emptyOverlay}
+              </div>
             </div>
           )}
           {rows.map((row) => (
@@ -455,7 +490,7 @@ export function RespondentsTable({
               })}
             </div>
           ))}
-          <EntryRow columns={entryColumns} numbered={numbered} meta={meta} />
+          {!loading && !emptyOverlay && <EntryRow columns={entryColumns} numbered={numbered} meta={meta} />}
         </div>
       </div>
     </div>

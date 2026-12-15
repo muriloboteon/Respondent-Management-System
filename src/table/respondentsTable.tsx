@@ -81,8 +81,6 @@ export interface RespondentTableMeta {
   onAddRespondent: (draft: Draft) => string
   /** Rows pasted in the entry row; `columnIds` are the shown columns from the pasted cell on. */
   onPasteRows: (text: string, columnIds: string[]) => void
-  /** Several cells pasted on a respondent's row instead of the entry row. */
-  onPasteOutsideEntry: () => void
 }
 
 /** Puts the respondents added since the last sort at the end, in the order they were added. */
