@@ -33,6 +33,7 @@ import { OrgRail } from './components/OrgRail'
 import { ProjectSidebar } from './components/ProjectSidebar'
 import { AppHeader } from './components/AppHeader'
 import { RespondentsTable } from './components/RespondentsTable'
+import { ViewOnlyBadge } from './components/ViewOnlyBadge'
 import { RemoveConfirm } from './components/RemoveConfirm'
 import { BulkActions } from './components/BulkActions'
 import { SelfCaptureHistoryDialog } from './components/SelfCaptureHistoryDialog'
@@ -95,8 +96,11 @@ const EMPTY_VIEW: SavedView = {
   state: { ...DEFAULT_VIEW_STATE, conditions: [newCondition('prior', ['true']), newCondition('consent', ['Not signed'])] },
 }
 const EMPTY_VIEW_LIST = [EMPTY_VIEW]
-/** "No search/filter results": a search that matches no one. */
+/** "No results": a search that matches no one. */
 const NO_MATCH_QUERY = 'Zara Whitfield'
+/** "No segments": the table with only its standard columns (no segments). */
+const isSegmentColumn = (id: string) => columns.some((c) => c.id === id && c.meta?.kind === 'seg')
+const STANDARD_COLUMNS = columns.filter((c) => !isSegmentColumn(c.id!))
 /** "Loading, then loaded": how long the skeleton rows stay. */
 const LOADING_MS = 2500
 
@@ -279,14 +283,18 @@ function RespondentsPage() {
   }
   const closeSidePanel = () => (filterPanel ? closeFilters() : tool ? closeTool() : closeDetail())
 
+  const noSegments = scenario.id === 'no-segments' || scenario.id === 'empty-no-segments'
+  /** "View only": the user can see respondents but not change them, so nothing to edit is offered. */
+  const readOnly = scenario.id === 'view-only'
   const table = useTable({
     features,
-    columns,
+    columns: noSegments ? STANDARD_COLUMNS : columns,
     data,
     getRowId: (r) => r.id,
     state: {
       globalFilter: filters,
-      sorting,
+      // A sort by a segment column waits until the segment columns are back.
+      sorting: noSegments ? sorting.filter((s) => !isSegmentColumn(s.id)) : sorting,
       columnVisibility,
       columnSizing,
       rowSelection,
@@ -307,6 +315,7 @@ function RespondentsPage() {
     enableMultiSort: false,
     enableSortingRemoval: false,
     meta: {
+      readOnly,
       selectedId,
       menu,
       renamingId,
@@ -351,8 +360,9 @@ function RespondentsPage() {
     stash.current = null
     if (scenario.id === 'default') return
     stash.current = { id: scenario.id }
-    if (scenario.id === 'empty-project') {
-      stash.current.data = data
+    if (scenario.id === 'empty-project' || scenario.id === 'empty-no-segments') {
+      // Coming from the other empty state, the rows to put back are the ones it kept.
+      stash.current.data = prev?.data ?? data
       setData([])
       setTrailing([])
       setRowSelection({})
@@ -408,7 +418,7 @@ function RespondentsPage() {
 
   // Pasting spreadsheet rows anywhere on the page (outside form fields) opens the preview.
   useEffect(() => {
-    if (!FEATURES.pasteImport || pasteText !== null) return
+    if (!FEATURES.pasteImport || pasteText !== null || readOnly) return
     const onPaste = (e: ClipboardEvent) => {
       if (isEditableTarget(e.target)) return
       const text = e.clipboardData?.getData('text/plain') ?? ''
@@ -420,7 +430,7 @@ function RespondentsPage() {
     }
     document.addEventListener('paste', onPaste)
     return () => document.removeEventListener('paste', onPaste)
-  }, [pasteText])
+  }, [pasteText, readOnly])
 
   const addRespondents = (added: Respondent[]) => {
     setData((d) => [...d, ...added])
@@ -573,14 +583,22 @@ function RespondentsPage() {
           align="start"
           width={224}
           onClose={() => setMenu(null)}
-          items={[
-            { label: 'Open details', onSelect: () => openDetail(r.id) },
-            { label: 'Rename', icon: 'pencil', onSelect: () => setRenamingId(r.id) },
-            ...ASSIGN_ITEMS.map((item, i) => ({ ...item, separatorBefore: i === 0, heading: i === 0 ? 'Assign' : undefined })),
-            ...SEGMENT_ITEMS.map((item, i) => ({ ...item, separatorBefore: i === 0, heading: i === 0 ? 'Segment' : undefined })),
-            { label: 'Export to CSV', icon: 'download', separatorBefore: true },
-            { label: 'Remove from project', icon: 'trash', danger: true, separatorBefore: true, onSelect: () => askRemove([r.id]) },
-          ]}
+          // View only: just what doesn't change the respondent.
+          items={
+            readOnly
+              ? [
+                  { label: 'Open details', onSelect: () => openDetail(r.id) },
+                  { label: 'Export to CSV', icon: 'download', separatorBefore: true },
+                ]
+              : [
+                  { label: 'Open details', onSelect: () => openDetail(r.id) },
+                  { label: 'Rename', icon: 'pencil', onSelect: () => setRenamingId(r.id) },
+                  ...ASSIGN_ITEMS.map((item, i) => ({ ...item, separatorBefore: i === 0, heading: i === 0 ? 'Assign' : undefined })),
+                  ...SEGMENT_ITEMS.map((item, i) => ({ ...item, separatorBefore: i === 0, heading: i === 0 ? 'Segment' : undefined })),
+                  { label: 'Export to CSV', icon: 'download', separatorBefore: true },
+                  { label: 'Remove from project', icon: 'trash', danger: true, separatorBefore: true, onSelect: () => askRemove([r.id]) },
+                ]
+          }
         />
       )
     }
@@ -604,7 +622,10 @@ function RespondentsPage() {
       />
       <main className="page" id="respondents">
         <header className="page-head">
-          <h1 id="list-h">Respondents</h1>
+          <div className="page-title">
+            <h1 id="list-h">Respondents</h1>
+            {readOnly && <ViewOnlyBadge />}
+          </div>
           {/* Design system buttons and menu. The options are placeholders: they only close the menu for now. */}
           <div className="page-actions">
             <DropdownMenu
@@ -628,19 +649,26 @@ function RespondentsPage() {
                     <Icon name="arrowRight" />
                   </span>
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem icon={<Icon name="plus" />} description="Add a blank column to the end of the table">
-                  New Custom Column
-                </DropdownMenuItem>
-                <DropdownMenuItem icon={<Icon name="arrowsLeftRight" />} description="Create segments from existing custom columns">
-                  Recreate custom columns as segments
-                </DropdownMenuItem>
+                {/* View only: only the way to the Segments page stays */}
+                {!readOnly && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem icon={<Icon name="plus" />} description="Add a blank column to the end of the table">
+                      New Custom Column
+                    </DropdownMenuItem>
+                    <DropdownMenuItem icon={<Icon name="arrowsLeftRight" />} description="Create segments from existing custom columns">
+                      Recreate custom columns as segments
+                    </DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button>
-              <Icon name="upload" />
-              Upload Respondents
-            </Button>
+            {!readOnly && (
+              <Button>
+                <Icon name="upload" />
+                Upload Respondents
+              </Button>
+            )}
           </div>
         </header>
         {FEATURES.metricStrip && <MetricStrip
@@ -674,7 +702,7 @@ function RespondentsPage() {
               aiNotes={aiNotes}
               onAiNotesChange={setAiNotes}
               pickedCount={pickedCount}
-              onPasteClick={FEATURES.pasteImport ? () => setPasteText('') : undefined}
+              onPasteClick={FEATURES.pasteImport && !readOnly ? () => setPasteText('') : undefined}
               notice={
                 lastAdded && (
                   <div className="notice" role="status">
@@ -721,6 +749,7 @@ function RespondentsPage() {
             {/* Floats at the bottom, centred on this card, while rows are picked; it slides in and
                 out by itself, so it stays rendered with no rows picked */}
             <BulkActions
+              readOnly={readOnly}
               count={pickedCount}
               onClear={() => table.resetRowSelection(true)}
               onRemove={() => askRemove(data.filter((r) => rowSelection[r.id]).map((r) => r.id))}
@@ -758,6 +787,7 @@ function RespondentsPage() {
           {selected && !filterPanel && !tool && (
             <DetailPanel
               r={selected}
+              readOnly={readOnly}
               asDialog={modalOpen}
               resizable={docked}
               width={panelWidth}

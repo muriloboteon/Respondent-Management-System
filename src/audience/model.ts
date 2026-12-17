@@ -93,8 +93,8 @@ export function toggleOther(c: OtherValues | undefined, key: string, v: string):
 export type AudienceDraft = Omit<ProjectAudience, 'id'>
 
 /**
- * The segments a criterion can use, in table order: Demographic (gender, country, income, age…) and,
- * since Dec 4 (a product decision after the Nov 18 call), Behavioral (consumption, purchase channel…).
+ * The segments a criterion can use, in table order: Demographic (gender, country, age) and, since
+ * Dec 4 (a product decision after the Nov 18 call), Behavioral (the main reason for their brand).
  */
 export const CRITERIA_SEGMENTS = SEGMENTS
 const SUPPORTED = new Set<SegmentKey>(CRITERIA_SEGMENTS.map((s) => s.key))
@@ -135,38 +135,28 @@ export function newAudienceId(name: string, taken: readonly { id: string }[]): s
 
 export const blankDraft = (): AudienceDraft => ({ name: '', description: '', origin: 'manual', criteria: {}, newSegments: [] })
 
-/** The zones in words. */
-export const ZONE_NAMES: Record<string, string> = {
-  AFR: 'Africa',
-  APAC: 'Asia-Pacific',
-  EUR: 'Europe',
-  NAZ: 'North America',
-  MAZ: 'Central America and the Caribbean',
-  SAZ: 'South America',
-}
-
-/** How a value reads in the picker, the chips and suggestions: zones by their name, without the code. */
-export const valueLabel = (key: SegmentKey, value: string) => (key === 'zone' ? (ZONE_NAMES[value] ?? value) : value)
+/** How a value reads in the picker, the chips and suggestions (every value reads as it is, for now). */
+export const valueLabel = (_key: SegmentKey, value: string) => value
 
 /* ---------- Sample audiences ---------- */
 
 /** Three of five, so both an empty slot and the limit are a couple of clicks away. They overlap on purpose. */
 export const SAMPLE_AUDIENCES: ProjectAudience[] = [
   {
-    id: 'latam-women-mid-income',
-    name: 'Latin American women, medium income',
-    description: 'Women in Central and South America on a medium income, the core buyers the brand wants to understand.',
+    id: 'latam-women',
+    name: 'Latin American women',
+    description: 'Women in Argentina, Brazil, Colombia and Mexico, the core buyers the brand wants to understand.',
     origin: 'ai',
     source: 'Beer brand perception brief.docx',
-    criteria: { gender: ['Female'], income: ['Medium income'], zone: ['MAZ', 'SAZ'] },
+    criteria: { gender: ['Female'], country: ['Argentina', 'Brazil', 'Colombia', 'Mexico'] },
     newSegments: [],
   },
   {
-    id: 'suburban-25-44',
-    name: 'Suburban adults, 25 to 44',
-    description: 'Adults aged 25 to 44 living in the suburbs, to understand how their buying habits differ from city dwellers.',
+    id: 'price-driven-25-44',
+    name: 'Price-driven adults, 25 to 44',
+    description: 'Adults aged 25 to 44 who pick their brand by price and promotions, to understand what would make them switch.',
     origin: 'manual',
-    criteria: { age: ['25–34', '35–44'], environment: ['Suburban'] },
+    criteria: { age: ['25–34', '35–44'], reason: ['Price and promotions at the moment of purchase'] },
     newSegments: [],
   },
   {

@@ -52,12 +52,9 @@ const SCREEN_OUTS: Record<string, { question: string; values: string[]; reason: 
   r29: { question: 'describe', values: ['Not sure.'], reason: 'Answer too short to judge how well they express themselves' },
 }
 
-const RECENCY_ANSWERS: Record<string, string> = {
-  'P7D: Lovers': 'In the past 7 days',
-  'P4W: Occasionals': 'In the past 4 weeks',
-  'P3M–P12M: Drinkers': 'In the past 3 to 12 months',
-  'P12M+: Non-drinkers': 'More than 12 months ago',
-}
+const RECENCY_ANSWERS = ['In the past 7 days', 'In the past 4 weeks', 'In the past 3 to 12 months']
+
+const CHANNELS = ['Grocery', 'Convenience', 'Club store', 'Liquor store', 'Restaurant', 'Bar', 'Delivery app', 'E-commerce']
 
 /** Youngest and oldest age for each age segment. */
 const AGE_RANGES: Record<string, [number, number]> = {
@@ -100,13 +97,15 @@ function sampleAnswers(r: Respondent): Record<string, string[]> {
   const brandCount = 1 + Math.floor(rand() * 3)
   const brands = new Set<string>()
   while (brands.size < brandCount) brands.add(pick(BRANDS))
-  const channels = r.segments.channel ?? []
+  const channelCount = 1 + Math.floor(rand() * 3)
+  const channels = new Set<string>()
+  while (channels.size < channelCount) channels.add(pick(CHANNELS))
 
   return {
     industry: ['None of these'],
     age: [String(minAge + Math.floor(rand() * (maxAge - minAge + 1)))],
-    recency: [RECENCY_ANSWERS[r.segments.recency?.[0] ?? ''] ?? 'In the past 4 weeks'],
-    channel: channels.length ? channels : ['Grocery'],
+    recency: [pick(RECENCY_ANSWERS)],
+    channel: CHANNELS.filter((c) => channels.has(c)),
     brands: BRANDS.filter((b) => brands.has(b)),
     research: [r.prior === 'Yes' ? 'More than 6 months ago' : 'Never'],
     camera: [rand() < 0.6 ? 'Very comfortable' : 'Somewhat comfortable'],

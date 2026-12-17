@@ -1,4 +1,6 @@
 import {
+  createContext,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -185,6 +187,17 @@ export function useCellStart(ref: RefObject<HTMLElement | null>, onStart: (key: 
   })
 }
 
+/**
+ * True when the user can only view the grid (the "View only" prototype state): editable cells
+ * show their value without the pencil or caret and don't open an editor.
+ */
+export const CellsReadOnly = createContext(false)
+
+/** A cell's value as an editable cell lays it out, without anything to edit it. */
+function ReadOnlyValue({ children }: { children: ReactNode }) {
+  return <div className="cell-edit is-readonly">{children}</div>
+}
+
 const cellOf = (el: Element | null) => el?.closest<HTMLElement>('.td') ?? null
 
 /**
@@ -218,7 +231,9 @@ export function EditableText({
     start(key === 'Backspace' || key === 'Delete' ? '' : key.length === 1 ? key : undefined)
   }
   useCellStart(display, begin)
+  const readOnly = useContext(CellsReadOnly)
 
+  if (readOnly) return <ReadOnlyValue>{children}</ReadOnlyValue>
   if (inputProps)
     return (
       <>
@@ -281,7 +296,9 @@ export function EditableOptions({ children, ...props }: OptionsProps & { childre
   const begin = (key: string) =>
     setOpen({ query: props.search && key.length === 1 ? key : '', toClear: key === 'Backspace' || key === 'Delete' })
   useCellStart(display, begin)
+  const readOnly = useContext(CellsReadOnly)
 
+  if (readOnly) return <ReadOnlyValue>{children}</ReadOnlyValue>
   return (
     <>
       <div

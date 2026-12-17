@@ -62,7 +62,7 @@ export type StudyCriteriaValue = {
 export const blankStudyCriteria = (): StudyCriteriaValue => ({ source: null, profileId: null, criteria: {}, otherCriteria: {} })
 
 /** Demographics first in the order a recruiter thinks of them; any other demographic segment after them. */
-const DEMOGRAPHIC_ORDER: SegmentKey[] = ['gender', 'age', 'country', 'zone', 'environment', 'income', 'education', 'employment', 'household', 'ethnicity']
+const DEMOGRAPHIC_ORDER: SegmentKey[] = ['gender', 'age', 'country']
 const keysOf = (type: 'Demographic' | 'Behavioral') => CRITERIA_SEGMENTS.filter((s) => s.type === type).map((s) => s.key)
 const byOrder = (keys: SegmentKey[]) => [
   ...DEMOGRAPHIC_ORDER.filter((k) => keys.includes(k)),

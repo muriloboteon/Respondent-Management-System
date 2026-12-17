@@ -5,6 +5,7 @@ import type { OrderColumn } from '../table/columnOrder'
 import { FEATURES } from '../features'
 import { withTrailing, type features } from '../table/respondentsTable'
 import { Checkbox } from './Checkbox'
+import { CellsReadOnly } from './EditableCell'
 import { ENTRY_ROW_ID, EntryRow } from './EntryRow'
 import { CELL_PEEK, CELL_START, cellFrom, cellMove, startsEdit } from './gridCells'
 import { Icon } from './Icon'
@@ -243,7 +244,7 @@ function HeaderCell({ table, header, sticky, dragged, onDragStart }: {
 
 /**
  * Keys on a body cell, like the MUI X Data Grid: the arrows, Home and End move between cells;
- * Enter, F2 or typing starts editing an editable cell. Space shows every tag of a cell whose tags
+ * Enter, F2 or typing starts editing an editable cell (not when the user can only view the grid). Space shows every tag of a cell whose tags
  * don't all fit. On other cells Enter and Space press the cell's button; in the Respondent cell Enter opens the respondent, Space picks the row and
  * Shift+F10 (or the menu key) opens the row actions.
  */
@@ -253,7 +254,7 @@ function onCellKeyDown(e: KeyboardEvent<HTMLDivElement>) {
   // Text fields and the cell menus (portals, outside the cell) handle their own keys.
   if (!td || target.matches('input:not([type="checkbox"])')) return
   const onCell = target === td
-  const editor = td.querySelector<HTMLElement>(':scope > .cell-edit')
+  const editor = td.querySelector<HTMLElement>(':scope > .cell-edit:not(.is-readonly)')
   if (editor && onCell && startsEdit(e)) {
     e.preventDefault()
     editor.dispatchEvent(new CustomEvent(CELL_START, { detail: e.key }))
@@ -432,6 +433,7 @@ export function RespondentsTable({
           onFocus={onCellFocus}
           onKeyDown={onCellKeyDown}
         >
+          <CellsReadOnly.Provider value={meta.readOnly}>
           {loading &&
             Array.from({ length: skeletonRows }, (_, i) => (
               <div key={i} role="row" className="tr is-skeleton" aria-hidden="true">
@@ -490,7 +492,8 @@ export function RespondentsTable({
               })}
             </div>
           ))}
-          {!loading && !emptyOverlay && <EntryRow columns={entryColumns} numbered={numbered} meta={meta} />}
+          {!loading && !emptyOverlay && !meta.readOnly && <EntryRow columns={entryColumns} numbered={numbered} meta={meta} />}
+          </CellsReadOnly.Provider>
         </div>
       </div>
     </div>

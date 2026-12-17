@@ -191,7 +191,7 @@ export const VIEWS: Record<ViewId, { label: string; conditions: Condition[] }> =
   all: { label: 'All respondents', conditions: [] },
   attention: { label: 'Saved view 1', conditions: [newCondition('consent', ['Not signed'])] },
   live: { label: 'Saved view 2', conditions: [newCondition('live', ['Completed'])] },
-  uk: { label: 'Saved view 3', conditions: [newCondition('environment', ['Urban'])] },
+  uk: { label: 'Saved view 3', conditions: [newCondition('country', ['United Kingdom'])] },
 }
 
 /** A fresh copy of a view's filters, so edits never touch the saved view. */

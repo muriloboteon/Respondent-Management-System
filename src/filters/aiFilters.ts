@@ -69,7 +69,7 @@ const term = (prop: string, value: string | string[], src: string, extra: Partia
   TERMS.push({ targets: [{ prop, values: Array.isArray(value) ? value : [value], ...extra }], re: words(src), caseSensitive })
 }
 
-// Every segment value by its own name ("Urban", "Liquor store", "Self-employed"), plurals included.
+// Every segment value by its own name ("Female", "Brazil"), plurals included.
 for (const s of SEGMENTS) {
   if (s.key === 'age') continue // ages are read as numbers below
   for (const o of s.options) {
@@ -101,52 +101,6 @@ const SYNONYMS: Array<[string, string, string]> = [
   ['country', 'Nigeria', 'nigerians?'],
   ['country', 'South Africa', 'south africans?'],
   ['country', 'Netherlands', 'the netherlands|holland|dutch'],
-  ['income', 'Low income', 'low(?:er)?[- ]income|low sel|poor'],
-  ['income', 'Medium income', 'mid(?:dle)?[- ]income|medium[- ]income|middle[- ]class|medium sel'],
-  ['income', 'High income', 'high(?:er)?[- ]income|wealthy|affluent|rich|high sel'],
-  ['ethnicity', 'Hispanic / Latino', 'hispanics?|latin[oa]s?|latinx|latine'],
-  ['ethnicity', 'Mixed / Multiracial', 'mixed(?: race)?|multiracial|biracial'],
-  ['education', 'Primary', 'primary (?:school|education)'],
-  ['education', 'Secondary', 'high school|secondary (?:school|education)'],
-  ['education', 'University without degree', 'some college|college dropouts?|no degree|without a degree'],
-  ['education', 'University with degree', 'college degree|university degree|degree holders?|graduates|bachelor\'?s?(?: degrees?)?|college[- ]educated'],
-  ['education', 'Postgraduate', 'post-?graduates?|masters?(?: degrees?)?|ph\\.?d\\.?s?|doctorates?'],
-  ['environment', 'Urban', 'city|cities|city dwellers|urbanites'],
-  ['environment', 'Rural', 'countryside|rural areas'],
-  ['environment', 'Suburban', 'suburbs|suburbia'],
-  ['employment', 'Student', 'students?|studying'],
-  ['employment', 'Labourer', 'labou?rers?|blue[- ]collar(?: workers)?'],
-  ['employment', 'Part-time employed', 'part[- ]time(?: workers?| employed| jobs?)?'],
-  ['employment', 'Full-time employed', 'full[- ]time(?: workers?| employed| jobs?)?'],
-  ['employment', 'Self-employed', 'self[- ]employed|freelancers?|entrepreneurs?'],
-  ['employment', 'Unemployed', 'unemployed|jobless|out of work'],
-  ['employment', 'Retired', 'retired|retirees?|pensioners?'],
-  ['employment', 'Housewife / Househusband', 'housewi(?:fe|ves)|househusbands?|homemakers?|stay[- ]at[- ]home(?: parents?| moms?| dads?)?'],
-  ['recency', 'P7D: Lovers', 'lovers|weekly drinkers|p7d'],
-  ['recency', 'P4W: Occasionals', 'occasionals?|occasional drinkers|monthly drinkers|p4w'],
-  ['recency', 'P3M–P12M: Drinkers', 'drinkers|p3m|p12m'],
-  ['recency', 'P12M+: Non-drinkers', 'non[- ]?drinkers|(?:don\'t|do not|doesn\'t|does not) drink|p12m\\+'],
-  ['channel', 'Grocery', 'grocery(?: stores?)?|groceries|supermarkets?'],
-  ['channel', 'Convenience', 'convenience(?: stores?)?|corner shops?'],
-  ['channel', 'Club store', 'club stores?|warehouse clubs?|costco'],
-  ['channel', 'Liquor store', 'liquor stores?|off[- ]licen[cs]es?'],
-  ['channel', 'Bar', 'pubs?'],
-  ['channel', 'Delivery app', 'delivery(?: apps?)?|ubereats|doordash'],
-  ['channel', 'E-commerce', 'e-?commerce|online'],
-  ['household', 'Empty nester', 'empty[- ]nesters?'],
-  ['household', 'Lives alone', 'li(?:ve|ves|ving) alone|single[- ]person households?'],
-  ['household', 'Lives with parents', 'li(?:ve|ves|ving) with (?:their )?parents'],
-  ['household', 'Lives with partner + adult kids', 'adult (?:kids|children)'],
-  ['household', 'Lives with partner + kids under 18', '(?:kids|children) under 18|young (?:kids|children)|(?:with|have|has) (?:kids|children)|parents'],
-  ['household', 'Lives with partner no kids', '(?:couples?|partners?) (?:with )?no kids|couples? without (?:kids|children)|no (?:kids|children)|childless'],
-  ['household', 'Lives with roommates', 'roommates|flatmates|housemates'],
-  ['household', 'Multigenerational household', 'multi-?generational(?: households?)?'],
-  ['zone', 'AFR', 'africa|africans?'],
-  ['zone', 'APAC', 'asia(?: pacific)?|apac'],
-  ['zone', 'EUR', 'europe|europeans?'],
-  ['zone', 'NAZ', 'north america'],
-  ['zone', 'MAZ', 'central america|middle america'],
-  ['zone', 'SAZ', 'south america|south americans'],
   ['reason', 'Price and promotions at the moment of purchase', 'prices?|promotions?|promos?|deals?|discounts?|price[- ](?:sensitive|driven)'],
   ['reason', 'Taste built over years of regular consumption', 'taste'],
   ['reason', 'Recommendation from friends, family or colleagues', 'recommendations?|word of mouth|recommended'],
@@ -156,17 +110,13 @@ const SYNONYMS: Array<[string, string, string]> = [
   ['reason', 'Packaging, format or size that suits their routine', 'packaging|pack sizes?|formats?'],
 ]
 for (const [prop, value, src] of SYNONYMS) term(prop, value, src)
-term('zone', ['MAZ', 'SAZ'], 'latin america|latam')
 // Short codes only as typed in capitals: "US" is a country, "us" is not.
 term('country', 'United States of America', 'US', {}, true)
-for (const z of ['AFR', 'APAC', 'EUR', 'NAZ', 'MAZ', 'SAZ']) term('zone', z, z, {}, true)
 
 // Respondent properties.
 for (const [value] of getProperty('source').options) term('source', value, esc(value.toLowerCase()))
-term('source', 'Client recruit', 'clients?(?: recruits?)?')
-term('source', 'Respondent.io panel', 'respondent\\.?io|panel(?: recruits?)?|rio')
-term('source', 'Agency upload', 'agency(?: uploads?)?|uploaded|uploads?')
-term('source', 'Spreadsheet paste', 'spreadsheets?(?: paste)?|pasted|excel')
+term('source', 'Panel Recruit', 'respondent\\.?io|panel(?: recruits?)?|rio')
+term('source', 'Member Added', 'members? added|added by (?:a )?(?:team ?)?members?|added manually|manually added|spreadsheets?|pasted|excel|uploaded|uploads?')
 for (const [tz] of getProperty('timezone').options) {
   term('timezone', tz, `${esc(tz.toLowerCase())}|${esc(tz.split('/').pop()!.replace(/_/g, ' ').toLowerCase())}`)
 }
@@ -224,16 +174,7 @@ const ALIASES: Array<[string, RegExp]> = (
     ['lastActivity', 'last activity|(?<!async )activity'],
     ['gender', 'genders?|sex'],
     ['country', 'countr(?:y|ies)|based in|living in|li(?:ve|ves) in|located in'],
-    ['income', 'income|sel|social economic level'],
     ['age', 'ages?|aged|years? old|y/?o'],
-    ['ethnicity', 'ethnicit(?:y|ies)|race'],
-    ['education', 'education|educated'],
-    ['environment', 'environments?|areas?'],
-    ['employment', 'employment|employed|jobs?|work(?:ing)?'],
-    ['recency', 'consumption(?: recency)?|recency|drink(?:s|ing)?'],
-    ['channel', 'channels?|purchase channels?|buy(?:s|ing)? (?:at|from|in|on|via)|shop(?:s|ping)? (?:at|in|on|via)'],
-    ['household', 'households?|living situation'],
-    ['zone', 'zones?|regions?'],
     ['reason', 'reasons?|choose|chooses|because(?: of)?|cares? about|motivated by'],
   ] as Array<[string, string]>
 )

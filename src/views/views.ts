@@ -59,7 +59,7 @@ function fullOrder(order: ColumnOrderState) {
  * Columns added after people could save a column order, with the column each one follows. A saved
  * order without them would draw them last; they go in their place instead.
  */
-const ADDED_COLUMNS: Array<[id: string, after: string]> = [['qualification', 'respondent'], ['audiences', 'qualification']]
+const ADDED_COLUMNS: Array<[id: string, after: string]> = [['qualification', 'respondent'], ['pid', 'respondent']]
 
 function withAddedColumns(order: string[]) {
   const out = [...order]

@@ -27,7 +27,13 @@ const MENUS: Record<Menu, { label: string; items: MenuItem[] }> = {
  * mounted while leaving, still showing the last count, and a new pick mid-way turns it around
  * from where it is (CSS transitions, see .bulk-bar in app.css).
  */
-export function BulkActions({ count, onClear, onRemove }: { count: number; onClear: () => void; onRemove: () => void }) {
+export function BulkActions({ count, readOnly = false, onClear, onRemove }: {
+  count: number
+  /** View only: just Export, nothing that changes the respondents. */
+  readOnly?: boolean
+  onClear: () => void
+  onRemove: () => void
+}) {
   const picked = count > 0
   const [mounted, setMounted] = useState(picked)
   /** The count shown, kept while the bar slides away (instead of dropping to 0). */
@@ -35,13 +41,20 @@ export function BulkActions({ count, onClear, onRemove }: { count: number; onCle
   if (picked && count !== shownCount) setShownCount(count)
   if (picked && !mounted) setMounted(true)
   if (!mounted) return null
-  return <Bar count={shownCount} open={picked} onExited={() => setMounted(false)} onClear={onClear} onRemove={onRemove} />
+  return <Bar count={shownCount} readOnly={readOnly} open={picked} onExited={() => setMounted(false)} onClear={onClear} onRemove={onRemove} />
 }
 
 /** How long the exit runs at most, in case its transitionend never comes (e.g. a hidden tab). */
 const EXIT_MS = 300
 
-function Bar({ count, open, onExited, onClear, onRemove }: { count: number; open: boolean; onExited: () => void; onClear: () => void; onRemove: () => void }) {
+function Bar({ count, readOnly, open, onExited, onClear, onRemove }: {
+  count: number
+  readOnly: boolean
+  open: boolean
+  onExited: () => void
+  onClear: () => void
+  onRemove: () => void
+}) {
   const ref = useRef<HTMLDivElement>(null)
   const [menu, setMenu] = useState<Menu | null>(null)
   const [compact, setCompact] = useState(false)
@@ -146,8 +159,8 @@ function Bar({ count, open, onExited, onClear, onRemove }: { count: number; open
         </button>
       </span>
       <span className="bulk-sep" aria-hidden="true" />
-      {menuButton('assign', 'Assign')}
-      {menuButton('segment', 'Segment')}
+      {!readOnly && menuButton('assign', 'Assign')}
+      {!readOnly && menuButton('segment', 'Segment')}
       <button
         type="button"
         className={compact ? 'btn btn-sm bulk-btn btn-icon' : 'btn btn-sm bulk-btn'}
@@ -157,17 +170,21 @@ function Bar({ count, open, onExited, onClear, onRemove }: { count: number; open
         <Icon name="download" />
         {!compact && 'Export'}
       </button>
-      <span className="bulk-sep" aria-hidden="true" />
-      <button
-        type="button"
-        className={compact ? 'btn btn-sm bulk-btn bulk-danger btn-icon' : 'btn btn-sm bulk-btn bulk-danger'}
-        aria-label={compact ? 'Remove from project' : undefined}
-        title="Remove from project"
-        onClick={onRemove}
-      >
-        <Icon name="trash" />
-        {!compact && 'Remove'}
-      </button>
+      {!readOnly && (
+        <>
+          <span className="bulk-sep" aria-hidden="true" />
+          <button
+            type="button"
+            className={compact ? 'btn btn-sm bulk-btn bulk-danger btn-icon' : 'btn btn-sm bulk-btn bulk-danger'}
+            aria-label={compact ? 'Remove from project' : undefined}
+            title="Remove from project"
+            onClick={onRemove}
+          >
+            <Icon name="trash" />
+            {!compact && 'Remove'}
+          </button>
+        </>
+      )}
 
       {/* In a portal: the bar's transform (it centres the bar) would otherwise make the menu's
           fixed position relative to the bar instead of the window, pushing it off screen. */}

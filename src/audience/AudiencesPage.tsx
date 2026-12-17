@@ -25,20 +25,10 @@ import { MODAL_HIDDEN, editorRoute, isEditorVersion, setEditorVersion, useEditor
 import { MAX_AUDIENCES, SESSIONS_DEFAULT, audienceLabel, criteriaEntries, otherEntries, segmentLabel, type ProjectAudience } from './model'
 import { deleteAudience, useProjectAudiences } from './store'
 
-/** Zones in short words, for the criteria chips. */
-const ZONE_SHORT: Record<string, string> = {
-  AFR: 'Africa',
-  APAC: 'Asia-Pacific',
-  EUR: 'Europe',
-  NAZ: 'North America',
-  MAZ: 'Central America & Caribbean',
-  SAZ: 'South America',
-}
-
-/** The criteria as chip labels, one per segment: "Gender: Female", "Zone: South America". */
+/** The criteria as chip labels, one per segment: "Gender: Female", "Country: Brazil". */
 function criteriaChips(a: ProjectAudience): string[] {
   return [
-    ...criteriaEntries(a.criteria).map(([key, values]) => `${segmentLabel(key)}: ${values.map((v) => (key === 'zone' ? (ZONE_SHORT[v] ?? v) : v)).join(', ')}`),
+    ...criteriaEntries(a.criteria).map(([key, values]) => `${segmentLabel(key)}: ${values.join(', ')}`),
     ...otherEntries(a.otherCriteria).map(([s, values]) => `${s.label}: ${values.join(', ')}`),
     ...a.newSegments.map((s) => `${s.name}: ${s.value}`),
   ]

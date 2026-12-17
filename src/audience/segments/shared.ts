@@ -16,7 +16,7 @@ export interface SegmentsProps {
 
 const def = (key: SegmentKey) => SEGMENTS.find((s) => s.key === key)!
 
-/** "Income (SEL)": the short name used across the app. */
+/** The segment's short name when it has one (used across the app), else its label. */
 export const segmentName = (key: SegmentKey) => def(key).shortLabel ?? def(key).label
 export const optionsOf = (key: SegmentKey): readonly string[] => def(key).options
 

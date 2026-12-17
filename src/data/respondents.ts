@@ -1,7 +1,7 @@
 import { timezoneInfo } from './timezones'
 
 export type MethodStatus = { s: string; sub: string }
-export type Source = 'client' | 'rio' | 'upload' | 'paste'
+export type Source = 'rio' | 'member'
 export type InterviewRole = 'Main' | 'Backup'
 
 export interface InterviewSession {
@@ -53,6 +53,8 @@ export interface Respondent {
   fav: boolean
   /** ISO dates (YYYY-MM-DD). Sample data is anchored to TODAY. */
   addedOn: string
+  /** Added in the table (typed or pasted): no screener taken, so Qualification starts blank. */
+  noScreener?: boolean
   lastActivity?: string
   avatarClass: string
   initials: string
@@ -64,20 +66,7 @@ export function M(s: string, sub = ''): MethodStatus {
 
 /* ---------- Segments (created on the Segments page) ---------- */
 
-export type SegmentKey =
-  | 'gender'
-  | 'country'
-  | 'income'
-  | 'age'
-  | 'ethnicity'
-  | 'education'
-  | 'environment'
-  | 'employment'
-  | 'recency'
-  | 'channel'
-  | 'household'
-  | 'zone'
-  | 'reason'
+export type SegmentKey = 'gender' | 'country' | 'age' | 'reason'
 export type SegmentValues = Partial<Record<SegmentKey, string[]>>
 
 export interface SegmentDef {
@@ -108,63 +97,7 @@ export const SEGMENTS: readonly SegmentDef[] = [
     ],
     size: 220,
   },
-  { key: 'income', label: 'Social Economic Level (SEL) / Income Type', shortLabel: 'Income (SEL)', type: 'Demographic', options: ['Low income', 'Medium income', 'High income'], size: 300 },
   { key: 'age', label: 'Respondent Age', type: 'Demographic', options: ['LDA–24', '25–34', '35–44', '45–54', '55+'], size: 150 },
-  {
-    key: 'ethnicity',
-    label: 'Ethnicity',
-    type: 'Demographic',
-    options: ['Asian', 'Black', 'East Asian', 'Hispanic / Latino', 'Indigenous', 'Middle Eastern', 'Mixed / Multiracial', 'South Asian', 'White', 'Other'],
-    size: 190,
-  },
-  {
-    key: 'education',
-    label: 'Education',
-    type: 'Demographic',
-    options: ['No formal education', 'Primary', 'Secondary', 'University without degree', 'University with degree', 'Some postgraduate', 'Postgraduate', 'Other'],
-    size: 230,
-  },
-  { key: 'environment', label: 'Environment', type: 'Demographic', options: ['Rural', 'Suburban', 'Urban'], size: 140 },
-  {
-    key: 'employment',
-    label: 'Employment',
-    type: 'Demographic',
-    options: ['Student', 'Labourer', 'Part-time employed', 'Full-time employed', 'Self-employed', 'Unemployed', 'Retired', 'Housewife / Househusband', 'Other'],
-    size: 230,
-  },
-  {
-    key: 'recency',
-    label: 'Consumption Recency',
-    type: 'Behavioral',
-    options: ['P7D: Lovers', 'P4W: Occasionals', 'P3M–P12M: Drinkers', 'P12M+: Non-drinkers'],
-    size: 210,
-  },
-  {
-    key: 'channel',
-    label: 'Purchase Channel',
-    type: 'Behavioral',
-    options: ['Grocery', 'Convenience', 'Club store', 'Liquor store', 'Restaurant', 'Bar', 'Delivery app', 'E-commerce', 'Other'],
-    multi: true,
-    size: 240,
-  },
-  {
-    key: 'household',
-    label: 'Household Situation',
-    type: 'Demographic',
-    options: [
-      'Empty nester',
-      'Lives alone',
-      'Lives with parents',
-      'Lives with partner + adult kids',
-      'Lives with partner + kids under 18',
-      'Lives with partner no kids',
-      'Lives with roommates',
-      'Multigenerational household',
-      'Single parent',
-    ],
-    size: 280,
-  },
-  { key: 'zone', label: 'Zone', type: 'Demographic', options: ['AFR', 'APAC', 'EUR', 'NAZ', 'MAZ', 'SAZ'], size: 110 },
   // Long header and values on purpose: shows how the table, filters and detail cope with long text.
   // Segment values are at most 50 characters, so these stay just under it.
   {
@@ -189,17 +122,6 @@ export function segmentDef(key: SegmentKey): SegmentDef {
   return SEGMENTS.find((s) => s.key === key)!
 }
 
-/** The zone of each country, so a sample respondent's Zone agrees with their Country. */
-const COUNTRY_ZONES: Record<string, string> = {
-  Mozambique: 'AFR', Nigeria: 'AFR', 'South Africa': 'AFR', Tanzania: 'AFR', Uganda: 'AFR', Zambia: 'AFR',
-  China: 'APAC', 'South Korea': 'APAC',
-  Austria: 'EUR', Belgium: 'EUR', France: 'EUR', Germany: 'EUR', Italy: 'EUR', Netherlands: 'EUR', 'United Kingdom': 'EUR',
-  Canada: 'NAZ', 'United States of America': 'NAZ',
-  Colombia: 'MAZ', 'Costa Rica': 'MAZ', 'Dominican Republic': 'MAZ', Ecuador: 'MAZ', 'El Salvador': 'MAZ',
-  Guatemala: 'MAZ', Honduras: 'MAZ', Mexico: 'MAZ', Panama: 'MAZ', Peru: 'MAZ',
-  Argentina: 'SAZ', Bolivia: 'SAZ', Brazil: 'SAZ', Chile: 'SAZ', Paraguay: 'SAZ', Uruguay: 'SAZ',
-}
-
 /** Sample data: the gender is set by hand (it follows the names); the other segments are drawn at random. */
 function seg(gender: string): SegmentValues {
   return { gender: gender ? [gender] : [] }
@@ -222,14 +144,14 @@ const SAMPLE_NOT_SET = 0.08
 
 /**
  * Random values for every segment but Gender, seeded by the respondent's ID: one value each, one to
- * three for multi-value segments, some left unset. Zone follows from Country.
+ * three for multi-value segments, some left unset.
  */
 function sampleSegments(seed: string): SegmentValues {
   const rand = seededRandom(seed)
   const pick = (options: readonly string[]) => options[Math.floor(rand() * options.length)]
   const out: SegmentValues = {}
   for (const s of SEGMENTS) {
-    if (s.key === 'gender' || s.key === 'zone') continue
+    if (s.key === 'gender') continue
     if (rand() < SAMPLE_NOT_SET) {
       out[s.key] = []
     } else if (s.multi) {
@@ -241,44 +163,42 @@ function sampleSegments(seed: string): SegmentValues {
       out[s.key] = [pick(s.options)]
     }
   }
-  const country = out.country?.[0]
-  out.zone = country ? [COUNTRY_ZONES[country]] : []
   return out
 }
 
 export type RawRespondent =Omit<Respondent, 'liveDoc' | 'prior' | 'fav' | 'avatarClass' | 'initials'>
 
 const raw: RawRespondent[] = [
-  { id: 'r1', pid: 'R-1001', name: 'Sarah Kim', src: 'client', email: 'sarah.kim@example.com', phone: '+1 555 0101', segments: seg('Female'), ai: M('Completed', 'Oct 14'), live: M('Completed', 'Oct 16'), tech: 'Passed', consent: 'Signed', addedOn: '2026-09-02', lastActivity: '2026-10-16' },
-  { id: 'r2', pid: 'R-1002', name: 'Sarah Mitchell', src: 'client', email: 'sarah.mitchell@example.co.uk', phone: '+44 20 5550 0102', segments: seg('Female'), ai: M('Not started', 'Assigned Oct 15'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-09-05', lastActivity: '2026-10-15' },
+  { id: 'r1', pid: 'R-1001', name: 'Sarah Kim', src: 'member', email: 'sarah.kim@example.com', phone: '+1 555 0101', segments: seg('Female'), ai: M('Completed', 'Oct 14'), live: M('Completed', 'Oct 16'), tech: 'Passed', consent: 'Signed', addedOn: '2026-09-02', lastActivity: '2026-10-16' },
+  { id: 'r2', pid: 'R-1002', name: 'Sarah Mitchell', src: 'member', email: 'sarah.mitchell@example.co.uk', phone: '+44 20 5550 0102', segments: seg('Female'), ai: M('Not started', 'Assigned Oct 15'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-09-05', lastActivity: '2026-10-15' },
   { id: 'r3', pid: 'R-1003', name: 'Jessica Moore', src: 'rio', rio: 'RIO-7F3K21', segments: seg('Female'), ai: M('Partial', 'Stopped at question 6'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-09-08', lastActivity: '2026-10-11' },
   { id: 'r4', pid: 'R-1004', name: 'Jessica Turner', src: 'rio', rio: 'RIO-9A2M40', segments: seg('Female'), ai: M('Not assigned'), live: M('Not assigned'), tech: 'Not needed', consent: 'Not submitted', addedOn: '2026-09-08' },
-  { id: 'r5', pid: 'R-1005', name: 'James Owens', src: 'upload', email: 'james.owens@example.com', phone: '+1 555 0105', segments: seg('Male'), ai: M('Completed', 'Oct 13'), live: M('Scheduled', 'Oct 24, 10:00'), tech: 'Pending', consent: 'Signed', interview: 2102, role: 'Main', addedOn: '2026-10-03', lastActivity: '2026-10-13' },
-  { id: 'r6', pid: 'R-1006', name: 'Priya Nair', src: 'client', email: 'priya.nair@example.co.uk', phone: '+44 20 5550 0106', segments: seg('Female'), ai: M('Completed', 'Oct 12'), live: M('Completed', 'Oct 15'), tech: 'Passed', consent: 'Signed', addedOn: '2026-09-12', lastActivity: '2026-10-15' },
-  { id: 'r7', pid: 'R-1007', name: 'Lucas Reid', src: 'upload', email: 'lucas.reid@example.co.uk', phone: '+44 20 5550 0107', segments: seg('Male'), ai: M('Not assigned'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-10-03', lastActivity: '2026-10-17' },
-  { id: 'r8', pid: 'R-1008', name: 'Ana Costa', src: 'client', email: 'ana.costa@example.com', phone: '+1 555 0108', segments: seg('Female'), ai: M('Completed', 'Oct 15'), live: M('Not scheduled', 'Invited Oct 16'), tech: 'Pending', consent: 'Signed', interview: 2102, role: 'Backup', addedOn: '2026-09-15', lastActivity: '2026-10-16' },
-  { id: 'r9', pid: 'R-1009', name: 'Tom Bennett', src: 'client', email: 'tom.bennett@example.co.uk', phone: '+44 20 5550 0109', segments: seg('Male'), ai: M('Partial', 'Stopped at question 3'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-09-18', lastActivity: '2026-10-13' },
-  { id: 'r10', pid: 'R-1010', name: 'Mei Lin', src: 'client', email: 'mei.lin@example.com', phone: '+1 555 0110', segments: seg('Female'), ai: M('Not started', 'Assigned Oct 16'), live: M('Not assigned'), tech: 'Not needed', consent: 'Not submitted', addedOn: '2026-09-20', lastActivity: '2026-10-16' },
-  { id: 'r11', pid: 'R-1011', name: 'Omar Shah', src: 'upload', email: 'omar.shah@example.co.uk', phone: '+44 20 5550 0111', segments: seg('Male'), ai: M('Not assigned'), live: M('Not assigned'), tech: 'Not needed', consent: 'Not submitted', addedOn: '2026-10-03' },
-  { id: 'r12', pid: 'R-1012', name: 'Grace Holloway', src: 'client', email: 'grace.holloway@example.com', phone: '+1 555 0112', segments: seg('Female'), ai: M('Completed', 'Oct 14'), live: M('Scheduled', 'Oct 25, 14:00'), tech: 'Passed', consent: 'Signed', interview: 2103, role: 'Main', addedOn: '2026-09-22', lastActivity: '2026-10-14' },
-  { id: 'r13', pid: 'R-1013', name: 'Daniel Park', src: 'client', email: 'daniel.park@example.com', phone: '+1 555 0113', segments: seg('Male'), ai: M('Completed', 'Oct 11'), live: M('Completed', 'Oct 14'), tech: 'Passed', consent: 'Signed', addedOn: '2026-09-01', lastActivity: '2026-10-14' },
-  { id: 'r14', pid: 'R-1014', name: 'Emily Walsh', src: 'client', email: 'emily.walsh@example.co.uk', phone: '+44 20 5550 0114', segments: seg('Female'), ai: M('Not started', 'Assigned Oct 17'), live: M('Scheduled', 'Oct 27, 11:00'), tech: 'Pending', consent: 'Signed', interview: 2104, role: 'Main', addedOn: '2026-09-25', lastActivity: '2026-10-18' },
-  { id: 'r15', pid: 'R-1015', name: 'Carlos Mendoza', src: 'upload', email: 'carlos.mendoza@example.com', phone: '+1 555 0115', segments: seg('Male'), ai: M('Not assigned'), live: M('Not assigned'), tech: 'Not needed', consent: 'Not submitted', addedOn: '2026-10-03' },
-  { id: 'r16', pid: 'R-1016', name: 'Hannah Jensen', src: 'client', email: 'hannah.jensen@example.com', phone: '+1 555 0116', segments: seg('Female'), ai: M('Partial', 'Stopped at question 8'), live: M('Not scheduled', 'Invited Oct 18'), tech: 'Pending', consent: 'Signed', addedOn: '2026-09-10', lastActivity: '2026-10-18' },
-  { id: 'r17', pid: 'R-1017', name: 'Oliver Thompson', src: 'client', email: 'oliver.thompson@example.co.uk', phone: '+44 20 5550 0117', segments: seg('Male'), ai: M('Completed', 'Oct 15'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-09-14', lastActivity: '2026-10-15' },
-  { id: 'r18', pid: 'R-1018', name: 'Sofia Garcia', src: 'client', email: 'sofia.garcia@example.com', phone: '+1 555 0118', segments: seg('Female'), ai: M('Completed', 'Oct 13'), live: M('Completed', 'Oct 17'), tech: 'Passed', consent: 'Signed', addedOn: '2026-09-03', lastActivity: '2026-10-17' },
-  { id: 'r19', pid: 'R-1019', name: 'Liam Fletcher', src: 'upload', email: 'liam.fletcher@example.co.uk', phone: '+44 20 5550 0119', segments: seg('Non-binary'), ai: M('Not assigned'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-10-03', lastActivity: '2026-10-19' },
-  { id: 'r20', pid: 'R-1020', name: 'Chloe Dubois', src: 'client', email: 'chloe.dubois@example.com', phone: '+1 555 0120', segments: seg('Female'), ai: M('Not started', 'Assigned Oct 14'), live: M('Not assigned'), tech: 'Not needed', consent: 'Not submitted', addedOn: '2026-10-08' },
-  { id: 'r21', pid: 'R-1021', name: 'Noah Kowalski', src: 'client', email: 'noah.kowalski@example.com', phone: '+1 555 0121', segments: seg('Male'), ai: M('Completed', 'Oct 12'), live: M('Scheduled', 'Oct 23, 15:30'), tech: 'Passed', consent: 'Signed', interview: 2101, role: 'Main', addedOn: '2026-09-06', lastActivity: '2026-10-12' },
-  { id: 'r22', pid: 'R-1022', name: 'Isabella Rossi', src: 'client', email: 'isabella.rossi@example.co.uk', phone: '+44 20 5550 0122', segments: seg('Female'), ai: M('Not started', 'Assigned Oct 16'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-09-19', lastActivity: '2026-10-16' },
-  { id: 'r23', pid: 'R-1023', name: 'Ethan Brooks', src: 'upload', email: 'ethan.brooks@example.com', phone: '+1 555 0123', segments: seg('Male'), ai: M('Not assigned'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-10-03', lastActivity: '2026-10-08' },
-  { id: 'r24', pid: 'R-1024', name: 'Amelia Vaughan', src: 'client', email: 'amelia.vaughan@example.co.uk', phone: '+44 20 5550 0124', segments: seg('Female'), ai: M('Completed', 'Oct 14'), live: M('Completed', 'Oct 18'), tech: 'Passed', consent: 'Signed', addedOn: '2026-09-09', lastActivity: '2026-10-18' },
-  { id: 'r25', pid: 'R-1025', name: 'Lucia Alvarez', src: 'client', email: 'lucia.alvarez@example.com', phone: '+1 555 0125', segments: seg('Female'), ai: M('Completed', 'Oct 13'), live: M('Not scheduled', 'Invited Oct 19'), tech: 'Pending', consent: 'Not submitted', interview: 2103, role: 'Backup', addedOn: '2026-09-27', lastActivity: '2026-10-19' },
-  { id: 'r26', pid: 'R-1026', name: 'Benjamin Hart', src: 'client', email: 'benjamin.hart@example.com', phone: '+1 555 0126', segments: seg('Male'), ai: M('Not assigned'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-08-28', lastActivity: '2026-10-07' },
-  { id: 'r27', pid: 'R-1027', name: 'Freya Nolan', src: 'upload', email: 'freya.nolan@example.co.uk', phone: '+44 20 5550 0127', segments: seg('Other'), ai: M('Completed', 'Oct 17'), live: M('Scheduled', 'Oct 28, 09:30'), tech: 'Pending', consent: 'Signed', interview: 2105, role: 'Main', addedOn: '2026-10-03', lastActivity: '2026-10-17' },
-  { id: 'r28', pid: 'R-1028', name: 'Mateo Lopez', src: 'client', email: 'mateo.lopez@example.com', phone: '+1 555 0128', segments: seg('Male'), ai: M('Partial', 'Stopped at question 2'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-09-16', lastActivity: '2026-10-15' },
-  { id: 'r29', pid: 'R-1029', name: 'Harriet Clarke', src: 'client', email: 'harriet.clarke@example.co.uk', phone: '+44 20 5550 0129', segments: seg('Female'), ai: M('Not assigned'), live: M('Not assigned'), tech: 'Not needed', consent: 'Not submitted', addedOn: '2026-10-12' },
-  { id: 'r30', pid: 'R-1030', name: 'Victor Silva', src: 'client', email: 'victor.silva@example.com', phone: '+1 555 0130', segments: seg('Male'), ai: M('Completed', 'Oct 16'), live: M('Completed', 'Oct 20'), tech: 'Passed', consent: 'Signed', addedOn: '2026-09-04', lastActivity: '2026-10-20' },
+  { id: 'r5', pid: 'R-1005', name: 'James Owens', src: 'member', email: 'james.owens@example.com', phone: '+1 555 0105', segments: seg('Male'), ai: M('Completed', 'Oct 13'), live: M('Scheduled', 'Oct 24, 10:00'), tech: 'Pending', consent: 'Signed', interview: 2102, role: 'Main', addedOn: '2026-10-03', lastActivity: '2026-10-13' },
+  { id: 'r6', pid: 'R-1006', name: 'Priya Nair', src: 'member', email: 'priya.nair@example.co.uk', phone: '+44 20 5550 0106', segments: seg('Female'), ai: M('Completed', 'Oct 12'), live: M('Completed', 'Oct 15'), tech: 'Passed', consent: 'Signed', addedOn: '2026-09-12', lastActivity: '2026-10-15' },
+  { id: 'r7', pid: 'R-1007', name: 'Lucas Reid', src: 'member', email: 'lucas.reid@example.co.uk', phone: '+44 20 5550 0107', segments: seg('Male'), ai: M('Not assigned'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-10-03', lastActivity: '2026-10-17' },
+  { id: 'r8', pid: 'R-1008', name: 'Ana Costa', src: 'member', email: 'ana.costa@example.com', phone: '+1 555 0108', segments: seg('Female'), ai: M('Completed', 'Oct 15'), live: M('Not scheduled', 'Invited Oct 16'), tech: 'Pending', consent: 'Signed', interview: 2102, role: 'Backup', addedOn: '2026-09-15', lastActivity: '2026-10-16' },
+  { id: 'r9', pid: 'R-1009', name: 'Tom Bennett', src: 'member', email: 'tom.bennett@example.co.uk', phone: '+44 20 5550 0109', segments: seg('Male'), ai: M('Partial', 'Stopped at question 3'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-09-18', lastActivity: '2026-10-13' },
+  { id: 'r10', pid: 'R-1010', name: 'Mei Lin', src: 'member', email: 'mei.lin@example.com', phone: '+1 555 0110', segments: seg('Female'), ai: M('Not started', 'Assigned Oct 16'), live: M('Not assigned'), tech: 'Not needed', consent: 'Not submitted', addedOn: '2026-09-20', lastActivity: '2026-10-16' },
+  { id: 'r11', pid: 'R-1011', name: 'Omar Shah', src: 'member', email: 'omar.shah@example.co.uk', phone: '+44 20 5550 0111', segments: seg('Male'), ai: M('Not assigned'), live: M('Not assigned'), tech: 'Not needed', consent: 'Not submitted', addedOn: '2026-10-03' },
+  { id: 'r12', pid: 'R-1012', name: 'Grace Holloway', src: 'member', email: 'grace.holloway@example.com', phone: '+1 555 0112', segments: seg('Female'), ai: M('Completed', 'Oct 14'), live: M('Scheduled', 'Oct 25, 14:00'), tech: 'Passed', consent: 'Signed', interview: 2103, role: 'Main', addedOn: '2026-09-22', lastActivity: '2026-10-14' },
+  { id: 'r13', pid: 'R-1013', name: 'Daniel Park', src: 'member', email: 'daniel.park@example.com', phone: '+1 555 0113', segments: seg('Male'), ai: M('Completed', 'Oct 11'), live: M('Completed', 'Oct 14'), tech: 'Passed', consent: 'Signed', addedOn: '2026-09-01', lastActivity: '2026-10-14' },
+  { id: 'r14', pid: 'R-1014', name: 'Emily Walsh', src: 'member', email: 'emily.walsh@example.co.uk', phone: '+44 20 5550 0114', segments: seg('Female'), ai: M('Not started', 'Assigned Oct 17'), live: M('Scheduled', 'Oct 27, 11:00'), tech: 'Pending', consent: 'Signed', interview: 2104, role: 'Main', addedOn: '2026-09-25', lastActivity: '2026-10-18' },
+  { id: 'r15', pid: 'R-1015', name: 'Carlos Mendoza', src: 'member', email: 'carlos.mendoza@example.com', phone: '+1 555 0115', segments: seg('Male'), ai: M('Not assigned'), live: M('Not assigned'), tech: 'Not needed', consent: 'Not submitted', addedOn: '2026-10-03' },
+  { id: 'r16', pid: 'R-1016', name: 'Hannah Jensen', src: 'member', email: 'hannah.jensen@example.com', phone: '+1 555 0116', segments: seg('Female'), ai: M('Partial', 'Stopped at question 8'), live: M('Not scheduled', 'Invited Oct 18'), tech: 'Pending', consent: 'Signed', addedOn: '2026-09-10', lastActivity: '2026-10-18' },
+  { id: 'r17', pid: 'R-1017', name: 'Oliver Thompson', src: 'member', email: 'oliver.thompson@example.co.uk', phone: '+44 20 5550 0117', segments: seg('Male'), ai: M('Completed', 'Oct 15'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-09-14', lastActivity: '2026-10-15' },
+  { id: 'r18', pid: 'R-1018', name: 'Sofia Garcia', src: 'member', email: 'sofia.garcia@example.com', phone: '+1 555 0118', segments: seg('Female'), ai: M('Completed', 'Oct 13'), live: M('Completed', 'Oct 17'), tech: 'Passed', consent: 'Signed', addedOn: '2026-09-03', lastActivity: '2026-10-17' },
+  { id: 'r19', pid: 'R-1019', name: 'Liam Fletcher', src: 'member', email: 'liam.fletcher@example.co.uk', phone: '+44 20 5550 0119', segments: seg('Non-binary'), ai: M('Not assigned'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-10-03', lastActivity: '2026-10-19' },
+  { id: 'r20', pid: 'R-1020', name: 'Chloe Dubois', src: 'member', email: 'chloe.dubois@example.com', phone: '+1 555 0120', segments: seg('Female'), ai: M('Not started', 'Assigned Oct 14'), live: M('Not assigned'), tech: 'Not needed', consent: 'Not submitted', addedOn: '2026-10-08' },
+  { id: 'r21', pid: 'R-1021', name: 'Noah Kowalski', src: 'member', email: 'noah.kowalski@example.com', phone: '+1 555 0121', segments: seg('Male'), ai: M('Completed', 'Oct 12'), live: M('Scheduled', 'Oct 23, 15:30'), tech: 'Passed', consent: 'Signed', interview: 2101, role: 'Main', addedOn: '2026-09-06', lastActivity: '2026-10-12' },
+  { id: 'r22', pid: 'R-1022', name: 'Isabella Rossi', src: 'member', email: 'isabella.rossi@example.co.uk', phone: '+44 20 5550 0122', segments: seg('Female'), ai: M('Not started', 'Assigned Oct 16'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-09-19', lastActivity: '2026-10-16' },
+  { id: 'r23', pid: 'R-1023', name: 'Ethan Brooks', src: 'member', email: 'ethan.brooks@example.com', phone: '+1 555 0123', segments: seg('Male'), ai: M('Not assigned'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-10-03', lastActivity: '2026-10-08' },
+  { id: 'r24', pid: 'R-1024', name: 'Amelia Vaughan', src: 'member', email: 'amelia.vaughan@example.co.uk', phone: '+44 20 5550 0124', segments: seg('Female'), ai: M('Completed', 'Oct 14'), live: M('Completed', 'Oct 18'), tech: 'Passed', consent: 'Signed', addedOn: '2026-09-09', lastActivity: '2026-10-18' },
+  { id: 'r25', pid: 'R-1025', name: 'Lucia Alvarez', src: 'member', email: 'lucia.alvarez@example.com', phone: '+1 555 0125', segments: seg('Female'), ai: M('Completed', 'Oct 13'), live: M('Not scheduled', 'Invited Oct 19'), tech: 'Pending', consent: 'Not submitted', interview: 2103, role: 'Backup', addedOn: '2026-09-27', lastActivity: '2026-10-19' },
+  { id: 'r26', pid: 'R-1026', name: 'Benjamin Hart', src: 'member', email: 'benjamin.hart@example.com', phone: '+1 555 0126', segments: seg('Male'), ai: M('Not assigned'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-08-28', lastActivity: '2026-10-07' },
+  { id: 'r27', pid: 'R-1027', name: 'Freya Nolan', src: 'member', email: 'freya.nolan@example.co.uk', phone: '+44 20 5550 0127', segments: seg('Other'), ai: M('Completed', 'Oct 17'), live: M('Scheduled', 'Oct 28, 09:30'), tech: 'Pending', consent: 'Signed', interview: 2105, role: 'Main', addedOn: '2026-10-03', lastActivity: '2026-10-17' },
+  { id: 'r28', pid: 'R-1028', name: 'Mateo Lopez', src: 'member', email: 'mateo.lopez@example.com', phone: '+1 555 0128', segments: seg('Male'), ai: M('Partial', 'Stopped at question 2'), live: M('Not assigned'), tech: 'Not needed', consent: 'Signed', addedOn: '2026-09-16', lastActivity: '2026-10-15' },
+  { id: 'r29', pid: 'R-1029', name: 'Harriet Clarke', src: 'member', email: 'harriet.clarke@example.co.uk', phone: '+44 20 5550 0129', segments: seg('Female'), ai: M('Not assigned'), live: M('Not assigned'), tech: 'Not needed', consent: 'Not submitted', addedOn: '2026-10-12' },
+  { id: 'r30', pid: 'R-1030', name: 'Victor Silva', src: 'member', email: 'victor.silva@example.com', phone: '+1 555 0130', segments: seg('Male'), ai: M('Completed', 'Oct 16'), live: M('Completed', 'Oct 20'), tech: 'Passed', consent: 'Signed', addedOn: '2026-09-04', lastActivity: '2026-10-20' },
 ]
 
 /**
@@ -389,10 +309,8 @@ export function projectCount(sampleCount: number, sampleSize: number, total: num
 }
 
 export const SOURCE_LABELS: Record<Source, string> = {
-  client: 'Client recruit',
-  rio: 'Respondent.io panel',
-  upload: 'Agency upload',
-  paste: 'Spreadsheet paste',
+  rio: 'Panel Recruit',
+  member: 'Member Added',
 }
 export function sourceLabel(r: Respondent): string {
   return SOURCE_LABELS[r.src]

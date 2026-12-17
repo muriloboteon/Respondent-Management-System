@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react'
  * (?state=…), so a link opens the page in that state.
  */
 
-export type ScenarioId = 'default' | 'empty-project' | 'no-results' | 'empty-view' | 'loading' | 'loading-then'
+export type ScenarioId = 'default' | 'no-segments' | 'view-only' | 'empty-project' | 'empty-no-segments' | 'no-results' | 'empty-view' | 'loading' | 'loading-then'
 
 export interface ScenarioCategory {
   id: string
@@ -18,14 +18,18 @@ export interface ScenarioCategory {
 export const SCENARIO_CATEGORIES: ScenarioCategory[] = [
   {
     id: 'respondents',
-    label: 'One view of every respondent',
+    label: 'Respondents',
+    // In the order a user meets them: loading, empty, with data, results, permissions.
     states: [
-      { id: 'default', label: 'Default', description: 'The sample respondents' },
-      { id: 'empty-project', label: 'Empty project', description: 'First visit, no respondents yet' },
-      { id: 'no-results', label: 'No search/filter results', description: 'A search that matches no one' },
-      { id: 'empty-view', label: 'Empty view', description: 'A saved view that matches no one' },
-      { id: 'loading', label: 'Loading', description: 'Skeleton rows that stay' },
-      { id: 'loading-then', label: 'Loading, then loaded', description: 'Rows come in after 2.5 s; pick again to replay' },
+      { id: 'default', label: 'Default', description: 'Sample respondents, all columns' },
+      { id: 'loading', label: 'Loading', description: 'Skeleton rows, never finishes' },
+      { id: 'loading-then', label: 'Loading, then loaded', description: 'Rows appear after 2.5 s. Pick again to replay' },
+      { id: 'empty-no-segments', label: 'Empty project, no segments', description: 'No respondents, segments or custom columns yet' },
+      { id: 'empty-project', label: 'Empty project', description: 'No respondents yet, segments already set up' },
+      { id: 'no-segments', label: 'No segments', description: 'Respondents, but no segment or custom columns' },
+      { id: 'no-results', label: 'No results', description: 'A search or filter that matches no one' },
+      { id: 'empty-view', label: 'Empty saved view', description: 'A saved view whose filters match no one' },
+      { id: 'view-only', label: 'View only', description: 'Can see respondents but not change them' },
     ],
   },
 ]

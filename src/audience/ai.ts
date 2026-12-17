@@ -54,32 +54,11 @@ const LITERAL: Rule[] = [
   [/\bnon-?binary\b/i, 'gender', ['Non-binary']],
   ...countryOptions.map((c): Rule => [new RegExp(`\\b${escape(c)}\\b`, 'i'), 'country', [c]]),
   ...COUNTRY_ALIASES.map(([re, c]): Rule => [re, 'country', [c]]),
-  [/\b(latin americ(a|an|ans)|latam)\b/i, 'zone', ['MAZ', 'SAZ']],
-  [/\b(central america|caribbean)\b/i, 'zone', ['MAZ']],
-  [/\bsouth america(n|ns)?\b/i, 'zone', ['SAZ']],
-  [/\bnorth america(n|ns)?\b/i, 'zone', ['NAZ']],
-  [/\beurope(an|ans)?\b/i, 'zone', ['EUR']],
-  [/\b(asia-pacific|apac)\b/i, 'zone', ['APAC']],
-  [/\blow[- ]income\b/i, 'income', ['Low income']],
-  [/\b(medium|middle|mid)[- ]income\b/i, 'income', ['Medium income']],
-  [/\bhigh[- ]income\b/i, 'income', ['High income']],
   [/\b18\s*(-|–|to)\s*24\b/i, 'age', ['LDA–24']],
   [/\b25\s*(-|–|to)\s*34\b/i, 'age', ['25–34']],
   [/\b35\s*(-|–|to)\s*44\b/i, 'age', ['35–44']],
   [/\b45\s*(-|–|to)\s*54\b/i, 'age', ['45–54']],
   [/(\b55\+|\bover 55\b|\b55 and over\b)/i, 'age', ['55+']],
-  [/\burban\b/i, 'environment', ['Urban']],
-  [/\bsuburban\b/i, 'environment', ['Suburban']],
-  [/\brural\b/i, 'environment', ['Rural']],
-  [/\bstudents?\b/i, 'employment', ['Student']],
-  [/\b(retired|retirees?)\b/i, 'employment', ['Retired']],
-  [/\b(self-employed|freelancers?)\b/i, 'employment', ['Self-employed']],
-  [/\bunemployed\b/i, 'employment', ['Unemployed']],
-  [/\b(grocery|supermarkets?)\b/i, 'channel', ['Grocery']],
-  [/\bconvenience stores?\b/i, 'channel', ['Convenience']],
-  [/\bliquor stores?\b/i, 'channel', ['Liquor store']],
-  [/\bdelivery apps?\b/i, 'channel', ['Delivery app']],
-  [/\be-?commerce\b/i, 'channel', ['E-commerce']],
 ]
 
 /** What a description only implies ("young", "parents"). */
@@ -87,19 +66,10 @@ const INFERRED: Rule[] = [
   [/\b(young|gen z|youth)\b/i, 'age', ['LDA–24']],
   [/\bmillennials?\b/i, 'age', ['25–34', '35–44']],
   [/\b(older|seniors?|elderly)\b/i, 'age', ['55+']],
-  [/\b(lapsed|former|stopped|quit|used to)\b/i, 'recency', ['P12M+: Non-drinkers']],
-  [/\b(weekly|heavy)\b/i, 'recency', ['P7D: Lovers']],
-  [/\b(regular|loyal|frequent)\b/i, 'recency', ['P7D: Lovers', 'P4W: Occasionals']],
-  [/\b(occasional|light)\b/i, 'recency', ['P4W: Occasionals', 'P3M–P12M: Drinkers']],
-  [/\b(parents?|families|family|moms?|dads?|mothers?|fathers?)\b/i, 'household', ['Lives with partner + kids under 18', 'Single parent']],
-  [/\b(affluent|wealthy|premium)\b/i, 'income', ['High income']],
-  [/\bonline\b/i, 'channel', ['E-commerce']],
-  [/\b(city|cities|metropolitan)\b/i, 'environment', ['Urban']],
 ]
 
 /**
- * The rules the AI uses now: only for Demographic segments, the ones audiences support. The
- * behavioral rules above (consumption, purchase channel) wait for when those are supported.
+ * The rules the AI uses now: only for the segments audiences support (see isCriteriaSegment).
  */
 const NAMED = LITERAL.filter(([, key]) => isCriteriaSegment(key))
 const IMPLIED = INFERRED.filter(([, key]) => isCriteriaSegment(key))

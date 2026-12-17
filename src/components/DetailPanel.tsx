@@ -15,9 +15,6 @@ import { PanelResize } from './PanelResize'
 import { StatusTag, Tag } from './Tag'
 import { ASSIGN_ITEMS } from './respondentActions'
 import { QUALIFICATIONS, qualification, type Qualification } from '../table/qualification'
-import { audienceLabel, projectAudiences, respondentAudienceIds } from '../table/audienceMembership'
-import { criteriaEntries, segmentLabel } from '../audience/model'
-import { routeHash } from '../study/router'
 import { screenerResponse, type ScreenerAnswer } from '../table/screener'
 
 type TabId = 'details' | 'screener'
@@ -42,9 +39,8 @@ function techResult(tech: string) {
 }
 
 function addedNote(r: Respondent) {
-  if (r.src === 'paste') return 'Added today by pasting from a spreadsheet'
-  if (r.src === 'upload') return `Added ${shortDate(r.addedOn)} by [teammate] through upload`
-  return `Added ${shortDate(r.addedOn)} through ${sourceLabel(r).toLowerCase()}`
+  if (r.src === 'member') return `Added ${shortDate(r.addedOn)} by [teammate]`
+  return `Added ${shortDate(r.addedOn)} through ${sourceLabel(r)}`
 }
 
 const METHODS = [
@@ -94,31 +90,6 @@ function detailFields(r: Respondent, hideContact: boolean): { shown: Field[]; em
   add('Incentive', null)
   add('Recruiter', null)
   return { shown, empty }
-}
-
-/**
- * The project audiences they are in, and why: the criteria they match. Membership follows the
- * criteria set on the Audiences page, so the link opens the audience there.
- */
-function RespondentAudiences({ r }: { r: Respondent }) {
-  const audiences = projectAudiences()
-  const ids = respondentAudienceIds(r, audiences)
-  if (ids.length === 0) return <p className="field-note">Not in any of the project&apos;s audiences.</p>
-  return (
-    <ul className="respondent-audiences">
-      {ids.map((id) => {
-        const a = audiences.find((x) => x.id === id)!
-        return (
-          <li key={id}>
-            <a className="respondent-audience-name" href={routeHash({ name: 'audiences', audience: id })}>{audienceLabel(a)}</a>
-            <span className="respondent-audience-sub">
-              Matches {criteriaEntries(a.criteria).map(([key]) => `${segmentLabel(key)}: ${(r.segments[key] ?? []).filter((v) => a.criteria[key]?.includes(v)).join(', ')}`).join(' · ')}
-            </span>
-          </li>
-        )
-      })}
-    </ul>
-  )
 }
 
 /** A label / value row; editable rows show a pencil on hover. */
@@ -173,8 +144,8 @@ function Glance({ title, summary, children }: { title: string; summary: ReactNod
   )
 }
 
-function WorkItem({ label, m, kind }: { label: string; m: MethodStatus; kind: 'ai' | 'live' }) {
-  const action = m.s === 'Not assigned' ? (kind === 'live' ? 'Schedule' : 'Assign') : m.s === 'Not scheduled' ? 'Schedule' : ''
+function WorkItem({ label, m, kind, readOnly }: { label: string; m: MethodStatus; kind: 'ai' | 'live'; readOnly: boolean }) {
+  const action = readOnly ? '' : m.s === 'Not assigned' ? (kind === 'live' ? 'Schedule' : 'Assign') : m.s === 'Not scheduled' ? 'Schedule' : ''
   return (
     <li className="work-item">
       <span className="work-main">
@@ -195,9 +166,30 @@ function AnswerValue({ a }: { a: ScreenerAnswer }) {
 }
 
 /** The screener's questions and the respondent's answers, with the result on top. */
-function ScreenerTab({ r, onQualificationChange }: { r: Respondent; onQualificationChange: (next: Qualification) => void }) {
-  const response = screenerResponse(r)
+function ScreenerTab({ r, readOnly, onQualificationChange }: { r: Respondent; readOnly: boolean; onQualificationChange: (next: Qualification) => void }) {
   const current = qualification(r)
+  // Rows added in the table never took the screener: only the Qualification choice.
+  if (r.noScreener) {
+    return (
+      <div className="screener-summary">
+        {readOnly ? (
+          current ? <Tag variant={current === 'Qualified' ? 'ok' : 'danger'}>{current}</Tag> : null
+        ) : (
+          <Dropdown
+            label="Qualification"
+            value={current}
+            placeholder="Not set"
+            options={QUALIFICATIONS}
+            renderOption={(q) => <Tag variant={q === 'Qualified' ? 'ok' : 'danger'}>{q}</Tag>}
+            onChange={onQualificationChange}
+          />
+        )}
+        <span>No screener response: added by a team member.</span>
+      </div>
+    )
+  }
+
+  const response = screenerResponse(r)
   const total = response.answers.length + response.notAsked
   const summary = response.qualified
     ? `Completed ${shortDate(response.completedOn)} · ${total} questions`
@@ -206,14 +198,18 @@ function ScreenerTab({ r, onQualificationChange }: { r: Respondent; onQualificat
   return (
     <>
       <div className="screener-summary">
-        {/* Same choice as the table's Qualification cell: always one of the two */}
-        <Dropdown
-          label="Qualification"
-          value={current}
-          options={QUALIFICATIONS}
-          renderOption={(q) => <Tag variant={q === 'Qualified' ? 'ok' : 'danger'}>{q}</Tag>}
-          onChange={onQualificationChange}
-        />
+        {/* Same choice as the table's Qualification cell. View only: just the result. */}
+        {readOnly ? (
+          <Tag variant={current === 'Qualified' ? 'ok' : 'danger'}>{current}</Tag>
+        ) : (
+          <Dropdown
+            label="Qualification"
+            value={current}
+            options={QUALIFICATIONS}
+            renderOption={(q) => <Tag variant={q === 'Qualified' ? 'ok' : 'danger'}>{q}</Tag>}
+            onChange={onQualificationChange}
+          />
+        )}
         <span>{summary}</span>
       </div>
 
@@ -245,6 +241,8 @@ function ScreenerTab({ r, onQualificationChange }: { r: Respondent; onQualificat
 
 interface Props {
   r: Respondent
+  /** View only: the respondent's information without anything that changes it (Assign, Remove, edits). */
+  readOnly?: boolean
   /** True when the detail is expanded into a centered modal. */
   asDialog: boolean
   /** True when the docked panel can be resized. */
@@ -266,7 +264,7 @@ interface Props {
 }
 
 export function DetailPanel({
-  r, asDialog, resizable, width, closeRef, prevId, nextId, onNavigate, onWidthChange, expanded, onToggleExpand, onClose, onRemove, onUpdate,
+  r, readOnly = false, asDialog, resizable, width, closeRef, prevId, nextId, onNavigate, onWidthChange, expanded, onToggleExpand, onClose, onRemove, onUpdate,
 }: Props) {
   const [assignOpen, setAssignOpen] = useState(false)
   // Kept while moving to the previous or next respondent, so screener answers can be read in a row
@@ -328,23 +326,27 @@ export function DetailPanel({
           {/* Same actions as the bulk actions and the row menu, minus Segment (segments
               aren't changed from this panel); Export and Remove are icon-only here. */}
           <span className="detail-actions">
-            <button
-              type="button"
-              className="btn btn-sm btn-outline"
-              data-menu-anchor="detail-assign"
-              aria-haspopup="menu"
-              aria-expanded={assignOpen}
-              onClick={() => setAssignOpen((open) => !open)}
-            >
-              Assign
-              <Icon name="caretDown" small />
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                className="btn btn-sm btn-outline"
+                data-menu-anchor="detail-assign"
+                aria-haspopup="menu"
+                aria-expanded={assignOpen}
+                onClick={() => setAssignOpen((open) => !open)}
+              >
+                Assign
+                <Icon name="caretDown" small />
+              </button>
+            )}
             <button type="button" className="btn btn-sm btn-outline btn-icon" aria-label="Export to CSV" title="Export to CSV">
               <Icon name="download" />
             </button>
-            <button type="button" className="btn btn-sm btn-outline btn-danger btn-icon" aria-label="Remove from project" title="Remove from project" onClick={onRemove}>
-              <Icon name="trash" />
-            </button>
+            {!readOnly && (
+              <button type="button" className="btn btn-sm btn-outline btn-danger btn-icon" aria-label="Remove from project" title="Remove from project" onClick={onRemove}>
+                <Icon name="trash" />
+              </button>
+            )}
           </span>
         </header>
 
@@ -371,7 +373,7 @@ export function DetailPanel({
             doing (sessions and activities), followed by the checks and dates. */}
         <div id={`${ids}-panel`} role="tabpanel" aria-labelledby={`${ids}-tab-${tab}`} className="detail-body">
           {tab === 'screener' ? (
-            <ScreenerTab r={r} onQualificationChange={(next) => onUpdate({ qualification: next })} />
+            <ScreenerTab r={r} readOnly={readOnly} onQualificationChange={(next) => onUpdate({ qualification: next })} />
           ) : (
             <>
               <Fold title="Details" boxed>
@@ -384,17 +386,13 @@ export function DetailPanel({
                 <Fold title="More fields" boxed open={false} aside={empty.join(', ')}>
                   <dl className="field-grid">
                     {empty.map((label) => (
-                      <FieldRow key={label} label={label} editable>
+                      <FieldRow key={label} label={label} editable={!readOnly}>
                         <span className="cell-dash">None</span>
                       </FieldRow>
                     ))}
                   </dl>
                 </Fold>
               )}
-    
-              <Fold title="Audiences" boxed>
-                <RespondentAudiences r={r} />
-              </Fold>
 
               <Fold title="Segments" boxed>
                 <dl className="field-grid">
@@ -405,7 +403,7 @@ export function DetailPanel({
     
               <Fold title="Sessions and activities" boxed>
                 <ul className="work-list">
-                  {METHODS.map((m) => <WorkItem key={m.key} label={m.label} m={r[m.key]} kind={m.key} />)}
+                  {METHODS.map((m) => <WorkItem key={m.key} label={m.label} m={r[m.key]} kind={m.key} readOnly={readOnly} />)}
                 </ul>
               </Fold>
     
@@ -429,7 +427,7 @@ export function DetailPanel({
       </div>
 
       {/* In the page's body: the modal's transform would otherwise trap the fixed menu inside it */}
-      {assignOpen &&
+      {assignOpen && !readOnly &&
         createPortal(
           <FloatingMenu
             anchorKey="detail-assign"

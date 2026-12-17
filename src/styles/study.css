@@ -70,14 +70,6 @@
 .page-head a.btn-outline { color: var(--foreground); }
 .page-head a.btn-primary, .page-head a.btn-primary:hover { color: var(--foreground-label); }
 
-/* Respondent panel (hub): the audiences a respondent belongs to */
-.respondent-audiences { display: flex; flex-direction: column; gap: var(--sp-2-5); margin: 0; padding: 0; list-style: none; }
-.respondent-audiences > li { display: flex; flex-direction: column; gap: 2px; padding-left: var(--sp-3); border-left: 2px solid var(--foreground-accent); }
-.respondent-audience-name { font-weight: 600; color: var(--foreground-primary); text-decoration: none; overflow-wrap: anywhere; }
-.respondent-audience-name:hover { text-decoration: underline; color: var(--foreground-primary); }
-.respondent-audience-sub { font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); overflow-wrap: anywhere; }
-
-
 /* Study builder: full screen like the activity builder, its header across the top */
 .study-builder { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 .builder-header {

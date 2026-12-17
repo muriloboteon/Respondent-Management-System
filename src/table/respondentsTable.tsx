@@ -40,7 +40,6 @@ import { allTimezones, timezoneDescription, timezoneInfo, timezoneSearchText } f
 import { FEATURES } from '../features'
 import { matchesFilters, type Filters } from '../filters/filters'
 import { QUALIFICATIONS, qualification, type Qualification } from './qualification'
-import { respondentAudienceNames } from './audienceMembership'
 import { segmentColumnId, type Draft } from '../import/spreadsheetPaste'
 
 export interface RespondentColumnMeta {
@@ -61,6 +60,8 @@ export type RecordingKind = 'self' | 'tech'
 export const PINNED_WIDTH_SHARE = 0.5
 
 export interface RespondentTableMeta {
+  /** The user can only view the table: no cell edits, no entry row (the "View only" prototype state). */
+  readOnly: boolean
   selectedId: string | null
   menu: MenuState
   /** "Rename" was picked in this row's menu: its name turns into a text field. */
@@ -127,6 +128,12 @@ const byUtcOffset: SortFn<typeof features, Respondent> = (a, b, id) =>
     const ty = timezoneInfo(y)
     return tx.offset - ty.offset || tx.id.localeCompare(ty.id)
   })
+/** The number in a respondent's ID ("R-1001" → "1001"), as the ID column shows it. */
+export const respondentNumber = (r: Respondent) => r.pid.replace(/\D/g, '')
+
+/** IDs compare as numbers, so 999 comes before 1000. */
+const byId: SortFn<typeof features, Respondent> = (a, b, id) =>
+  compareDefined(a.getValue(id), b.getValue(id), (x: string, y: string) => x.localeCompare(y, undefined, { numeric: true }))
 const byFavorite: SortFn<typeof features, Respondent> = (a, b, id) =>
   compareDefined(a.getValue(id), b.getValue(id), (x: boolean, y: boolean) => Number(y) - Number(x))
 /**
@@ -363,28 +370,20 @@ function ContactCell({ r, field, shown, meta }: { r: Respondent; field: 'email' 
   )
 }
 
-/** Screener result, changed from the cell's menu. Always one of the two: there is no "Not set". */
+/** Screener result, changed from the cell's menu. Blank for rows added in the table until someone sets it. */
 function QualificationCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
   const value = qualification(r)
   return (
     <EditableOptions
       label={`Qualification for ${r.name}`}
       anchorKey={`cell:${r.id}:qualification`}
-      value={[value]}
+      value={value ? [value] : []}
       options={QUALIFICATIONS}
       onCommit={([next]) => next && meta.onUpdate(r.id, { qualification: next as Qualification })}
     >
-      <Tag variant={value === 'Qualified' ? 'ok' : 'danger'}>{value}</Tag>
+      {value && <Tag variant={value === 'Qualified' ? 'ok' : 'danger'}>{value}</Tag>}
     </EditableOptions>
   )
-}
-
-/**
- * The audiences they are in. Set by each audience's criteria on the Audiences page, so it is
- * read-only here: editing their segments moves them in or out.
- */
-function AudienceCell({ r }: { r: Respondent }) {
-  return <SegmentCell values={respondentAudienceNames(r)} />
 }
 
 /** Timezone: IANA ID with today's UTC offset; the menu searches every IANA zone. */
@@ -432,6 +431,15 @@ function RoleCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
 
 /** Favorite: a star toggled straight from the cell, outlined until it is set. */
 function FavoriteCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
+  // View only: the star as it is, not a button.
+  if (meta.readOnly) {
+    return (
+      <span className={r.fav ? 'fav-toggle is-on is-readonly' : 'fav-toggle is-readonly'}>
+        <Icon name={r.fav ? 'star' : 'starOutline'} />
+        <span className="sr-only">{r.fav ? 'Favorite' : 'Not a favorite'}</span>
+      </span>
+    )
+  }
   return (
     <button
       type="button"
@@ -466,6 +474,15 @@ export const columns = helper.columns([
     meta: { kind: 'core' },
     cell: ({ row, table }) => <RespondentCell row={row} meta={table.options.meta!} />,
   }),
+  // The respondent's ID in the project, given when they are added: just its number (1001…), shown, not edited.
+  helper.accessor((r) => respondentNumber(r), {
+    id: 'pid',
+    header: 'ID',
+    sortFn: byId,
+    size: 100,
+    meta: { kind: 'int' },
+    cell: ({ getValue }) => <TextCell value={getValue()} />,
+  }),
   // Screener result: a green tag for qualified respondents, red for disqualified ones.
   helper.accessor((r) => qualification(r), {
     id: 'qualification',
@@ -474,15 +491,6 @@ export const columns = helper.columns([
     size: 150,
     meta: { kind: 'int' },
     cell: ({ row, table }) => <QualificationCell r={row.original} meta={table.options.meta!} />,
-  }),
-  // The project audiences they are in, by each audience's criteria (set on the Audiences page).
-  helper.accessor((r) => respondentAudienceNames(r).join(', '), {
-    id: 'audiences',
-    header: 'Audience',
-    sortFn: byText,
-    size: 230,
-    meta: { kind: 'int' },
-    cell: ({ row }) => <AudienceCell r={row.original} />,
   }),
   helper.accessor((r) => r.role, {
     id: 'role',

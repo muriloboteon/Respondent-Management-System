@@ -1,11 +1,25 @@
 import { useSyncExternalStore } from 'react'
-import { MAX_AUDIENCES, SAMPLE_AUDIENCES, isAudienceList, newAudienceId, type AudienceDraft, type ProjectAudience } from './model'
+import { MAX_AUDIENCES, SAMPLE_AUDIENCES, criteriaEntries, isAudienceList, newAudienceId, type AudienceDraft, type ProjectAudience } from './model'
 
 /*
  * The project's audiences, remembered in this browser. One shared store, so the Audiences page, its
  * editor, the grid's Audience column and filter, and the respondent panel all see the same list.
  */
 export const PROJECT_AUDIENCES_KEY = 'respondent-hub:drawer-2:project-audiences:v3'
+
+/** Sample audiences built on segments the project no longer has (Income, Zone, Environment), and their replacements. */
+const RETIRED_SAMPLES: Record<string, string> = { 'latam-women-mid-income': 'latam-women', 'suburban-25-44': 'price-driven-25-44' }
+
+/**
+ * A stored list brought up to date: retired samples give way to their replacements, and criteria on
+ * segments the project no longer has are dropped, so the audiences saved in this browser survive.
+ */
+function upToDate(list: ProjectAudience[]): ProjectAudience[] {
+  return list.map((a) => {
+    const replacement = SAMPLE_AUDIENCES.find((s) => s.id === RETIRED_SAMPLES[a.id])
+    return replacement ?? { ...a, criteria: Object.fromEntries(criteriaEntries(a.criteria)) }
+  })
+}
 
 let cache: ProjectAudience[] | null = null
 const listeners = new Set<() => void>()
@@ -14,7 +28,7 @@ function read(): ProjectAudience[] {
   if (cache) return cache
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(PROJECT_AUDIENCES_KEY) ?? 'null')
-    cache = isAudienceList(parsed) ? parsed : SAMPLE_AUDIENCES
+    cache = isAudienceList(parsed) ? upToDate(parsed) : SAMPLE_AUDIENCES
   } catch {
     cache = SAMPLE_AUDIENCES
   }

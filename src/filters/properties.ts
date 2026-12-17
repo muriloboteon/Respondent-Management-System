@@ -8,7 +8,6 @@ import {
   type Respondent,
 } from '@data/respondents'
 import { QUALIFICATIONS, qualification } from '../table/qualification'
-import { audienceLabel, projectAudiences, respondentAudienceIds } from '../table/audienceMembership'
 
 /* ---------- Properties people can filter by ---------- */
 
@@ -54,20 +53,8 @@ const contact = (r: Respondent, field: 'email' | 'phone') => (r.src === 'rio' ||
 /** The table's columns, in the table's order and with the same names, plus the dates a respondent carries. */
 export const PROPERTIES: PropertyDef[] = [
   { id: 'name', label: 'Respondent', type: 'text', category: 'respondent', column: 'respondent', options: [], get: (r) => r.name },
-  { id: 'qualification', label: 'Qualification', type: 'single', category: 'respondent', column: 'qualification', options: opts(...QUALIFICATIONS), get: (r) => qualification(r) },
-  {
-    id: 'audiences',
-    label: 'Audience',
-    type: 'multi',
-    category: 'respondent',
-    column: 'audiences',
-    // The project's audiences can change on the Audiences page, so the choices are read each time.
-    get options(): Array<[string, string]> {
-      return projectAudiences().map((a) => [a.id, audienceLabel(a)])
-    },
-    optional: true,
-    get: (r) => respondentAudienceIds(r),
-  },
+  { id: 'pid', label: 'ID', type: 'text', category: 'respondent', column: 'pid', options: [], get: (r) => r.pid.replace(/\D/g, '') },
+  { id: 'qualification', label: 'Qualification', type: 'single', category: 'respondent', column: 'qualification', options: opts(...QUALIFICATIONS), optional: true, get: (r) => qualification(r) },
   { id: 'role', label: 'Role', type: 'single', category: 'respondent', column: 'role', options: opts(...INTERVIEW_ROLES), optional: true, get: (r) => r.role },
   { id: 'live', label: 'Async activities', type: 'single', category: 'respondent', column: 'live', options: opts('Completed', 'Not completed'), get: (r) => r.liveDoc },
   { id: 'tech', label: 'Tech check', type: 'single', category: 'respondent', column: 'tech', options: opts('Completed', 'Attempted', 'Not sent'), optional: true, get: (r) => status(r.tech) },

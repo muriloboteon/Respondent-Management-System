@@ -8,9 +8,11 @@ import { Icon } from './Icon'
  * A labelled single-choice field: a trigger shaped like a text field opens the app's own option
  * menu (the same one as the table's single-choice cells), not the browser's native list.
  */
-export function Dropdown<T extends string>({ label, value, options, renderOption = (v) => v, onChange }: {
+export function Dropdown<T extends string>({ label, value, placeholder = 'Select', options, renderOption = (v) => v, onChange }: {
   label: string
-  value: T
+  /** Unset shows the placeholder. */
+  value: T | undefined
+  placeholder?: string
   options: readonly T[]
   /** How an option shows in the field and in the list, e.g. as a status tag. Plain text by default. */
   renderOption?: (option: T) => ReactNode
@@ -41,7 +43,7 @@ export function Dropdown<T extends string>({ label, value, options, renderOption
         onClick={() => setOpen((o) => !o)}
         onKeyDown={onTriggerKey}
       >
-        <span className="dropdown-value">{renderOption(value)}</span>
+        <span className="dropdown-value">{value === undefined ? <span className="dropdown-placeholder">{placeholder}</span> : renderOption(value)}</span>
       </button>
       {open &&
         createPortal(
@@ -66,7 +68,7 @@ export function Dropdown<T extends string>({ label, value, options, renderOption
 function DropdownMenu<T extends string>({ label, anchorKey, value, options, renderOption, onPick, onClose }: {
   label: string
   anchorKey: string
-  value: T
+  value: T | undefined
   options: readonly T[]
   renderOption: (option: T) => ReactNode
   onPick: (next: T) => void

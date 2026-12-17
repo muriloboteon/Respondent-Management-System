@@ -21,7 +21,7 @@ function screenerQualification(r: Respondent): Qualification {
   return screenerResponse(r).qualified ? 'Qualified' : 'Disqualified'
 }
 
-/** Whether the respondent passed the screener, or the status someone set by hand. */
-export function qualification(r: Respondent): Qualification {
-  return r.qualification ?? screenerQualification(r)
+/** Whether the respondent passed the screener, or the status someone set by hand. Blank for rows added in the table. */
+export function qualification(r: Respondent): Qualification | undefined {
+  return r.qualification ?? (r.noScreener ? undefined : screenerQualification(r))
 }
