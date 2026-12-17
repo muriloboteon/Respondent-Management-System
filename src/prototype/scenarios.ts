@@ -18,7 +18,7 @@ export interface ScenarioCategory {
 export const SCENARIO_CATEGORIES: ScenarioCategory[] = [
   {
     id: 'respondents',
-    label: 'Respondents',
+    label: 'One view of every respondent',
     // In the order a user meets them: loading, empty, with data, results, permissions.
     states: [
       { id: 'default', label: 'Default', description: 'Sample respondents, all columns' },
