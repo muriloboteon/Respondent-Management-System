@@ -18,7 +18,7 @@ export interface TooltipTitle {
  * (Arrow=Bottom), kept inside the viewport with the arrow still pointing at the anchor's center.
  * Purely visual: it repeats text that is already on the page, so it is hidden from assistive tech.
  */
-export function Tooltip({ label, title, anchor }: { label: string; title?: TooltipTitle; anchor: DOMRect }) {
+export function Tooltip({ label, title, note, anchor }: { label: string; title?: TooltipTitle; note?: string; anchor: DOMRect }) {
   const ref = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
@@ -48,6 +48,13 @@ export function Tooltip({ label, title, anchor }: { label: string; title?: Toolt
           </span>
           <span className="tooltip-text">{label}</span>
         </span>
+      ) : note ? (
+        // DS "Tooltip" (Content=Descriptive) styles: the label as a semibold title, a hairline, a softer note
+        <span className="tooltip-body tooltip-desc">
+          <span className="tooltip-desc-title">{label}</span>
+          <span className="tooltip-sep" />
+          <span className="tooltip-desc-text">{note}</span>
+        </span>
       ) : (
         <span className="tooltip-body">{label}</span>
       )}
@@ -59,11 +66,12 @@ export function Tooltip({ label, title, anchor }: { label: string; title?: Toolt
 /** Shows a tooltip for an element after the hover delay; `hide` cancels or removes it. */
 export function useHoverTooltip() {
   const timer = useRef<number | undefined>(undefined)
-  const [tip, setTip] = useState<{ label: string; title?: TooltipTitle; anchor: DOMRect } | null>(null)
+  const [tip, setTip] = useState<{ label: string; title?: TooltipTitle; note?: string; anchor: DOMRect } | null>(null)
 
-  const show = (el: HTMLElement, label: string, title?: TooltipTitle) => {
+  /** `note`: a softer line under the label, which becomes the title (not with `title`). */
+  const show = (el: HTMLElement, label: string, title?: TooltipTitle, note?: string) => {
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setTip({ label, title, anchor: el.getBoundingClientRect() }), SHOW_DELAY)
+    timer.current = window.setTimeout(() => setTip({ label, title, note, anchor: el.getBoundingClientRect() }), SHOW_DELAY)
   }
   const hide = () => {
     window.clearTimeout(timer.current)
@@ -84,13 +92,13 @@ export function useHoverTooltip() {
   }, [tip])
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
-  return { tooltip: tip && <Tooltip label={tip.label} title={tip.title} anchor={tip.anchor} />, show, hide }
+  return { tooltip: tip && <Tooltip label={tip.label} title={tip.title} note={tip.note} anchor={tip.anchor} />, show, hide }
 }
 
 /**
  * Text that truncates with an ellipsis and shows its full value in a tooltip on hover,
- * only while it is actually cut off. With a `hint`, the tooltip always shows and carries
- * the hint, after the full value when the text is cut off.
+ * only while it is actually cut off. With a `hint`, the tooltip always shows: the full value
+ * as its title, the hint under it.
  */
 export function TruncatedText({ className, hint, children }: { className: string; hint?: string; children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null)
@@ -102,7 +110,7 @@ export function TruncatedText({ className, hint, children }: { className: string
     // Cut off on one line (ellipsis) or after a few lines (line clamp); 1px of rounding isn't a cut.
     const cutOff = el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1
     const text = el.textContent ?? ''
-    if (hint) show(el, cutOff ? `${text} · ${hint}` : hint)
+    if (hint) show(el, text, undefined, hint)
     else if (cutOff) show(el, text)
   }
 
@@ -155,18 +163,22 @@ export function IconButton({
 /**
  * An icon that stands in for a text label: the label is in a tooltip and for screen readers.
  * With a `detail`, the tooltip shows the label as its title (with `icon`) above the detail.
+ * With a `note`, the label is the title and the note goes under it (the note is the caller's
+ * to announce: it isn't read with the label).
  */
 export function IconLabel({
   className,
   label,
   detail,
   icon,
+  note,
   children,
 }: {
   className: string
   label: string
   detail?: string
   icon?: IconName
+  note?: string
   children: ReactNode
 }) {
   const { tooltip, show, hide } = useHoverTooltip()
@@ -174,7 +186,9 @@ export function IconLabel({
     <>
       <span
         className={className}
-        onMouseEnter={(e) => (detail ? show(e.currentTarget, detail, { text: label, icon }) : show(e.currentTarget, label))}
+        onMouseEnter={(e) =>
+          detail ? show(e.currentTarget, detail, { text: label, icon }) : show(e.currentTarget, label, undefined, note)
+        }
         onMouseLeave={hide}
       >
         {children}

@@ -14,7 +14,7 @@ import {
   type Filters,
   type Mode,
 } from '../filters/filters'
-import { CATEGORY_LABELS, NOT_SET, PROPERTIES, choicesFor, getProperty, type PropCategory, type PropertyDef } from '../filters/properties'
+import { CATEGORY_LABELS, NOT_SET, allProperties, choicesFor, getProperty, hasProperty, type PropCategory, type PropertyDef } from '../filters/properties'
 import { Checkbox } from './Checkbox'
 import { Icon } from './Icon'
 import { PanelResize } from './PanelResize'
@@ -220,7 +220,8 @@ export function FilterPanel({ filters, data, toProject, resizable, width, onWidt
   const [active, setActive] = useState(0)
 
   // Newly added properties first, then the others that filter (in the order they were applied).
-  const shownIds = [...new Set([...added, ...conditions.map((c) => c.prop)])]
+  // A custom column deleted while the drawer is open takes its section away.
+  const shownIds = [...new Set([...added, ...conditions.map((c) => c.prop)])].filter(hasProperty)
   const shown = shownIds.map(getProperty)
   const shownSet = new Set(shownIds)
   const activeCount = activeConditions(conditions).length
@@ -258,7 +259,7 @@ export function FilterPanel({ filters, data, toProject, resizable, width, onWidt
 
   // The "Add a filter" list: properties not shown yet, matching the typed text, grouped.
   const q = query.trim().toLowerCase()
-  const choices = PROPERTIES.filter((p) => !shownSet.has(p.id) && p.label.toLowerCase().includes(q))
+  const choices = allProperties().filter((p) => !shownSet.has(p.id) && p.label.toLowerCase().includes(q))
   const groups = (Object.keys(CATEGORY_LABELS) as PropCategory[])
     .map((cat) => [cat, choices.filter((p) => p.category === cat)] as const)
     .filter(([, list]) => list.length > 0)

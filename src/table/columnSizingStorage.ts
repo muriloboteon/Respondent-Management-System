@@ -1,4 +1,5 @@
 import type { ColumnSizingState } from '@tanstack/react-table'
+import { isCustomColumnId } from './customColumns'
 import { columns } from './respondentsTable'
 
 /** Bump the version when column ids or default widths change incompatibly. */
@@ -28,7 +29,7 @@ export function loadColumnSizing(): ColumnSizingState {
     if (!parsed || typeof parsed !== 'object') return DEFAULT_COLUMN_SIZING
     const sizing: ColumnSizingState = {}
     for (const [id, width] of Object.entries(parsed)) {
-      if (COLUMN_IDS.has(id) && typeof width === 'number' && Number.isFinite(width) && width > 0) sizing[id] = width
+      if ((COLUMN_IDS.has(id) || isCustomColumnId(id)) && typeof width === 'number' && Number.isFinite(width) && width > 0) sizing[id] = width
     }
     return Object.keys(sizing).length ? sizing : DEFAULT_COLUMN_SIZING
   } catch {

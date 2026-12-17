@@ -1,6 +1,7 @@
 import type { ColumnOrderState, ColumnPinningState, ColumnVisibilityState, SortingState } from '@tanstack/react-table'
 import { activeConditions, cloneCondition, conditionsKey, type Condition, type Mode } from '../filters/filters'
 import { hasProperty } from '../filters/properties'
+import { getCustomColumns, isCustomColumnId } from '../table/customColumns'
 import { columns } from '../table/respondentsTable'
 
 /* ---------- What a view stores ---------- */
@@ -46,13 +47,16 @@ export const VIEW_NAME_MAX = 60
 
 /* ---------- Comparing setups ---------- */
 
-const COLUMN_IDS: string[] = (columns as readonly { id?: string }[]).flatMap((c) => (c.id ? [c.id] : []))
-const KNOWN_COLUMNS = new Set(COLUMN_IDS)
+const BUILT_IN_IDS: string[] = (columns as readonly { id?: string }[]).flatMap((c) => (c.id ? [c.id] : []))
+const BUILT_IN = new Set(BUILT_IN_IDS)
+/** Every column, the ones people added (see customColumns) last. */
+const columnIds = () => [...BUILT_IN_IDS, ...getCustomColumns().map((c) => c.id)]
+const isKnownColumn = (id: string) => BUILT_IN.has(id) || isCustomColumnId(id)
 
 /** The order as drawn: known ids in the stored order, then any column it leaves out, in definition order. */
 function fullOrder(order: ColumnOrderState) {
-  const known = order.filter((id) => KNOWN_COLUMNS.has(id))
-  return [...known, ...COLUMN_IDS.filter((id) => !known.includes(id))]
+  const known = order.filter(isKnownColumn)
+  return [...known, ...columnIds().filter((id) => !known.includes(id))]
 }
 
 /**
@@ -80,7 +84,7 @@ function viewKey(s: ViewState) {
   const pinned = s.columnPinning.start
   return JSON.stringify([
     conditionsKey(s.conditions),
-    COLUMN_IDS.filter((id) => s.columnVisibility[id] === false),
+    columnIds().filter((id) => s.columnVisibility[id] === false),
     fullOrder(s.columnOrder).filter((id) => !pinned.includes(id)),
     pinned,
     s.sorting.map((x) => [x.id, x.desc]),
@@ -94,10 +98,10 @@ export const sameViewState = (a: ViewState, b: ViewState) => viewKey(a) === view
 const COLUMN_LABELS = new Map(
   (columns as readonly { id?: string; header?: unknown }[]).flatMap((c) => (c.id ? [[c.id, String(c.header ?? c.id)] as const] : [])),
 )
-export const columnLabel = (id: string) => COLUMN_LABELS.get(id) ?? id
-export const COLUMN_COUNT = COLUMN_IDS.length
+export const columnLabel = (id: string) => COLUMN_LABELS.get(id) ?? getCustomColumns().find((c) => c.id === id)?.label ?? id
+export const columnCount = () => columnIds().length
 
-const hiddenIds = (s: ViewState) => COLUMN_IDS.filter((id) => s.columnVisibility[id] === false)
+const hiddenIds = (s: ViewState) => columnIds().filter((id) => s.columnVisibility[id] === false)
 
 /** What a view shows, in words: filters stay as conditions (shown as chips), the rest as text. */
 export function describeState(s: ViewState) {
@@ -105,10 +109,10 @@ export function describeState(s: ViewState) {
   const sort = s.sorting[0]
   return {
     conditions: activeConditions(s.conditions),
-    shown: COLUMN_COUNT - hidden.length,
+    shown: columnCount() - hidden.length,
     hidden: hidden.map(columnLabel),
     pinned: s.columnPinning.start.filter((id) => id !== 'respondent').map(columnLabel),
-    orderChanged: fullOrder(s.columnOrder).join() !== COLUMN_IDS.join(),
+    orderChanged: fullOrder(s.columnOrder).join() !== columnIds().join(),
     sort: sort ? `${columnLabel(sort.id)}, ${sort.desc ? 'descending' : 'ascending'}` : 'None',
   }
 }
@@ -152,16 +156,16 @@ export function parseViewState(v: unknown): ViewState | null {
   const columnVisibility: ColumnVisibilityState = {}
   if (isObject(v.columnVisibility)) {
     for (const [id, shown] of Object.entries(v.columnVisibility)) {
-      if (KNOWN_COLUMNS.has(id) && typeof shown === 'boolean') columnVisibility[id] = shown
+      if (isKnownColumn(id) && typeof shown === 'boolean') columnVisibility[id] = shown
     }
   }
   // An empty order is the default one; a stored one gets the columns added since in their place.
-  const stored = isStringList(v.columnOrder) ? v.columnOrder.filter((id) => KNOWN_COLUMNS.has(id)) : []
+  const stored = isStringList(v.columnOrder) ? v.columnOrder.filter(isKnownColumn) : []
   const columnOrder = stored.length ? withAddedColumns(stored) : []
-  const pinning = isObject(v.columnPinning) && isStringList(v.columnPinning.start) ? v.columnPinning.start.filter((id) => KNOWN_COLUMNS.has(id)) : []
+  const pinning = isObject(v.columnPinning) && isStringList(v.columnPinning.start) ? v.columnPinning.start.filter(isKnownColumn) : []
   const columnPinning = { start: ['respondent', ...pinning.filter((id) => id !== 'respondent')], end: [] }
   const sorting = Array.isArray(v.sorting)
-    ? v.sorting.filter((x): x is { id: string; desc: boolean } => isObject(x) && typeof x.id === 'string' && KNOWN_COLUMNS.has(x.id) && typeof x.desc === 'boolean')
+    ? v.sorting.filter((x): x is { id: string; desc: boolean } => isObject(x) && typeof x.id === 'string' && isKnownColumn(x.id) && typeof x.desc === 'boolean')
     : []
   return {
     conditions,

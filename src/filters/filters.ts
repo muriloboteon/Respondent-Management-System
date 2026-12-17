@@ -1,5 +1,5 @@
 import { TODAY, type Respondent } from '@data/respondents'
-import { NOT_SET, choicesFor, getProperty, type PropType } from './properties'
+import { NOT_SET, choicesFor, getProperty, hasProperty, type PropType } from './properties'
 
 /* ---------- Model: one chip per property, every chip must hold (AND) ---------- */
 
@@ -76,6 +76,8 @@ export function applyCondition(conditions: Condition[], next: Condition): Condit
 
 /** A condition still missing its values (no choice, empty text, an unset date) doesn't filter. */
 export function isComplete(c: Condition) {
+  // A deleted custom column, still in a saved view's filters until the page reloads: it filters nothing.
+  if (!hasProperty(c.prop)) return false
   const type = getProperty(c.prop).type
   if (type === 'text' || type === 'date') return c.values.length > 0 && c.values.every((v) => v.trim() !== '')
   return c.values.length > 0

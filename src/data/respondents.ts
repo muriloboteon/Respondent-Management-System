@@ -37,6 +37,8 @@ export interface Respondent {
   rio?: string
   /** Values per segment (see SEGMENTS); a missing or empty list means not set. */
   segments: SegmentValues
+  /** Values of the columns people added to the table, by column id (see table/customColumns). */
+  custom?: Record<string, string>
   /** IANA ID, e.g. "America/New_York" (see data/timezones). Unset when unknown. */
   timezone?: string
   /** ID of the live interview session the respondent is assigned to (see INTERVIEW_SESSIONS). */

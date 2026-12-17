@@ -795,6 +795,8 @@ svg.icon-sm { width: 12px; height: 12px; }
 /* Table — DS "Table / Table Header Row / Table Row / Table Cell" */
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .thead-group { position: sticky; top: 0; z-index: 5; }
+/* A little room after the last row, so the table scrolls just past it */
+.tbl:not(.has-overlay) .tbody::after { content: ''; display: block; height: 32px; }
 
 /* Tall enough screens: the list card fills the viewport down to the bottom gutter and the
    table scrolls inside it on both axes, so the horizontal scrollbar and header row stay in
@@ -816,6 +818,8 @@ svg.icon-sm { width: 12px; height: 12px; }
 }
 .tbl { font-size: var(--fs-sm); }
 .tr { display: grid; grid-template-columns: var(--grid-cols); align-items: stretch; border-bottom: 1px solid var(--foreground-border); --row-bg: var(--surface-background); background: var(--row-bg); }
+/* Body rows end at the last column: their line and fill stop there (header only under the "+") */
+.tbody .tr { grid-template-columns: var(--body-cols, var(--grid-cols)); width: max-content; }
 /* Hover, the checked row and the row open in Respondent details share one fill */
 .tbody .tr:hover,
 .tbody .tr.is-selected,
@@ -830,6 +834,17 @@ svg.icon-sm { width: 12px; height: 12px; }
 /* Column dividers: every header and body cell closes with a vertical line */
 .th, .td { border-right: 1px solid var(--foreground-border); }
 .th-pii { margin-left: auto; font-size: 11px; font-weight: 400; color: var(--foreground-muted); }
+/* The "+" after the last column header: adds a column (NewColumnPopover) */
+.th.th-add { justify-content: center; padding: 0; }
+.new-column-pop {
+  /* With the menus, above the side panel and the modal */
+  position: fixed; z-index: 65; width: 400px; max-width: calc(100vw - 16px);
+  display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-5);
+  background: var(--surface-background); border: 1px solid var(--foreground-border);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-md);
+}
+.new-column-pii { display: flex; align-items: center; gap: var(--sp-2); }
+.new-column-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); }
 .th-label { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-0-5); min-width: 0; overflow: hidden; }
 .th-text { display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 100%; color: var(--foreground); }
 .th-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -858,6 +873,13 @@ svg.icon-sm { width: 12px; height: 12px; }
 .tooltip-rich { display: flex; flex-direction: column; gap: var(--sp-1); max-width: 260px; padding: var(--sp-2) var(--sp-3); }
 .tooltip-title { display: flex; align-items: center; gap: var(--sp-1-5); font-size: var(--fs-sm); font-weight: 600; line-height: 20px; }
 .tooltip-text { font-weight: 400; }
+/* DS "Tooltip" (Content=Descriptive) sizes and colors: a semibold title, a hairline, a softer regular note.
+   Wider than the DS's 240px, so long column names stay readable. */
+/* Two classes, so the DS padding wins over .tooltip-body's, which comes later */
+.tooltip-body.tooltip-desc { display: flex; flex-direction: column; gap: var(--sp-1-5); padding: var(--sp-2-5) var(--sp-3); }
+.tooltip-sep { height: 1px; background: rgba(255, 255, 255, 0.2); }
+.tooltip-desc-title { font-weight: 600; line-height: 16px; }
+.tooltip-desc-text { color: var(--plum-200); font-weight: 400; line-height: 18px; }
 .tooltip[data-placement="top"] .tooltip-arrow { margin: -2px 0 0 calc(var(--arrow-x, 50%) - 6px); transform: rotate(180deg); }
 .tooltip-body {
   padding: 6px 10px; border-radius: var(--radius-sm);

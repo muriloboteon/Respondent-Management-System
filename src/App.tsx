@@ -33,6 +33,10 @@ import { OrgRail } from './components/OrgRail'
 import { ProjectSidebar } from './components/ProjectSidebar'
 import { AppHeader } from './components/AppHeader'
 import { RespondentsTable } from './components/RespondentsTable'
+import { ADD_COLUMN_ANCHOR, NewColumnPopover } from './components/NewColumnPopover'
+import { addCustomColumn, editCustomColumn, removeCustomColumn, useCustomColumns } from './table/customColumns'
+import { ConfirmDialog } from './components/ConfirmDialog'
+import { anchorFor } from './components/FloatingMenu'
 import { ViewOnlyBadge } from './components/ViewOnlyBadge'
 import { RemoveConfirm } from './components/RemoveConfirm'
 import { BulkActions } from './components/BulkActions'
@@ -62,6 +66,7 @@ import {
   columns,
   features,
   respondentFilter,
+  withCustomColumns,
   withTrailing,
   type MenuState,
   type RecordingKind,
@@ -230,6 +235,11 @@ function RespondentsPage() {
   const [tool, setTool] = useState<Tool | null>(null)
   /** A row whose name should turn into a text field ("Rename" in the row menu). */
   const [renamingId, setRenamingId] = useState<string | null>(null)
+  /** The new column popover is open, under the "+" after the last column header. */
+  const [addingColumn, setAddingColumn] = useState(false)
+  /** A custom column being edited (popover under its header) or waiting on the delete confirmation. */
+  const [editingColumn, setEditingColumn] = useState<string | null>(null)
+  const [deletingColumn, setDeletingColumn] = useState<string | null>(null)
   /** Respondents waiting on the remove confirmation. */
   const [removing, setRemoving] = useState<string[] | null>(null)
   /** The recordings open for a row: its self captures list, or its tech check video. */
@@ -286,9 +296,11 @@ function RespondentsPage() {
   const noSegments = scenario.id === 'no-segments' || scenario.id === 'empty-no-segments'
   /** "View only": the user can see respondents but not change them, so nothing to edit is offered. */
   const readOnly = scenario.id === 'view-only'
+  const customColumns = useCustomColumns()
+  const tableColumns = useMemo(() => withCustomColumns(noSegments ? STANDARD_COLUMNS : columns, customColumns), [noSegments, customColumns])
   const table = useTable({
     features,
-    columns: noSegments ? STANDARD_COLUMNS : columns,
+    columns: tableColumns,
     data,
     getRowId: (r) => r.id,
     state: {
@@ -498,6 +510,41 @@ function RespondentsPage() {
   // An empty project shows no message: just the blank table with its entry row, to type in the first respondents.
   const emptyState = data.length === 0 ? null : <NoResultsOverlay />
 
+  /** Opens the new column popover, under the "+" after the last column header. */
+  const openAddColumn = () => {
+    setMenu(null)
+    setEditingColumn(null)
+    setAddingColumn(true)
+  }
+  const createColumn = (name: string, pii: boolean) => {
+    const column = addCustomColumn(name, pii)
+    setAddingColumn(false)
+    notify(`Column “${column.label}” added`)
+    // The new column is last: bring it into view and put focus on its header.
+    focusColumnHeader(column.id)
+  }
+
+  const focusColumnHeader = (id: string) =>
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.thead [data-col="${CSS.escape(id)}"] .th-label`)?.focus())
+  const editingCustom = customColumns.find((c) => c.id === editingColumn)
+  const deletingCustom = customColumns.find((c) => c.id === deletingColumn)
+  /** Deletes a custom column with its values, and takes it out of the filters, the sort and the column setup. */
+  const deleteColumn = (id: string) => {
+    const label = customColumns.find((c) => c.id === id)?.label ?? ''
+    const without = <T,>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([key]) => key !== id))
+    removeCustomColumn(id)
+    setData((d) => d.map((r) => (r.custom && id in r.custom ? { ...r, custom: without(r.custom) } : r)))
+    setFilters((f) => ({ ...f, conditions: f.conditions.filter((c) => c.prop !== id) }))
+    setSorting((s) => s.filter((x) => x.id !== id))
+    setColumnOrder((o) => o.filter((x) => x !== id))
+    setColumnPinning((p) => ({ ...p, start: p.start.filter((x) => x !== id) }))
+    setColumnVisibility((v) => without(v))
+    setColumnSizing((s) => without(s))
+    setDeletingColumn(null)
+    notify(`Column “${label}” deleted`)
+    requestAnimationFrame(() => anchorFor(ADD_COLUMN_ANCHOR)?.focus())
+  }
+
   let menuNode = null
   if (menu?.type === 'col') {
     const column = table.getColumn(menu.id)
@@ -562,6 +609,21 @@ function RespondentsPage() {
               } as const,
             ]),
       ])
+      // Columns people added: edited (name and PII) or deleted here (not in View only).
+      const custom = customColumns.find((c) => c.id === column.id)
+      if (custom && !readOnly) {
+        groups.push([
+          {
+            label: 'Edit column',
+            icon: 'pencil',
+            onSelect: () => {
+              setAddingColumn(false)
+              setEditingColumn(custom.id)
+            },
+          },
+          { label: 'Delete column', icon: 'trash', danger: true, onSelect: () => setDeletingColumn(custom.id) },
+        ])
+      }
       const items = groups.flatMap((group, g) => group.map((item, i) => ({ ...item, separatorBefore: g > 0 && i === 0 })))
       menuNode = (
         <FloatingMenu
@@ -653,9 +715,6 @@ function RespondentsPage() {
                 {!readOnly && (
                   <>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem icon={<Icon name="plus" />} description="Add a blank column to the end of the table">
-                      New Custom Column
-                    </DropdownMenuItem>
                     <DropdownMenuItem icon={<Icon name="arrowsLeftRight" />} description="Create segments from existing custom columns">
                       Recreate custom columns as segments
                     </DropdownMenuItem>
@@ -733,6 +792,7 @@ function RespondentsPage() {
               // The prototype knows the project's size before loading; the product would need it from the backend.
               loadingCount={data.length}
               emptyState={emptyState}
+              addColumn={readOnly ? undefined : { open: addingColumn, onOpen: () => (addingColumn ? setAddingColumn(false) : openAddColumn()) }}
             />
             {/* Status bar under the grid (as in AG Grid / MUI X): rows shown. The picked count is on the
                 floating bulk actions bar. Screen readers hear both through the status region in the list header. */}
@@ -819,6 +879,39 @@ function RespondentsPage() {
       <div className="scrim" onClick={closeSidePanel} />
       <div className="scrim-sheet" />
       {menuNode}
+      {addingColumn && !readOnly && (
+        <NewColumnPopover
+          takenNames={table.getAllLeafColumns().map((c) => String(c.columnDef.header))}
+          onSave={createColumn}
+          onClose={() => setAddingColumn(false)}
+        />
+      )}
+      {editingCustom && !readOnly && (
+        <NewColumnPopover
+          key={editingCustom.id}
+          editing={{ id: editingCustom.id, name: editingCustom.label, pii: editingCustom.pii }}
+          takenNames={table.getAllLeafColumns().filter((c) => c.id !== editingCustom.id).map((c) => String(c.columnDef.header))}
+          onSave={(name, pii) => {
+            editCustomColumn(editingCustom.id, name, pii)
+            setEditingColumn(null)
+            focusColumnHeader(editingCustom.id)
+          }}
+          onClose={() => setEditingColumn(null)}
+        />
+      )}
+      {deletingCustom && (
+        <ConfirmDialog
+          title="Delete column?"
+          confirmLabel="Delete column"
+          onCancel={() => {
+            setDeletingColumn(null)
+            focusColumnHeader(deletingCustom.id)
+          }}
+          onConfirm={() => deleteColumn(deletingCustom.id)}
+        >
+          “{deletingCustom.label}” and all its values will be removed from the table. This can’t be undone.
+        </ConfirmDialog>
+      )}
       {removing && (
         <RemoveConfirm
           names={removing.map((id) => data.find((r) => r.id === id)?.name ?? id)}

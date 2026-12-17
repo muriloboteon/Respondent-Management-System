@@ -7,6 +7,7 @@ import {
   sourceLabel,
   type Respondent,
 } from '@data/respondents'
+import { getCustomColumns } from '../table/customColumns'
 import { QUALIFICATIONS, qualification } from '../table/qualification'
 
 /* ---------- Properties people can filter by ---------- */
@@ -17,7 +18,7 @@ import { QUALIFICATIONS, qualification } from '../table/qualification'
  */
 export type PropType = 'single' | 'multi' | 'boolean' | 'text' | 'date'
 
-export type PropCategory = 'respondent' | 'segment'
+export type PropCategory = 'respondent' | 'segment' | 'custom'
 
 export interface PropertyDef {
   id: string
@@ -36,6 +37,7 @@ export interface PropertyDef {
 export const CATEGORY_LABELS: Record<PropCategory, string> = {
   respondent: 'Respondent',
   segment: 'Segments',
+  custom: 'Custom columns',
 }
 
 /** Stands for "no value" among a condition's values. */
@@ -79,18 +81,36 @@ export const PROPERTIES: PropertyDef[] = [
 ]
 
 const BY_ID = new Map(PROPERTIES.map((p) => [p.id, p]))
+
+/**
+ * The columns people added (see customColumns), filtered as text by their column id. Hidden PII
+ * can't be filtered, as email can't.
+ */
+function customProperties(): PropertyDef[] {
+  return getCustomColumns().flatMap((c) =>
+    c.pii && limitPII
+      ? []
+      : [{ id: c.id, label: c.label, type: 'text', category: 'custom', column: c.id, options: [], get: (r) => r.custom?.[c.id] || undefined }],
+  )
+}
+
+/** Every property, the custom columns last. */
+export const allProperties = (): PropertyDef[] => [...PROPERTIES, ...customProperties()]
+
+const findProperty = (id: string) => BY_ID.get(id) ?? customProperties().find((p) => p.id === id)
+
 export function getProperty(id: string): PropertyDef {
-  const prop = BY_ID.get(id)
+  const prop = findProperty(id)
   if (!prop) throw new Error(`Unknown filter property: ${id}`)
   return prop
 }
 
 /** False for ids that are no longer filterable (e.g. from an older saved view). */
-export const hasProperty = (id: string) => BY_ID.has(id)
+export const hasProperty = (id: string) => findProperty(id) !== undefined
 
 /** The filter for a table column, if the column can be filtered. */
 export function propertyForColumn(columnId: string): PropertyDef | undefined {
-  return PROPERTIES.find((p) => p.column === columnId)
+  return allProperties().find((p) => p.column === columnId)
 }
 
 /** The property's choices, with "Not set" last when some respondents have no value. */

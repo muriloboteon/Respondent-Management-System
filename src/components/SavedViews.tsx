@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent 
 import { summarize } from '../filters/filters'
 import type { SavedViewsApi } from '../views/useSavedViews'
 import {
-  COLUMN_COUNT,
+  columnCount,
   DEFAULT_VIEW_NAME,
   VIEW_NAME_MAX,
   describeState,
@@ -336,7 +336,7 @@ function ViewFacts({ state, heading }: { state: ViewState; heading?: string }) {
         <div>
           <dt>Columns</dt>
           <dd>
-            {d.shown} of {COLUMN_COUNT} shown{d.orderChanged ? ', custom order' : ''}
+            {d.shown} of {columnCount()} shown{d.orderChanged ? ', custom order' : ''}
             {d.hidden.length > 0 && <span className="vm-sub" title={d.hidden.join(', ')}>Hidden: {d.hidden.join(', ')}</span>}
           </dd>
         </div>

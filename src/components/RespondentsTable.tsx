@@ -9,14 +9,21 @@ import { CellsReadOnly } from './EditableCell'
 import { ENTRY_ROW_ID, EntryRow } from './EntryRow'
 import { CELL_PEEK, CELL_START, cellFrom, cellMove, startsEdit } from './gridCells'
 import { Icon } from './Icon'
-import { IconLabel, TruncatedText } from './Tooltip'
+import { ADD_COLUMN_ANCHOR } from './NewColumnPopover'
+import { IconLabel, TruncatedText, useHoverTooltip } from './Tooltip'
 import { isHeaderDragClick, useHeaderDrag } from './useHeaderDrag'
 
 type Table = ReactTable<typeof features, Respondent>
 type Header = ReturnType<Table['getHeaderGroups']>[number]['headers'][number]
 
-/** Tooltip on segment column names, which otherwise look like any other column. */
-const SEGMENT_HINT = 'Segment column · Automatically created from your segments'
+/**
+ * The note under every column's name in its header tooltip: what kind of column it is and how it
+ * got into the table, one verb ("Added") for all three, so only the difference changes.
+ */
+const SEGMENT_HINT = 'Segment column · Added automatically from your segments'
+const CUSTOM_HINT = 'Custom column · Added by your team'
+const STANDARD_HINT = 'Standard column · Added by default'
+const columnHint = (kind: string) => (kind === 'seg' ? SEGMENT_HINT : kind === 'custom' ? CUSTOM_HINT : STANDARD_HINT)
 
 function ariaSort(sorted: false | 'asc' | 'desc'): 'ascending' | 'descending' | 'none' {
   return sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'
@@ -92,6 +99,32 @@ const ROW_HEADER_ID = 'respondent'
 
 /** Width of the row number column (FEATURES.rowNumberColumn), before every other column. */
 const NUMBER_COLUMN_W = 48
+
+/** Width of the "+" after the last column header. */
+const ADD_COLUMN_W = 48
+
+/** The "+" after the last column: opens the new column popover (NewColumnPopover). */
+function AddColumnHeader({ open, onOpen }: { open: boolean; onOpen: () => void }) {
+  const { tooltip, show, hide } = useHoverTooltip()
+  return (
+    <div role="columnheader" className="th th-add" aria-label="Add column">
+      <button
+        type="button"
+        className="icon-btn"
+        data-menu-anchor={ADD_COLUMN_ANCHOR}
+        aria-label="Add column"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={onOpen}
+        onMouseEnter={(e) => show(e.currentTarget, 'Add column')}
+        onMouseLeave={hide}
+      >
+        <Icon name="plus" />
+      </button>
+      {tooltip}
+    </div>
+  )
+}
 
 /** Where a column sticks while scrolling sideways: its offset, and whether it is the last one that sticks. */
 type StickyPos = { left: number; edge: boolean }
@@ -192,7 +225,10 @@ function HeaderCell({ table, header, sticky, dragged, onDragStart }: {
         {/* No click handler of its own: the click reaches the header's. */}
         <button type="button" className="th-label">
           <span className="th-text">
-            <table.FlexRender header={header} />
+            <TruncatedText className="th-name" hint={STANDARD_HINT}>
+              <table.FlexRender header={header} />
+            </TruncatedText>
+            <span className="sr-only">{STANDARD_HINT}</span>
             <SortIcon sorted={sorted} />
           </span>
         </button>
@@ -202,19 +238,20 @@ function HeaderCell({ table, header, sticky, dragged, onDragStart }: {
   }
 
   const menuOpen = meta.menu?.type === 'col' && meta.menu.id === column.id
+  const hint = columnHint(colMeta.kind)
   const text = (
     <span className="th-text">
       {column.getIsPinned() && (
         <IconLabel className="th-pin" label="Pinned column"><Icon name="pin" small /></IconLabel>
       )}
       {colMeta.icon ? (
-        <IconLabel className="th-icon" label={String(column.columnDef.header)}><Icon name={colMeta.icon} /></IconLabel>
+        <IconLabel className="th-icon" label={String(column.columnDef.header)} note={hint}><Icon name={colMeta.icon} /></IconLabel>
       ) : (
-        <TruncatedText className="th-name" hint={colMeta.kind === 'seg' ? SEGMENT_HINT : undefined}>
+        <TruncatedText className="th-name" hint={hint}>
           <table.FlexRender header={header} />
         </TruncatedText>
       )}
-      {colMeta.kind === 'seg' && <span className="sr-only">{SEGMENT_HINT}</span>}
+      {hint && <span className="sr-only">{hint}</span>}
       {canSort && <SortIcon sorted={sorted} />}
     </span>
   )
@@ -307,6 +344,7 @@ export function RespondentsTable({
   loading = false,
   loadingCount,
   emptyState,
+  addColumn,
 }: {
   table: Table
   pinLimit: number
@@ -316,6 +354,8 @@ export function RespondentsTable({
   /** How many respondents are loading, when known beforehand: caps the skeleton rows. */
   loadingCount?: number
   emptyState?: ReactNode
+  /** The "+" after the last column header, to add a column; left out when people can't add one. */
+  addColumn?: { open: boolean; onOpen: () => void }
 }) {
   const meta = table.options.meta!
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -358,10 +398,15 @@ export function RespondentsTable({
   const numberWidth = numbered ? NUMBER_COLUMN_W : 0
   const sticky = stickyPositions(table, pinLimit, numberWidth)
   // Column widths come from TanStack sizing state. A trailing 1fr track fills any
-  // leftover width, so the table still spans the card when columns are narrow.
+  // leftover width, so the header still spans the card when columns are narrow. Body rows
+  // (--body-cols) end at the last column, like Airtable's: under the "+" and to its right
+  // there are no cells, lines or row fills, only the header.
+  const addWidth = addColumn ? ADD_COLUMN_W : 0
+  const bodyCols = `${numbered ? `${NUMBER_COLUMN_W}px ` : ''}${headers.map((h) => `${h.column.getSize()}px`).join(' ')}`
   const tableStyle = {
-    '--grid-cols': `${numbered ? `${NUMBER_COLUMN_W}px ` : ''}${headers.map((h) => `${h.column.getSize()}px`).join(' ')} minmax(0, 1fr)`,
-    minWidth: `${table.getTotalSize() + numberWidth}px`,
+    '--grid-cols': `${bodyCols}${addColumn ? ` ${ADD_COLUMN_W}px` : ''} minmax(0, 1fr)`,
+    '--body-cols': bodyCols,
+    minWidth: `${table.getTotalSize() + numberWidth + addWidth}px`,
   } as CSSProperties
   const rows = loading ? [] : withTrailing(table.getRowModel().rows, meta.trailingIds)
   const fitRows = bodyHeight ? Math.max(1, Math.ceil(bodyHeight / SKELETON_ROW_H)) : SKELETON_ROWS_FALLBACK
@@ -424,6 +469,7 @@ export function RespondentsTable({
                 onDragStart={onHeaderPointerDown}
               />
             ))}
+            {addColumn && <AddColumnHeader {...addColumn} />}
           </div>
         </div>
 

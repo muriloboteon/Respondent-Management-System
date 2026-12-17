@@ -13,6 +13,7 @@ import {
   rowSelectionFeature,
   rowSortingFeature,
   tableFeatures,
+  type ColumnDef,
   type Row,
   type SortFn,
 } from '@tanstack/react-table'
@@ -41,9 +42,11 @@ import { FEATURES } from '../features'
 import { matchesFilters, type Filters } from '../filters/filters'
 import { QUALIFICATIONS, qualification, type Qualification } from './qualification'
 import { segmentColumnId, type Draft } from '../import/spreadsheetPaste'
+import { CUSTOM_VALUE_MAX, type CustomColumnDef } from './customColumns'
 
 export interface RespondentColumnMeta {
-  kind: 'int' | 'std' | 'core' | 'seg'
+  /** `custom`: a column people added themselves (see customColumns). */
+  kind: 'int' | 'std' | 'core' | 'seg' | 'custom'
   /** The header shows this icon, with the column name in a tooltip. */
   icon?: IconName
   /** Personal data: the header shows a "PII" marker. */
@@ -174,8 +177,9 @@ export function respondentFilter(row: RespondentRow, _columnId: string, filters:
 
 /* ---------- Cells ---------- */
 
+/** Empty stays blank, as in spreadsheets and other data grids. */
 function SegmentCell({ values }: { values: readonly string[] }) {
-  if (!values.length) return <span className="cell-dash">—</span>
+  if (!values.length) return null
   return <TagList values={values} />
 }
 
@@ -350,13 +354,58 @@ function segmentColumn(def: SegmentDef) {
   })
 }
 
-function TextCell({ value }: { value: string }) {
-  return <span className={value === '—' ? 'cell-dash' : 'cell-main'}>{value}</span>
+/** Hidden PII sorts nowhere, as email and phone do: its order would give the values away. */
+const customValue = (r: Respondent, def: CustomColumnDef) => (def.pii && limitPII ? undefined : r.custom?.[def.id] || undefined)
+
+/** A column people added: free text, edited in the cell; hidden while PII is limited when it holds PII. */
+function customColumn(def: CustomColumnDef) {
+  return helper.accessor((r) => customValue(r, def), {
+    id: def.id,
+    header: def.label,
+    sortFn: byText,
+    size: 180,
+    meta: { kind: 'custom', pii: def.pii },
+    cell: ({ row, table }) => {
+      const r = row.original
+      if (def.pii && limitPII) return <TextCell value="Hidden" muted />
+      const value = r.custom?.[def.id] ?? ''
+      return (
+        <EditableText
+          label={`${def.label} for ${r.name}`}
+          rule={{ label: def.label, max: CUSTOM_VALUE_MAX }}
+          value={value}
+          onCommit={(v) => table.options.meta!.onUpdate(row.id, { custom: { ...r.custom, [def.id]: v } })}
+        >
+          <TextCell value={value} />
+        </EditableText>
+      )
+    },
+  })
 }
+
+/** The table's columns followed by the ones people added, in the order they were added. */
+export type RespondentColumnDef = ColumnDef<typeof features, Respondent, any>
+
+export function withCustomColumns(base: readonly RespondentColumnDef[], custom: readonly CustomColumnDef[]): RespondentColumnDef[] {
+  return [...base, ...custom.map(customColumn)]
+}
+
+/**
+ * An empty value stays blank, as in spreadsheets and other data grids. `muted`: a value that
+ * can't be there, said in words ("Not shared", "Hidden"), not a blank someone could fill in.
+ */
+function TextCell({ value, muted = false }: { value: string; muted?: boolean }) {
+  if (!value) return null
+  return <span className={muted ? 'cell-dash' : 'cell-main'}>{value}</span>
+}
+
+/** Panel recruits: Respondent.io shares no contact details. Hidden: Limit Access to PII is on. */
+const contactShown = (r: Respondent, field: 'email' | 'phone') =>
+  r.src === 'rio' ? 'Not shared' : limitPII ? 'Hidden' : (r[field] ?? '')
 
 /** Email and phone: edited as text where the respondent has contact details. */
 function ContactCell({ r, field, shown, meta }: { r: Respondent; field: 'email' | 'phone'; shown: string; meta: RespondentTableMeta }) {
-  if (!canEditContact(r)) return <TextCell value={shown} />
+  if (!canEditContact(r)) return <TextCell value={shown} muted />
   return (
     <EditableText
       label={`${field === 'email' ? 'Email' : 'Phone'} for ${r.name}`}
@@ -405,9 +454,7 @@ function TimezoneCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta })
           <span className="cell-main">{tz.id}</span>
           <span className="cell-sub">{tz.offsetLabel}</span>
         </>
-      ) : (
-        <span className="cell-dash">—</span>
-      )}
+      ) : null}
     </EditableOptions>
   )
 }
@@ -564,7 +611,7 @@ export const columns = helper.columns([
     meta: { kind: 'int', icon: 'starOutline' },
     cell: ({ row, table }) => <FavoriteCell r={row.original} meta={table.options.meta!} />,
   }),
-  helper.accessor((r) => (r.src === 'rio' ? '—' : limitPII ? 'Hidden' : (r.email ?? '—')), {
+  helper.accessor((r) => contactShown(r, 'email'), {
     id: 'email',
     header: 'Email',
     sortFn: byEmail,
@@ -572,7 +619,7 @@ export const columns = helper.columns([
     meta: { kind: 'std', pii: true },
     cell: ({ row, table, getValue }) => <ContactCell r={row.original} field="email" shown={getValue()} meta={table.options.meta!} />,
   }),
-  helper.accessor((r) => (r.src === 'rio' ? '—' : limitPII ? 'Hidden' : (r.phone ?? '—')), {
+  helper.accessor((r) => contactShown(r, 'phone'), {
     id: 'phone',
     header: 'Phone',
     sortFn: byPhone,
