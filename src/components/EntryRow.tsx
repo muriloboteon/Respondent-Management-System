@@ -2,7 +2,7 @@ import { useRef, useState, type ClipboardEvent, type CSSProperties } from 'react
 import { isMultiCell } from '../import/spreadsheetPaste'
 import { NAME_RULE, PHONE_RULE, emailRule, type RespondentTableMeta } from '../table/respondentsTable'
 import { useCellStart, useInlineEdit, type TextRule } from './EditableCell'
-import { CELL_START, cellFrom, focusAfterEdit } from './gridCells'
+import { CELL_START, SELECT_COL_ID, cellFrom, focusAfterEdit } from './gridCells'
 import { Icon } from './Icon'
 import { useHoverTooltip } from './Tooltip'
 
@@ -103,10 +103,12 @@ function EntryCell({ colId, label, value, rule, addHint, onCommit }: {
  * added: type a name (and email or phone) or paste rows copied from Excel. Pasted cells fill the columns from the pasted
  * cell on (see onPasteRows); a single value opens that cell's field with it.
  */
-export function EntryRow({ columns, numbered, meta }: {
+export function EntryRow({ columns, numbered, headTabIndex, meta }: {
   columns: EntryColumn[]
   /** The row number has its own first column (FEATURES.rowNumberColumn), not a place in the Respondent cell. */
   numbered: boolean
+  /** The row number cell's tabIndex: the arrow keys reach it, as in the rows above. */
+  headTabIndex: number
   meta: RespondentTableMeta
 }) {
   /** Email and phone typed before the name; the respondent is added once the name is saved. */
@@ -176,7 +178,7 @@ export function EntryRow({ columns, numbered, meta }: {
   return (
     <div role="row" className="tr entry-row" aria-label="New respondent: type, or paste rows from a spreadsheet" onPaste={onPaste}>
       {numbered && (
-        <div role="gridcell" className="row-head">
+        <div role="gridcell" className="row-head" data-row={ENTRY_ROW_ID} data-col={SELECT_COL_ID} tabIndex={headTabIndex}>
           <span className="row-num" aria-hidden="true" />
         </div>
       )}

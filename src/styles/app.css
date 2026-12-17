@@ -1055,6 +1055,8 @@ button.th-label { padding: 0; border: 0; background: none; font: inherit; color:
   outline: 2px solid var(--cell-ring); outline-offset: -1px; border-right-color: transparent; z-index: 1;
 }
 .tbody .td.pinned:focus-within, .tbody .td.sticky:focus-within, .td.pinned:has(> .cell-edit[data-open], > .cell-input) { z-index: 3; }
+/* The row number cell, reached with the arrow keys, gets the same ring (it's pinned, so above the cells) */
+.tbody .row-head:focus-within { outline: 2px solid var(--cell-ring); outline-offset: -1px; z-index: 3; }
 /* A value that can't be saved: the ring turns red (5.6:1 or more on every row background) */
 .td:has(> .cell-input[aria-invalid="true"]) { outline-color: var(--coral-700); }
 /* Editing: the cell lifts off the row */

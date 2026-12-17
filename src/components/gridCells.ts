@@ -12,7 +12,13 @@ export const CELL_START = 'cellstart'
 /** Sent to a cell's `.chip-list` (Space) to show or hide every tag when some don't fit. */
 export const CELL_PEEK = 'cellpeek'
 
-const cellsOf = (row: Element) => Array.from(row.children).filter((c): c is HTMLElement => c.classList.contains('td'))
+/** `data-col` of the row number cell (FEATURES.rowNumberColumn), where the row's checkbox is. */
+export const SELECT_COL_ID = 'row-select'
+
+/** A cell the arrow keys reach: a data cell, or a row's number cell with its checkbox. */
+export const GRID_CELL = '.td[data-row], .row-head[data-row]'
+
+const cellsOf = (row: Element) => Array.from(row.children).filter((c): c is HTMLElement => c.matches(GRID_CELL))
 
 /** The cell a move lands on, or null at the grid's edge. */
 export function cellFrom(td: Element, move: CellMove): HTMLElement | null {

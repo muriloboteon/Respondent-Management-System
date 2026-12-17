@@ -7,7 +7,7 @@ import { withTrailing, type features } from '../table/respondentsTable'
 import { Checkbox } from './Checkbox'
 import { CellsReadOnly } from './EditableCell'
 import { ENTRY_ROW_ID, EntryRow } from './EntryRow'
-import { CELL_PEEK, CELL_START, cellFrom, cellMove, startsEdit } from './gridCells'
+import { CELL_PEEK, CELL_START, GRID_CELL, SELECT_COL_ID, cellFrom, cellMove, startsEdit } from './gridCells'
 import { Icon } from './Icon'
 import { ADD_COLUMN_ANCHOR } from './NewColumnPopover'
 import { IconLabel, TruncatedText, useHoverTooltip } from './Tooltip'
@@ -283,11 +283,11 @@ function HeaderCell({ table, header, sticky, dragged, onDragStart }: {
  * Keys on a body cell, like the MUI X Data Grid: the arrows, Home and End move between cells;
  * Enter, F2 or typing starts editing an editable cell (not when the user can only view the grid). Space shows every tag of a cell whose tags
  * don't all fit. On other cells Enter and Space press the cell's button; in the Respondent cell Enter opens the respondent, Space picks the row and
- * Shift+F10 (or the menu key) opens the row actions.
+ * Shift+F10 (or the menu key) opens the row actions. On the row number cell Space picks the row.
  */
 function onCellKeyDown(e: KeyboardEvent<HTMLDivElement>) {
   const target = e.target as HTMLElement
-  const td = target.closest<HTMLElement>('.td[data-row]')
+  const td = target.closest<HTMLElement>(GRID_CELL)
   // Text fields and the cell menus (portals, outside the cell) handle their own keys.
   if (!td || target.matches('input:not([type="checkbox"])')) return
   const onCell = target === td
@@ -310,9 +310,15 @@ function onCellKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     td.querySelector<HTMLElement>(selector)?.click()
   }
   const tags = td.querySelector<HTMLElement>('.chip-list[data-overflow]')
-  if (td.classList.contains('sticky')) {
+  if (td.classList.contains('row-head')) {
+    if (e.key === ' ') press('.checkbox input')
+  } else if (td.classList.contains('sticky')) {
     if (e.key === 'Enter') press('.who-name')
-    else if (e.key === ' ') press('.checkbox input')
+    else if (e.key === ' ') {
+      // The row's checkbox is in the row number column (FEATURES.rowNumberColumn), outside this cell
+      e.preventDefault()
+      td.closest('[role="row"]')?.querySelector<HTMLElement>('.checkbox input')?.click()
+    }
     else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) press('.row-menu')
   } else if (e.key === ' ' && tags) {
     // Tags that don't all fit: Space shows every one, like the MUI X Data Grid's multi-select cells.
@@ -419,10 +425,10 @@ export function RespondentsTable({
   const activeShown =
     active &&
     (active.row === ENTRY_ROW_ID || rows.some((row) => row.id === active.row)) &&
-    headers.some((h) => h.column.id === active.col)
+    ((numbered && active.col === SELECT_COL_ID) || headers.some((h) => h.column.id === active.col))
   const tabStop = activeShown ? active : { row: rows[0]?.id ?? ENTRY_ROW_ID, col: headers[0].column.id }
   const onCellFocus = (e: FocusEvent<HTMLDivElement>) => {
-    const td = (e.target as Element).closest<HTMLElement>('.td[data-row]')
+    const td = (e.target as Element).closest<HTMLElement>(GRID_CELL)
     if (!td) return
     const { row, col } = td.dataset as { row: string; col: string }
     if (row !== active?.row || col !== active?.col) setActive({ row, col })
@@ -508,8 +514,14 @@ export function RespondentsTable({
               aria-selected={row.id === meta.selectedId || undefined}
             >
               {numbered && (
-                // Not a .td: arrow keys move between the data cells only.
-                <div role="gridcell" className="row-head">
+                // Reached with the arrow keys like the data cells; Space picks the row.
+                <div
+                  role="gridcell"
+                  className="row-head"
+                  data-row={row.id}
+                  data-col={SELECT_COL_ID}
+                  tabIndex={tabStop && tabStop.row === row.id && tabStop.col === SELECT_COL_ID ? 0 : -1}
+                >
                   <span className="row-select">
                     <Checkbox
                       tabIndex={-1}
@@ -538,7 +550,14 @@ export function RespondentsTable({
               })}
             </div>
           ))}
-          {!loading && !emptyOverlay && !meta.readOnly && <EntryRow columns={entryColumns} numbered={numbered} meta={meta} />}
+          {!loading && !emptyOverlay && !meta.readOnly && (
+            <EntryRow
+              columns={entryColumns}
+              numbered={numbered}
+              headTabIndex={tabStop.row === ENTRY_ROW_ID && tabStop.col === SELECT_COL_ID ? 0 : -1}
+              meta={meta}
+            />
+          )}
           </CellsReadOnly.Provider>
         </div>
       </div>
