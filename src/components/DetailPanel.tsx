@@ -87,8 +87,6 @@ function detailFields(r: Respondent, hideContact: boolean): { shown: Field[]; em
   add('Timezone', timezoneLabel(r))
   add('Source', sourceLabel(r))
   add('Prior participation', r.prior)
-  add('Incentive', null)
-  add('Recruiter', null)
   return { shown, empty }
 }
 
