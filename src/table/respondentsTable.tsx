@@ -526,6 +526,14 @@ export const columns = helper.columns([
     // Empty for now: the cells will show an icon once it is chosen. Sorting and filters still use the status.
     cell: () => null,
   }),
+  // Pre-work: header only for now. Its statuses (and so sorting and filters) aren't defined yet.
+  helper.display({
+    id: 'prework',
+    header: 'Pre-work',
+    size: 120,
+    meta: { kind: 'int' },
+    cell: () => null,
+  }),
   helper.accessor((r) => r.prior, {
     id: 'prior',
     header: 'Repeat Respondent',

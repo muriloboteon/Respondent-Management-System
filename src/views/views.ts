@@ -59,12 +59,13 @@ function fullOrder(order: ColumnOrderState) {
  * Columns added after people could save a column order, with the column each one follows. A saved
  * order without them would draw them last; they go in their place instead.
  */
-const ADDED_COLUMNS: Array<[id: string, after: string]> = [['qualification', 'respondent'], ['pid', 'respondent']]
+const ADDED_COLUMNS: Array<[id: string, after: string]> = [['qualification', 'respondent'], ['pid', 'respondent'], ['prework', 'consent']]
 
 function withAddedColumns(order: string[]) {
   const out = [...order]
   for (const [id, after] of ADDED_COLUMNS) {
-    if (out.includes(id)) continue
+    // Without the column it follows, the order leaves it to fullOrder (drawn after the stored ones).
+    if (out.includes(id) || !out.includes(after)) continue
     out.splice(out.indexOf(after) + 1, 0, id)
   }
   return out
