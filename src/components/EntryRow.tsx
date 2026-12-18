@@ -2,7 +2,7 @@ import { useRef, useState, type ClipboardEvent, type CSSProperties } from 'react
 import { isMultiCell } from '../import/spreadsheetPaste'
 import { NAME_RULE, PHONE_RULE, emailRule, type RespondentTableMeta } from '../table/respondentsTable'
 import { useCellStart, useInlineEdit, type TextRule } from './EditableCell'
-import { CELL_START, SELECT_COL_ID, cellFrom, focusAfterEdit } from './gridCells'
+import { CELL_START, SELECT_COL_ID, cellFrom, focusAfterEdit, focusCell } from './gridCells'
 import { Icon } from './Icon'
 import { useHoverTooltip } from './Tooltip'
 
@@ -50,7 +50,7 @@ function EntryCell({ colId, label, value, rule, addHint, onCommit }: {
       const addedCell = id ? document.querySelector<HTMLElement>(`.td[data-row="${CSS.escape(id)}"][data-col="${colId}"]`) : null
       addedCell?.scrollIntoView({ block: 'nearest' })
       const next = addedCell && how === 'tab' ? cellFrom(addedCell, 'right') : null
-      if (next) next.focus()
+      if (next) focusCell(next)
       else focusAfterEdit(cell.current, how)
     },
     rule,

@@ -7,10 +7,10 @@ import { withTrailing, type features } from '../table/respondentsTable'
 import { Checkbox } from './Checkbox'
 import { CellsReadOnly } from './EditableCell'
 import { ENTRY_ROW_ID, EntryRow } from './EntryRow'
-import { CELL_PEEK, CELL_START, GRID_CELL, SELECT_COL_ID, cellFrom, cellMove, startsEdit } from './gridCells'
+import { CELL_PEEK, CELL_START, GRID_CELL, HEADER_ROW_ID, SELECT_COL_ID, cellFrom, cellMove, focusCell, startsEdit } from './gridCells'
 import { Icon } from './Icon'
 import { ADD_COLUMN_ANCHOR } from './NewColumnPopover'
-import { IconLabel, TruncatedText, useHoverTooltip } from './Tooltip'
+import { IconLabel, TIP_HIDE, TruncatedText, useHoverTooltip } from './Tooltip'
 import { isHeaderDragClick, useHeaderDrag } from './useHeaderDrag'
 
 type Table = ReactTable<typeof features, Respondent>
@@ -50,23 +50,33 @@ function startResizePress() {
 }
 
 /**
- * Drag handle on a header's end edge (mouse and touch via TanStack's resize handler).
- * Also a focusable window splitter: arrow keys resize by 10px (Shift: 50px), double-click resets.
+ * Drag handle on a header's end edge (mouse and touch via TanStack's resize handler), and a
+ * window splitter: once focused, arrow keys resize by 10px (Shift: 50px); double-click resets.
+ * It isn't a Tab stop (the grid is one): from the keyboard, "Resize column" in the column menu
+ * focuses it, and Enter or Escape gives the focus back to the header.
  */
 function ResizeHandle({ table, header }: { table: Table; header: Header }) {
   const column = header.column
-  if (!column.getCanResize()) return null
-  const resizeHandler = header.getResizeHandler()
+  const ref = useRef<HTMLDivElement>(null)
   const { minSize = 0, maxSize = Infinity } = column.columnDef
   const size = column.getSize()
+  const resizeBy = (delta: number) =>
+    table.setColumnSizing((old) => ({ ...old, [column.id]: Math.min(maxSize, Math.max(minSize, size + delta)) }))
+  if (!column.getCanResize()) return null
+  const resizeHandler = header.getResizeHandler()
   const label = String(column.columnDef.header)
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Enter' || e.key === 'Escape') {
+      e.preventDefault()
+      ref.current?.closest<HTMLElement>('.th')?.focus()
+      return
+    }
     const step = e.shiftKey ? 50 : 10
     const delta = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0
     if (!delta) return
     e.preventDefault()
-    table.setColumnSizing((old) => ({ ...old, [column.id]: Math.min(maxSize, Math.max(minSize, size + delta)) }))
+    resizeBy(delta)
   }
 
   return (
@@ -77,7 +87,8 @@ function ResizeHandle({ table, header }: { table: Table; header: Header }) {
       aria-valuenow={size}
       aria-valuemin={minSize}
       aria-valuemax={Number.isFinite(maxSize) ? maxSize : undefined}
-      tabIndex={0}
+      ref={ref}
+      tabIndex={-1}
       className={column.getIsResizing() ? 'resize-handle is-resizing' : 'resize-handle'}
       title="Drag to resize · double-click to reset"
       onMouseDown={(e) => {
@@ -90,6 +101,7 @@ function ResizeHandle({ table, header }: { table: Table; header: Header }) {
       }}
       onDoubleClick={() => column.resetSize()}
       onKeyDown={onKeyDown}
+      onBlur={(e) => delete e.currentTarget.dataset.keyboard}
     />
   )
 }
@@ -104,12 +116,22 @@ const NUMBER_COLUMN_W = 48
 const ADD_COLUMN_W = 48
 
 /** The "+" after the last column: opens the new column popover (NewColumnPopover). */
-function AddColumnHeader({ open, onOpen }: { open: boolean; onOpen: () => void }) {
+function AddColumnHeader({ open, onOpen, tabIndex }: { open: boolean; onOpen: () => void; tabIndex: number }) {
   const { tooltip, show, hide } = useHoverTooltip()
   return (
-    <div role="columnheader" className="th th-add" aria-label="Add column">
+    <div
+      role="columnheader"
+      className="th th-add"
+      aria-label="Add column"
+      data-row={HEADER_ROW_ID}
+      data-col={ADD_COLUMN_ANCHOR}
+      tabIndex={tabIndex}
+      // A click on the button (or the focus coming back to it) leaves the focus on the cell, as with the arrow keys
+      onFocus={(e) => e.target !== e.currentTarget && e.currentTarget.focus()}
+    >
       <button
         type="button"
+        tabIndex={-1}
         className="icon-btn"
         data-menu-anchor={ADD_COLUMN_ANCHOR}
         aria-label="Add column"
@@ -156,9 +178,10 @@ function stickyProps(base: string, sticky: StickyPos | undefined, isRowHeader: b
   }
 }
 
-function SelectAll({ table }: { table: Table }) {
+function SelectAll({ table, tabIndex = -1 }: { table: Table; tabIndex?: number }) {
   return (
     <Checkbox
+      tabIndex={tabIndex}
       checked={table.getIsAllRowsSelected()}
       indeterminate={table.getIsSomeRowsSelected()}
       onChange={table.getToggleAllRowsSelectedHandler()}
@@ -176,14 +199,21 @@ function SortIcon({ sorted }: { sorted: false | 'asc' | 'desc' }) {
   )
 }
 
+/** Hides a header cell's hover tooltip (its name, or its icon's label), e.g. on Escape. */
+function hideHeaderTip(th: HTMLElement) {
+  th.querySelector('.th-name, .th-icon')?.dispatchEvent(new CustomEvent(TIP_HIDE))
+}
+
 /**
  * One header cell: sorting, the column menu, resizing and moving. Works like the MUI X Data Grid:
  * a click anywhere on the header sorts (ascending, descending, then unsorted), and dragging it
  * moves the column (see useHeaderDrag).
  */
-function HeaderCell({ table, header, sticky, dragged, onDragStart }: {
+function HeaderCell({ table, header, sticky, dragged, tabIndex, onDragStart }: {
   table: Table
   header: Header
+  /** 0 on the grid's one Tab stop, else -1: the arrow keys move between the cells. */
+  tabIndex: number
   sticky?: StickyPos
   /** This column is being dragged to a new place. */
   dragged: boolean
@@ -195,12 +225,27 @@ function HeaderCell({ table, header, sticky, dragged, onDragStart }: {
   const sorted = column.getIsSorted()
   const canSort = column.getCanSort()
   const isRowHeader = column.id === ROW_HEADER_ID
+  const name = String(column.columnDef.header)
+  const hasMenu = !isRowHeader
+  const descId = `th-desc-${column.id}`
+  const keys = [canSort && 'Enter to sort', hasMenu && 'Alt+Down for column options'].filter(Boolean).join(', ')
+  const description = `${columnHint(colMeta.kind)}. ${keys}.`
   const base = ['th', colMeta.icon && 'th-icon-col', canSort && 'th-sortable', sorted && 'th-sorted', dragged && 'is-col-dragged'].filter(Boolean).join(' ')
   const cellProps = {
     role: 'columnheader',
     'aria-sort': canSort ? ariaSort(sorted) : undefined,
+    'data-row': HEADER_ROW_ID,
     'data-col': column.id,
+    tabIndex,
+    // A short name; the kind of column and the keys are its description
+    'aria-label': colMeta.pii ? `${name}, PII` : name,
+    'aria-describedby': descId,
     onPointerDown: (e: PointerEvent<HTMLElement>) => onDragStart(e, column),
+    // A click on the title or the ⋮ button, or the focus coming back from the column menu, leaves the
+    // focus on the cell itself, as with the arrow keys
+    onFocus: (e: FocusEvent<HTMLElement>) => {
+      if ((e.target as Element).matches('.th-label, .th-menu')) e.currentTarget.focus()
+    },
     ...stickyProps(base, sticky, isRowHeader),
     onClick: canSort
       ? (e: MouseEvent<HTMLElement>) => {
@@ -215,7 +260,10 @@ function HeaderCell({ table, header, sticky, dragged, onDragStart }: {
         }
       : undefined,
     onMouseLeave: canSort ? (e: MouseEvent<HTMLElement>) => delete e.currentTarget.dataset.unsorted : undefined,
-    onBlur: canSort ? (e: FocusEvent<HTMLElement>) => delete e.currentTarget.dataset.unsorted : undefined,
+    onBlur: (e: FocusEvent<HTMLElement>) => {
+      hideHeaderTip(e.currentTarget)
+      if (canSort) delete e.currentTarget.dataset.unsorted
+    },
   }
 
   if (isRowHeader) {
@@ -223,15 +271,15 @@ function HeaderCell({ table, header, sticky, dragged, onDragStart }: {
       <div {...cellProps}>
         {!FEATURES.rowNumberColumn && <SelectAll table={table} />}
         {/* No click handler of its own: the click reaches the header's. */}
-        <button type="button" className="th-label">
+        <button type="button" className="th-label" tabIndex={-1}>
           <span className="th-text">
             <TruncatedText className="th-name" hint={STANDARD_HINT}>
               <table.FlexRender header={header} />
             </TruncatedText>
-            <span className="sr-only">{STANDARD_HINT}</span>
             <SortIcon sorted={sorted} />
           </span>
         </button>
+        <span id={descId} className="sr-only">{description}</span>
         <ResizeHandle table={table} header={header} />
       </div>
     )
@@ -251,20 +299,21 @@ function HeaderCell({ table, header, sticky, dragged, onDragStart }: {
           <table.FlexRender header={header} />
         </TruncatedText>
       )}
-      {hint && <span className="sr-only">{hint}</span>}
       {canSort && <SortIcon sorted={sorted} />}
     </span>
   )
   return (
     <div {...cellProps}>
       {canSort ? (
-        <button type="button" className="th-label">{text}</button>
+        <button type="button" className="th-label" tabIndex={-1}>{text}</button>
       ) : (
         <span className="th-label">{text}</span>
       )}
       {colMeta.pii && <span className="th-pii" title="Personally identifiable information">PII</span>}
+      <span id={descId} className="sr-only">{description}</span>
       <button
         type="button"
+        tabIndex={-1}
         className="icon-btn th-menu"
         data-menu-anchor={`col:${column.id}`}
         aria-haspopup="menu"
@@ -282,10 +331,15 @@ function HeaderCell({ table, header, sticky, dragged, onDragStart }: {
 /**
  * Keys on a body cell, like the MUI X Data Grid: the arrows, Home and End move between cells;
  * Enter, F2 or typing starts editing an editable cell (not when the user can only view the grid). Space shows every tag of a cell whose tags
- * don't all fit. On other cells Enter and Space press the cell's button; in the Respondent cell Enter opens the respondent, Space picks the row and
- * Shift+F10 (or the menu key) opens the row actions. On the row number cell Space picks the row.
+ * don't all fit. On other cells Enter and Space press the cell's button; in the Respondent cell Enter opens the respondent and
+ * Shift+F10 (or the menu key) opens the row actions. Rows are picked only in the row number column, with Space on its checkbox.
+ * On a header cell (like AG Grid and MUI X): Enter sorts, Alt+↓, Ctrl+Enter or Shift+F10 opens the
+ * column menu (with "Resize column"), and Escape hides the hover tooltip. The checkboxes in the row
+ * number column get the focus themselves, so Space works on them as usual.
  */
 function onCellKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+  // Keys a control in the cell already handled (e.g. the arrows on a focused resize handle)
+  if (e.defaultPrevented) return
   const target = e.target as HTMLElement
   const td = target.closest<HTMLElement>(GRID_CELL)
   // Text fields and the cell menus (portals, outside the cell) handle their own keys.
@@ -300,7 +354,7 @@ function onCellKeyDown(e: KeyboardEvent<HTMLDivElement>) {
   const move = cellMove(e)
   if (move) {
     e.preventDefault()
-    cellFrom(td, move)?.focus()
+    focusCell(cellFrom(td, move))
     return
   }
   // A button inside the cell has focus after a click: Enter and Space work on it as usual.
@@ -309,16 +363,30 @@ function onCellKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     e.preventDefault()
     td.querySelector<HTMLElement>(selector)?.click()
   }
+  if (td.dataset.row === HEADER_ROW_ID) {
+    if (e.key === 'Escape') hideHeaderTip(td)
+    else if (e.key === ' ' && td.querySelector('.checkbox input')) press('.checkbox input')
+    else if (td.classList.contains('th-add')) {
+      if (e.key === 'Enter' || e.key === ' ') press('button')
+    } else if (
+      (e.altKey && e.key === 'ArrowDown') ||
+      ((e.ctrlKey || e.metaKey) && e.key === 'Enter') ||
+      e.key === 'ContextMenu' ||
+      (e.shiftKey && e.key === 'F10')
+    ) {
+      hideHeaderTip(td)
+      press('.th-menu')
+    } else if (e.key === 'Enter' && td.classList.contains('th-sortable')) {
+      e.preventDefault()
+      td.click()
+    }
+    return
+  }
   const tags = td.querySelector<HTMLElement>('.chip-list[data-overflow]')
   if (td.classList.contains('row-head')) {
     if (e.key === ' ') press('.checkbox input')
   } else if (td.classList.contains('sticky')) {
     if (e.key === 'Enter') press('.who-name')
-    else if (e.key === ' ') {
-      // The row's checkbox is in the row number column (FEATURES.rowNumberColumn), outside this cell
-      e.preventDefault()
-      td.closest('[role="row"]')?.querySelector<HTMLElement>('.checkbox input')?.click()
-    }
     else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) press('.row-menu')
   } else if (e.key === ' ' && tags) {
     // Tags that don't all fit: Space shows every one, like the MUI X Data Grid's multi-select cells.
@@ -424,9 +492,12 @@ export function RespondentsTable({
   const [active, setActive] = useState<{ row: string; col: string } | null>(null)
   const activeShown =
     active &&
-    (active.row === ENTRY_ROW_ID || rows.some((row) => row.id === active.row)) &&
-    ((numbered && active.col === SELECT_COL_ID) || headers.some((h) => h.column.id === active.col))
+    (active.row === ENTRY_ROW_ID || active.row === HEADER_ROW_ID || rows.some((row) => row.id === active.row)) &&
+    ((numbered && active.col === SELECT_COL_ID) ||
+      (active.row === HEADER_ROW_ID && !!addColumn && active.col === ADD_COLUMN_ANCHOR) ||
+      headers.some((h) => h.column.id === active.col))
   const tabStop = activeShown ? active : { row: rows[0]?.id ?? ENTRY_ROW_ID, col: headers[0].column.id }
+  const headerTab = (col: string) => (tabStop.row === HEADER_ROW_ID && tabStop.col === col ? 0 : -1)
   const onCellFocus = (e: FocusEvent<HTMLDivElement>) => {
     const td = (e.target as Element).closest<HTMLElement>(GRID_CELL)
     if (!td) return
@@ -456,13 +527,15 @@ export function RespondentsTable({
         aria-labelledby="list-h"
         aria-busy={loading || undefined}
         style={tableStyle}
+        onFocus={onCellFocus}
+        onKeyDown={onCellKeyDown}
       >
         <div role="rowgroup" className="thead-group">
           {/* Columns are not grouped, so there is a single header row. */}
           <div role="row" className="tr thead">
             {numbered && (
-              <div role="columnheader" className="row-head" aria-label="Row number">
-                <SelectAll table={table} />
+              <div role="columnheader" className="row-head" aria-label="Selection" data-row={HEADER_ROW_ID} data-col={SELECT_COL_ID}>
+                <SelectAll table={table} tabIndex={headerTab(SELECT_COL_ID)} />
               </div>
             )}
             {headers.map((header) => (
@@ -472,18 +545,17 @@ export function RespondentsTable({
                 header={header}
                 sticky={sticky.get(header.column.id)}
                 dragged={draggingId === header.column.id}
+                tabIndex={headerTab(header.column.id)}
                 onDragStart={onHeaderPointerDown}
               />
             ))}
-            {addColumn && <AddColumnHeader {...addColumn} />}
+            {addColumn && <AddColumnHeader {...addColumn} tabIndex={headerTab(ADD_COLUMN_ANCHOR)} />}
           </div>
         </div>
 
         <div
           role="rowgroup"
           className="tbody"
-          onFocus={onCellFocus}
-          onKeyDown={onCellKeyDown}
         >
           <CellsReadOnly.Provider value={meta.readOnly}>
           {loading &&
@@ -511,20 +583,16 @@ export function RespondentsTable({
               key={row.id}
               role="row"
               className={['tr', row.id === meta.selectedId && 'is-selected', row.getIsSelected() && 'is-picked'].filter(Boolean).join(' ')}
-              aria-selected={row.id === meta.selectedId || undefined}
+              // Selected = picked with its checkbox; the row open in Respondent details is the current one
+              aria-selected={row.getIsSelected()}
+              aria-current={row.id === meta.selectedId || undefined}
             >
               {numbered && (
-                // Reached with the arrow keys like the data cells; Space picks the row.
-                <div
-                  role="gridcell"
-                  className="row-head"
-                  data-row={row.id}
-                  data-col={SELECT_COL_ID}
-                  tabIndex={tabStop && tabStop.row === row.id && tabStop.col === SELECT_COL_ID ? 0 : -1}
-                >
+                // Reached with the arrow keys like the data cells: its checkbox gets the focus (see focusCell)
+                <div role="gridcell" className="row-head" data-row={row.id} data-col={SELECT_COL_ID}>
                   <span className="row-select">
                     <Checkbox
-                      tabIndex={-1}
+                      tabIndex={tabStop.row === row.id && tabStop.col === SELECT_COL_ID ? 0 : -1}
                       checked={row.getIsSelected()}
                       onChange={row.getToggleSelectedHandler()}
                       aria-label={`Select ${row.original.name}`}

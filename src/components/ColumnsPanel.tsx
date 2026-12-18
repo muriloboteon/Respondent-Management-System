@@ -1,15 +1,7 @@
 import type { ReactTable } from '@tanstack/react-table'
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Respondent } from '@data/respondents'
-import {
-  canMoveColumn,
-  isColumnOrderChanged,
-  moveColumn,
-  orderedColumns,
-  resetColumnOrder,
-  sameZone,
-  type OrderColumn,
-} from '../table/columnOrder'
+import { canMoveColumn, moveColumn, orderedColumns, sameZone, type OrderColumn } from '../table/columnOrder'
 import type { features } from '../table/respondentsTable'
 import { Checkbox } from './Checkbox'
 import { Icon } from './Icon'
@@ -25,24 +17,71 @@ const EDGE_STEP = 12
 
 const nameOf = (c: OrderColumn) => String(c.columnDef.header)
 
+/** A value that shows nothing in its cell: none, an empty text, or no tags. */
+const isBlank = (v: unknown) => v == null || v === '' || (Array.isArray(v) && v.length === 0)
+
 /**
- * The Columns side panel's content, like the MUI X Data Grid's: one row per column in table order. The checkbox
- * shows or hides the column; the handle drags it to a new place (mouse or touch), or moves it one
- * place with the up and down arrows. Pinned columns reorder among themselves only.
+ * A column no respondent has a value in, counting every respondent (not only those the search
+ * and filters show), so a search doesn't make columns look empty. Columns without values yet
+ * (such as Pre-work) are empty too.
  */
-export function ColumnsPanel({ table }: { table: Table }) {
-  const listRef = useRef<HTMLUListElement>(null)
+function isEmptyColumn(table: Table, column: OrderColumn) {
+  const read = column.accessorFn
+  if (!read) return true
+  return table.options.data.every((r, i) => isBlank(read(r, i)))
+}
+
+/** Shown columns that could be hidden and have no values. */
+const emptyShownColumns = (table: Table) =>
+  orderedColumns(table).filter((c) => c.getCanHide() && c.getIsVisible() && isEmptyColumn(table, c))
+
+const setShown = (table: Table, list: OrderColumn[], shown: boolean) =>
+  table.setColumnVisibility((v) => ({ ...v, ...Object.fromEntries(list.map((c) => [c.id, shown])) }))
+
+function hideEmptyColumns(table: Table, onNotify: (text: string) => void) {
+  const empty = emptyShownColumns(table)
+  if (!empty.length) return
+  setShown(table, empty, false)
+  onNotify(empty.length === 1 ? `“${nameOf(empty[0])}” hidden: it has no values` : `${empty.length} empty columns hidden`)
+}
+
+/**
+ * The Columns side panel's content, like the AG Grid columns tool panel and the MUI X columns panel:
+ * a search, then every column in table order. The checkbox shows or hides a column, which stays in
+ * its place; "All columns" at the top shows or hides every column the search finds. The handle (on
+ * hover or focus) drags a column to a new place, or moves it one place with the up and down arrows.
+ * Pinned columns reorder among themselves only.
+ */
+export function ColumnsPanel({ table, onNotify }: { table: Table; onNotify: (text: string) => void }) {
+  const listRef = useRef<HTMLDivElement>(null)
   const [dragId, setDragId] = useState<string | null>(null)
   const [drop, setDrop] = useState<Drop | null>(null)
   const [announce, setAnnounce] = useState('')
-  const columns = orderedColumns(table)
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  const listed = orderedColumns(table).filter((c) => !q || nameOf(c).toLowerCase().includes(q))
+  // "All columns" works on the columns listed; Respondent always stays.
+  const hideable = listed.filter((c) => c.getCanHide())
+  const shownCount = hideable.filter((c) => c.getIsVisible()).length
+  const allShown = hideable.length > 0 && shownCount === hideable.length
+  const empty = q ? [] : emptyShownColumns(table)
 
-  const focusHandle = (id: string) =>
-    requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(`[data-col="${id}"] .col-drag`)?.focus())
+  const focusIn = (id: string, selector: string) =>
+    requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(`[data-col="${id}"] ${selector}`)?.focus())
 
-  /** Where a drag at height `y` would drop `column`: before the first row of its zone below the pointer's middle, else after the last. */
+  const toggle = (c: OrderColumn) => {
+    const show = !c.getIsVisible()
+    c.toggleVisibility(show)
+    setAnnounce(`${nameOf(c)} ${show ? 'shown' : 'hidden'}`)
+  }
+  const toggleAll = () => {
+    setShown(table, hideable, !allShown)
+    setAnnounce(`${hideable.length} columns ${allShown ? 'hidden' : 'shown'}`)
+  }
+
+  /** Where a drag at height `y` would drop `column`: before the first shown row of its zone below the pointer's middle, else after the last. */
   const dropAt = (column: OrderColumn, y: number): Drop | null => {
-    const zone = sameZone(columns, column)
+    const zone = sameZone(listed, column)
     if (zone.length < 2) return null
     for (const c of zone) {
       const rect = listRef.current?.querySelector(`[data-col="${c.id}"]`)?.getBoundingClientRect()
@@ -77,7 +116,7 @@ export function ColumnsPanel({ table }: { table: Table }) {
   const onHandleKeyDown = (e: KeyboardEvent<HTMLButtonElement>, column: OrderColumn) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
     e.preventDefault()
-    const zone = sameZone(columns, column)
+    const zone = sameZone(listed, column)
     const at = zone.findIndex((c) => c.id === column.id)
     const up = e.key === 'ArrowUp'
     const target = zone[at + (up ? -1 : 1)]
@@ -85,67 +124,103 @@ export function ColumnsPanel({ table }: { table: Table }) {
     moveColumn(table, column.id, target.id, up ? 'before' : 'after')
     setAnnounce(`${nameOf(column)} moved to position ${at + (up ? 0 : 2)} of ${zone.length}`)
     // The row moves in the list; keep focus on its handle.
-    focusHandle(column.id)
+    focusIn(column.id, '.col-drag')
+  }
+
+  const row = (c: OrderColumn) => {
+    const isShown = c.getIsVisible()
+    const name = nameOf(c)
+    const pinned = c.getIsPinned() === 'start'
+    const canHide = c.getCanHide()
+    return (
+      <li
+        key={c.id}
+        data-col={c.id}
+        className={['col-row', !isShown && 'is-hidden', dragId === c.id && 'is-dragged', drop?.id === c.id && `drop-${drop.place}`]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        {!canMoveColumn(c) ? (
+          <span className="col-drag col-locked" title="Always the first column">
+            <Icon name="lock" small />
+          </span>
+        ) : !q ? (
+          <button
+            type="button"
+            className="icon-btn col-drag"
+            aria-label={`Move ${name}`}
+            aria-description="Drag, or use the up and down arrow keys, to change where this column sits"
+            title="Drag to reorder"
+            onPointerDown={(e) => onPointerDown(e, c)}
+            onPointerMove={(e) => onPointerMove(e, c)}
+            onPointerUp={() => endDrag(true)}
+            onPointerCancel={() => endDrag(false)}
+            onKeyDown={(e) => onHandleKeyDown(e, c)}
+          >
+            <Icon name="dotsSixVertical" />
+          </button>
+        ) : (
+          <span className="col-drag" aria-hidden="true" />
+        )}
+        <label className={canHide ? 'col-check' : 'col-check is-fixed'} title={canHide ? undefined : 'Always shown'}>
+          <Checkbox checked={isShown} disabled={!canHide} onChange={() => toggle(c)} />
+          {/* One line; the full name shows on hover when cut off */}
+          <TruncatedText className="col-name">{name}</TruncatedText>
+          {/* Standard values and segments look alike otherwise */}
+          {c.columnDef.meta!.kind === 'seg' && <Tag>Segment</Tag>}
+          {pinned && c.getCanPin() && (
+            <span className="col-pin" title="Pinned column">
+              <Icon name="pin" small />
+              <span className="sr-only">Pinned</span>
+            </span>
+          )}
+        </label>
+      </li>
+    )
   }
 
   return (
-    <div className="cols-body">
-      <div className="cols-head">
-        <p className="cols-hint">Tick to show a column; drag to move it.</p>
-        {isColumnOrderChanged(table) && (
-          <button type="button" className="btn-link muted" onClick={() => resetColumnOrder(table)}>
-            Reset order
-          </button>
-        )}
-      </div>
+    <div className="cols-body" ref={listRef}>
+      <label className="field field-sm">
+        <Icon name="search" />
+        <span className="sr-only">Search columns</span>
+        <input type="search" placeholder="Search columns" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </label>
       <span className="sr-only" role="status">{announce}</span>
-      <ul ref={listRef} className={dragId ? 'col-list is-dragging' : 'col-list'} aria-label="Show and order columns">
-        {columns.map((c) => {
-          const name = nameOf(c)
-          const pinned = c.getIsPinned() === 'start'
-          return (
-            <li
-              key={c.id}
-              data-col={c.id}
-              className={['col-row', dragId === c.id && 'is-dragged', drop?.id === c.id && `drop-${drop.place}`].filter(Boolean).join(' ')}
-            >
-              {canMoveColumn(c) ? (
-                <button
-                  type="button"
-                  className="icon-btn col-drag"
-                  aria-label={`Move ${name}`}
-                  aria-description="Drag, or use the up and down arrow keys, to change where this column sits"
-                  title="Drag to reorder"
-                  onPointerDown={(e) => onPointerDown(e, c)}
-                  onPointerMove={(e) => onPointerMove(e, c)}
-                  onPointerUp={() => endDrag(true)}
-                  onPointerCancel={() => endDrag(false)}
-                  onKeyDown={(e) => onHandleKeyDown(e, c)}
-                >
-                  <Icon name="dotsSixVertical" />
-                </button>
-              ) : (
-                <span className="col-drag col-locked" title="Always the first column">
-                  <Icon name="lock" small />
-                </span>
-              )}
-              <label className="check-row">
-                <Checkbox checked={c.getIsVisible()} disabled={!c.getCanHide()} onChange={c.getToggleVisibilityHandler()} />
-                {/* Long names wrap to two lines; the full name shows on hover when cut off. */}
-                <TruncatedText className="col-name">{name}</TruncatedText>
-                {/* Standard values and segments look alike otherwise, now that the list follows table order. */}
-                {c.columnDef.meta!.kind === 'seg' && <Tag>Segment</Tag>}
-                {pinned && c.getCanPin() && (
-                  <span className="col-pin" title="Pinned column">
-                    <Icon name="pin" small />
-                    <span className="sr-only">Pinned</span>
-                  </span>
-                )}
-              </label>
-            </li>
-          )
-        })}
-      </ul>
+      {listed.length === 0 && <p className="cols-empty">No columns match “{query.trim()}”.</p>}
+      {listed.length > 0 && (
+        <div className="cols-list-wrap">
+          {/* Lines up with the rows' checkboxes, after the handle */}
+          <div className="col-row cols-all">
+            <span className="col-drag" aria-hidden="true" />
+            <label className="col-check">
+              <Checkbox
+                checked={allShown}
+                indeterminate={shownCount > 0 && !allShown}
+                disabled={hideable.length === 0}
+                onChange={toggleAll}
+              />
+              <span className="col-name">{q ? 'All results' : 'All columns'}</span>
+              {/* How many of the listed columns are shown, e.g. "17 of 18" */}
+              <span className="cols-count">
+                {listed.filter((c) => c.getIsVisible()).length} of {listed.length}
+              </span>
+            </label>
+          </div>
+          <ul className={dragId ? 'col-list is-dragging' : 'col-list'} aria-label="Columns">
+            {listed.map((c) => row(c))}
+          </ul>
+        </div>
+      )}
+      {/* The drawer's footer (see .cols-tip): a side note, not the panel's main task */}
+      {empty.length > 0 && (
+        <div className="cols-tip">
+          <p className="cols-tip-text">{empty.length === 1 ? '1 column has no values' : `${empty.length} columns have no values`}</p>
+          <button type="button" className="btn btn-sm btn-outline" onClick={() => hideEmptyColumns(table, onNotify)}>
+            {empty.length === 1 ? 'Hide' : 'Hide all'}
+          </button>
+        </div>
+      )}
     </div>
   )
 }

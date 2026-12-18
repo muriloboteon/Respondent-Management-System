@@ -228,15 +228,26 @@ svg.icon-sm { width: 12px; height: 12px; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 32px; }
 .panel-head .btn-link { font-size: var(--fs-sm); }
 .col-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.col-row { position: relative; display: flex; align-items: center; gap: var(--sp-1); }
-.col-row .check-row { flex: 1; min-width: 0; margin: 0; padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-1); }
-.col-name { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.35; }
-.col-row .check-row .tag { margin-left: 0; flex: none; }
+/* One column per row: handle (on hover or focus), then the checkbox, name on one line and tags */
+.col-row {
+  position: relative; display: flex; align-items: center; gap: var(--sp-1);
+  min-height: 36px; padding: 0 var(--sp-2) 0 0; border-radius: var(--radius-sm);
+}
+.col-row:hover { background: var(--background-secondary); }
+.col-check { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); min-height: 36px; cursor: pointer; }
+.col-check.is-fixed { cursor: default; }
+.col-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 20px; }
+.col-row .tag { margin-left: 0; flex: none; }
+.col-row.is-hidden .col-name { color: var(--foreground-secondary-muted); }
+.col-row .col-drag:not(.col-locked) { opacity: 0; }
+.col-row:hover .col-drag, .col-row .col-drag:focus-visible, .col-list.is-dragging .col-drag { opacity: 1; }
+@media (hover: none) { .col-row .col-drag:not(.col-locked) { opacity: 1; } }
 .col-pin { display: inline-flex; flex: none; color: var(--foreground-muted); }
-.col-drag { width: 24px; height: 32px; cursor: grab; touch-action: none; color: var(--foreground-muted); }
+.col-drag { flex: none; width: 24px; height: 32px; cursor: grab; touch-action: none; color: var(--foreground-muted); }
+span.col-drag { cursor: default; }
 .col-locked { display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: default; }
 .col-list.is-dragging, .col-list.is-dragging .col-drag { cursor: grabbing; user-select: none; }
-.col-list.is-dragging .check-row:hover { background: none; }
+.col-list.is-dragging .col-row:hover { background: none; }
 .col-row.is-dragged { opacity: .5; }
 .col-row.drop-before::before, .col-row.drop-after::after {
   content: ""; position: absolute; left: 0; right: 0; height: 2px; border-radius: var(--radius-full);
@@ -935,7 +946,8 @@ button.th-label { padding: 0; border: 0; background: none; font: inherit; color:
 .th:hover .resize-handle::after { background: var(--foreground-input-muted); }
 .resize-handle:hover::after, .resize-handle.is-resizing::after { top: 0; bottom: 0; background: var(--foreground-ring); }
 .resize-handle:focus-visible { outline: none; }
-.resize-handle:focus-visible::after { top: 0; bottom: 0; background: var(--foreground-ring); box-shadow: var(--focus-ring); }
+/* Focused from the keyboard, or from "Resize column" in the column menu (even after a click) */
+.resize-handle:is(:focus-visible, [data-keyboard]:focus)::after { top: 0; bottom: 0; background: var(--foreground-ring); box-shadow: var(--focus-ring); }
 .tbl.is-resizing, .tbl.is-resizing * { cursor: col-resize !important; user-select: none; }
 /* Moving a column by dragging its header: the column swaps places as the pointer passes its
    neighbours, its header faded where it now sits and marked by a colored line in the header row;
@@ -974,8 +986,10 @@ button.th-label { padding: 0; border: 0; background: none; font: inherit; color:
 }
 .row-num::before { content: counter(row); }
 .row-select > .checkbox { opacity: 0; }
-:is(.tr:hover, .tr:focus-within, .tr.is-picked) .row-select > .checkbox { opacity: 1; }
-:is(.tr:hover, .tr:focus-within, .tr.is-picked) .row-select > .checkbox + .row-num { visibility: hidden; }
+/* The checkbox shows on hover, once picked, or while it has the focus itself: not when another cell of
+   the row has it, so opening a respondent (Enter on its name) doesn't look like picking the row */
+:is(.tr:hover, .tr.is-picked) .row-select > .checkbox, .row-select > .checkbox:focus-within { opacity: 1; }
+:is(.tr:hover, .tr.is-picked) .row-select > .checkbox + .row-num, .row-select > .checkbox:focus-within + .row-num { visibility: hidden; }
 /* No hover on touch screens: the checkboxes stay */
 @media (hover: none) {
   .row-select > .checkbox { opacity: 1; }
@@ -1055,6 +1069,11 @@ button.th-label { padding: 0; border: 0; background: none; font: inherit; color:
   outline: 2px solid var(--cell-ring); outline-offset: -1px; border-right-color: transparent; z-index: 1;
 }
 .tbody .td.pinned:focus-within, .tbody .td.sticky:focus-within, .td.pinned:has(> .cell-edit[data-open], > .cell-input) { z-index: 3; }
+/* Header cells reached with the keyboard get the same ring as the cells (the select-all cell
+   while its checkbox has the focus) */
+.thead .th:focus-visible, .thead .row-head:has(:focus-visible) { outline: 2px solid var(--cell-ring); outline-offset: -1px; }
+/* In the row number column the cell's ring shows the focus, not the checkbox's own */
+.row-head .checkbox input:focus-visible + .checkbox-box { box-shadow: none; }
 /* The row number cell, reached with the arrow keys, gets the same ring (it's pinned, so above the cells) */
 .tbody .row-head:focus-within { outline: 2px solid var(--cell-ring); outline-offset: -1px; z-index: 3; }
 /* A value that can't be saved: the ring turns red (5.6:1 or more on every row background) */
@@ -1572,10 +1591,25 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 }
 .wip-note .icon { flex: none; margin-top: 1px; color: var(--dandelion-500); }
 .wip-note strong { font-weight: 600; }
-.cols-body { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); }
-.cols-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 24px; }
-.cols-hint { margin: 0; font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); }
-.cols-head .btn-link { font-size: var(--fs-xs); white-space: nowrap; }
+.cols-body { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 100%; padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+/*
+ * Columns with no values: the drawer's footer, only while there are some. It sits at the drawer's
+ * bottom edge and stays there while the list scrolls (sticky in the panel's scroll area), across
+ * the panel's full width like the bar at the top.
+ */
+.cols-tip {
+  position: sticky; bottom: 0; z-index: 1;
+  display: flex; align-items: center; gap: var(--sp-2);
+  margin: auto calc(var(--sp-4) * -1) calc(var(--sp-4) * -1);
+  min-height: 56px; padding: var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--foreground-border); background: var(--surface-background);
+}
+.cols-tip-text { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-sm); line-height: 20px; color: var(--foreground-secondary-muted); }
+.cols-tip .btn { flex: none; }
+/* "Select all": the list's first row, same weight as the others; space, not a rule, sets it apart */
+.cols-all { margin-bottom: var(--sp-2); }
+.cols-count { flex: none; font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); font-variant-numeric: tabular-nums; }
+.cols-empty { margin: 0; font-size: var(--fs-sm); color: var(--foreground-secondary-muted); }
 .view-section { display: flex; flex-direction: column; padding-top: var(--sp-1); border-top: 1px solid var(--foreground-border); }
 .view-heading { margin: 0; padding: var(--sp-1-5) var(--sp-2-5) var(--sp-1); font-size: var(--fs-xs); line-height: 16px; font-weight: 600; color: var(--foreground-secondary-muted); }
 .view-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }

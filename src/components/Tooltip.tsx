@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import arrow from '../assets/tooltip/arrow.svg'
 import { Icon, type IconName } from './Icon'
@@ -103,6 +103,7 @@ export function useHoverTooltip() {
 export function TruncatedText({ className, hint, children }: { className: string; hint?: string; children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null)
   const { tooltip, show, hide } = useHoverTooltip()
+  useTipHide(ref, hide)
 
   const onEnter = () => {
     const el = ref.current
@@ -122,6 +123,18 @@ export function TruncatedText({ className, hint, children }: { className: string
       {tooltip}
     </>
   )
+}
+
+/** Sent to a TruncatedText or an IconLabel to hide its tooltip, e.g. on Escape in a grid's header cell. */
+export const TIP_HIDE = 'tiphide'
+
+function useTipHide(ref: RefObject<HTMLElement | null>, onHide: () => void) {
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.addEventListener(TIP_HIDE, onHide)
+    return () => el.removeEventListener(TIP_HIDE, onHide)
+  })
 }
 
 /** An icon-only button: `tip` shows in a tooltip on hover, `label` names it for screen readers. */
@@ -182,13 +195,15 @@ export function IconLabel({
   children: ReactNode
 }) {
   const { tooltip, show, hide } = useHoverTooltip()
+  const ref = useRef<HTMLSpanElement>(null)
+  const onShow = (el: HTMLElement) => (detail ? show(el, detail, { text: label, icon }) : show(el, label, undefined, note))
+  useTipHide(ref, hide)
   return (
     <>
       <span
+        ref={ref}
         className={className}
-        onMouseEnter={(e) =>
-          detail ? show(e.currentTarget, detail, { text: label, icon }) : show(e.currentTarget, label, undefined, note)
-        }
+        onMouseEnter={(e) => onShow(e.currentTarget)}
         onMouseLeave={hide}
       >
         {children}

@@ -525,7 +525,7 @@ function RespondentsPage() {
   }
 
   const focusColumnHeader = (id: string) =>
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.thead [data-col="${CSS.escape(id)}"] .th-label`)?.focus())
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.thead .th[data-col="${CSS.escape(id)}"]`)?.focus())
   const editingCustom = customColumns.find((c) => c.id === editingColumn)
   const deletingCustom = customColumns.find((c) => c.id === deletingColumn)
   /** Deletes a custom column with its values, and takes it out of the filters, the sort and the column setup. */
@@ -588,6 +588,22 @@ function RespondentsPage() {
         ])
       }
       groups.push([
+        // The keyboard's way to resize: focuses the column's resize handle, where ← → resize and Enter or Escape go back
+        ...(column.getCanResize()
+          ? [
+              {
+                label: 'Resize column',
+                icon: 'arrowsLeftRight',
+                onSelect: () =>
+                  requestAnimationFrame(() => {
+                    const handle = document.querySelector<HTMLElement>(`.thead .th[data-col="${CSS.escape(column.id)}"] .resize-handle`)
+                    if (!handle) return
+                    handle.dataset.keyboard = ''
+                    handle.focus()
+                  }),
+              } as const,
+            ]
+          : []),
         ...(column.getCanHide() ? [{ label: 'Hide column', icon: 'eyeSlash', onSelect: () => column.toggleVisibility(false) } as const] : []),
         // Opens the Columns side panel (the Columns button in the list header does the same).
         {
@@ -841,7 +857,7 @@ function RespondentsPage() {
               closeRef={closeBtn}
               onClose={closeTool}
             >
-              {tool === 'views' ? <ViewsPanel views={views} /> : <ColumnsPanel table={table} />}
+              {tool === 'views' ? <ViewsPanel views={views} /> : <ColumnsPanel table={table} onNotify={notify} />}
             </SidePanel>
           )}
           {selected && !filterPanel && !tool && (
