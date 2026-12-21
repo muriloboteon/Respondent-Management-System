@@ -33,6 +33,8 @@ import {
   limitPII,
   priorInterviewDate,
   selfCaptures,
+  SCREENER_NAMES,
+  screenerName,
   sourceLabel,
   type Respondent,
   type SegmentDef,
@@ -476,6 +478,24 @@ function RoleCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
   )
 }
 
+/** Screener: one of the project's screeners, picked in the cell like a single-value segment. */
+function ScreenerCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
+  const name = screenerName(r)
+  const values = name ? [name] : []
+  return (
+    <EditableOptions
+      label={`Screener for ${r.name}`}
+      anchorKey={`cell:${r.id}:screener`}
+      value={values}
+      options={SCREENER_NAMES}
+      emptyLabel="Not set"
+      onCommit={([v]) => meta.onUpdate(r.id, { screener: v || undefined })}
+    >
+      <SegmentCell values={values} />
+    </EditableOptions>
+  )
+}
+
 /** Favorite: a star toggled straight from the cell, outlined until it is set. */
 function FavoriteCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
   // View only: the star as it is, not a button.
@@ -529,6 +549,15 @@ export const columns = helper.columns([
     size: 100,
     meta: { kind: 'int' },
     cell: ({ getValue }) => <TextCell value={getValue()} />,
+  }),
+  // The screener the respondent came through: just its name, as a tag like segment values, picked in the cell. Blank for rows added in the table.
+  helper.accessor((r) => screenerName(r), {
+    id: 'screener',
+    header: 'Screener',
+    sortFn: byText,
+    size: 200,
+    meta: { kind: 'std' },
+    cell: ({ row, table }) => <ScreenerCell r={row.original} meta={table.options.meta!} />,
   }),
   // Screener result: a green tag for qualified respondents, red for disqualified ones.
   helper.accessor((r) => qualification(r), {

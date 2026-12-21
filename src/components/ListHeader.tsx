@@ -135,15 +135,14 @@ export function ListHeader({ table, total, filters, onFiltersChange, views, tool
           <ViewsButton views={views} open={tool === 'views'} onToggle={() => onToggleTool('views')} />
           <Button
             variant="outline"
-            size="icon-sm"
+            size="sm"
             data-tool="columns"
-            aria-label="Columns"
-            title="Columns"
             aria-expanded={tool === 'columns'}
             aria-controls="columns-panel"
             onClick={() => onToggleTool('columns')}
           >
             <Icon name="columns" />
+            Columns
           </Button>
 
           {onPasteClick && (

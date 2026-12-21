@@ -41,6 +41,8 @@ export interface Respondent {
   custom?: Record<string, string>
   /** IANA ID, e.g. "America/New_York" (see data/timezones). Unset when unknown. */
   timezone?: string
+  /** Name of the screener the respondent came through (see SCREENER_NAMES). Unset when none. */
+  screener?: string
   /** ID of the live interview session the respondent is assigned to (see INTERVIEW_SESSIONS). */
   interview?: number
   /** Role in the live interview; can be set before a session is assigned. */
@@ -292,8 +294,29 @@ function sampleTimezone(r: RawRespondent): string | undefined {
   return US_SAMPLE_ZONES[(Number(r.pid.replace(/\D/g, '')) || 0) % US_SAMPLE_ZONES.length]
 }
 
+/* ---------- Screeners (names only for now) ---------- */
+
+/** The project's Respondent.io screener: at most one per project. */
+const RIO_SCREENER = 'Respondent.io screener'
+/** Screeners run elsewhere, whose responses were uploaded to the project. */
+const UPLOADED_SCREENERS = ['Craft beer fans', 'UK pub-goers'] as const
+
+/** Every screener in the project, in the order the cell menu and the filter list them. */
+export const SCREENER_NAMES: readonly string[] = [RIO_SCREENER, ...UPLOADED_SCREENERS]
+
+/**
+ * Sample screener: for now every respondent came through the same one, the Respondent.io screener;
+ * the others are only there to pick in the cell. Rows added in the table have none.
+ */
+function sampleScreener(r: RawRespondent): string | undefined {
+  return r.noScreener ? undefined : RIO_SCREENER
+}
+
 export const respondents: Respondent[] = raw.map((r, i) =>
-  enrichRespondent({ ...r, segments: { ...sampleSegments(r.pid), ...r.segments }, timezone: r.timezone ?? sampleTimezone(r) }, i),
+  enrichRespondent(
+    { ...r, segments: { ...sampleSegments(r.pid), ...r.segments }, timezone: r.timezone ?? sampleTimezone(r), screener: r.screener ?? sampleScreener(r) },
+    i,
+  ),
 )
 
 export const limitPII = false
@@ -316,6 +339,11 @@ export const SOURCE_LABELS: Record<Source, string> = {
 }
 export function sourceLabel(r: Respondent): string {
   return SOURCE_LABELS[r.src]
+}
+
+/** The screener the respondent came through, or undefined when none is set. */
+export function screenerName(r: Respondent): string | undefined {
+  return r.screener
 }
 
 /** "America/New_York · UTC-5", or null when the timezone is unknown. */

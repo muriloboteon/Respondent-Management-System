@@ -1,7 +1,9 @@
 import {
   INTERVIEW_ROLES,
+  SCREENER_NAMES,
   SEGMENTS,
   SOURCE_LABELS,
+  screenerName,
   limitPII,
   respondents,
   sourceLabel,
@@ -56,6 +58,7 @@ const contact = (r: Respondent, field: 'email' | 'phone') => (r.src === 'rio' ||
 export const PROPERTIES: PropertyDef[] = [
   { id: 'name', label: 'Respondent', type: 'text', category: 'respondent', column: 'respondent', options: [], get: (r) => r.name },
   { id: 'pid', label: 'ID', type: 'text', category: 'respondent', column: 'pid', options: [], get: (r) => r.pid.replace(/\D/g, '') },
+  { id: 'screener', label: 'Screener', type: 'single', category: 'respondent', column: 'screener', options: opts(...SCREENER_NAMES), optional: true, get: (r) => screenerName(r) },
   { id: 'qualification', label: 'Qualification', type: 'single', category: 'respondent', column: 'qualification', options: opts(...QUALIFICATIONS), optional: true, get: (r) => qualification(r) },
   { id: 'role', label: 'Role', type: 'single', category: 'respondent', column: 'role', options: opts(...INTERVIEW_ROLES), optional: true, get: (r) => r.role },
   { id: 'live', label: 'Async activities', type: 'single', category: 'respondent', column: 'live', options: opts('Completed', 'Not completed'), get: (r) => r.liveDoc },

@@ -1385,7 +1385,7 @@ body.is-resizing { cursor: col-resize; user-select: none; }
   .tools .pop-wrap, .tools > button { flex: 1 1 0; }
   .tools .pop-wrap > .btn { width: 100%; }
   .band-tools { flex-direction: column; align-items: stretch; }
-  .tools .pop-wrap:has(> .btn-icon), .tools > .btn-icon, .tools > [data-tool="columns"] { flex: none; }
+  .tools .pop-wrap:has(> .btn-icon), .tools > .btn-icon { flex: none; }
   .tools, .band-end { margin-left: 0; }
   /* Phones: the bar spans the width, left to right */
   .bulk-bar { left: var(--sp-2); right: var(--sp-2); transform: translateY(56px); max-width: none; overflow-x: auto; }
