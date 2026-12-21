@@ -26,9 +26,10 @@ body.scroll-lock { overflow: hidden; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 svg.icon { width: 16px; height: 16px; flex: none; display: block; }
 svg.icon-sm { width: 12px; height: 12px; }
-/* Checkbox — DS "Checkbox": 24px frame; empty = 18px outlined box, mixed/selected = DS icons
-   used as masks so they take the primary color */
-.checkbox { position: relative; display: inline-flex; flex: none; width: 24px; height: 24px; }
+/* Checkbox (see Checkbox.tsx): a 24px slot. Table style "Design system" centres the DS Checkbox (16px)
+   in it. "Prototype" draws our own: empty = 18px outlined box, mixed/selected = DS icons used as
+   masks so they take the primary color, under a transparent native input. */
+.checkbox { position: relative; display: inline-flex; flex: none; width: 24px; height: 24px; align-items: center; justify-content: center; }
 .checkbox input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .checkbox input:disabled { cursor: default; }
 .checkbox-box { position: relative; display: block; width: 24px; height: 24px; border-radius: var(--radius-xs); pointer-events: none; }
@@ -1013,6 +1014,16 @@ button.th-label { padding: 0; border: 0; background: none; font: inherit; color:
   background: var(--background-accent-selected); color: var(--foreground-accent-soft);
 }
 .row-head .row-num { font-size: inherit; font-weight: inherit; color: inherit; }
+/* Table style "Design system" (Prototype states): the rows take the DS TableRow colours. Selected
+   (picked or open in Respondent details) is table-row-selected (orchid-50) with a 2px
+   table-row-selected-edge (orchid-500) on the left; hover is table-row-hover (orchid-100) and wins
+   over selected. The row header (number cell) takes the row's colour when selected or hovered. */
+.tbl.is-ds-style .tbody .tr { --row-bg: var(--sys-color-table-row); }
+.tbl.is-ds-style .tbody .tr:is(.is-selected, .is-picked) { --row-bg: var(--sys-color-table-row-selected); }
+.tbl.is-ds-style .tbody .tr:hover { --row-bg: var(--sys-color-table-row-hover); }
+.tbl.is-ds-style .tbody .tr:is(.is-selected, .is-picked, :hover) .row-head { background: var(--row-bg); }
+.tbl.is-ds-style .tbody .tr:is(.is-selected, .is-picked) .row-head { box-shadow: inset 2px 0 0 var(--sys-color-table-row-selected-edge); color: var(--foreground-secondary-muted); }
+.tbl.is-ds-style:not(:has(.row-head)) .tbody .tr:is(.is-selected, .is-picked) .sticky { box-shadow: inset 2px 0 0 var(--sys-color-table-row-selected-edge), var(--pin-edge, 0 0 transparent); }
 .td > .who { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; flex: 1; }
 .who-name {
   flex: 0 1 auto; min-width: 0; padding: 0; border: 0; background: none; text-align: left;
@@ -1074,6 +1085,7 @@ button.who-name:hover { color: var(--foreground-accent); text-decoration: underl
    while its checkbox has the focus) */
 .thead .th:focus-visible, .thead .row-head:has(:focus-visible) { outline: 2px solid var(--cell-ring); outline-offset: -1px; }
 /* In the row number column the cell's ring shows the focus, not the checkbox's own */
+.row-head .checkbox [role="checkbox"]:focus-visible { outline: none; }
 .row-head .checkbox input:focus-visible + .checkbox-box { box-shadow: none; }
 /* The row number cell, reached with the arrow keys, gets the same ring (it's pinned, so above the cells) */
 .tbody .row-head:focus-within { outline: 2px solid var(--cell-ring); outline-offset: -1px; z-index: 3; }
@@ -1522,7 +1534,7 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 .modal-actions { display: flex; gap: var(--sp-2); margin-left: auto; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .check-inline { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); cursor: pointer; }
-.check-inline:has(input:disabled) { color: var(--foreground-muted); cursor: default; }
+.check-inline:has(input:disabled, [role="checkbox"]:disabled) { color: var(--foreground-muted); cursor: default; }
 
 .paste-zone {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--sp-1);

@@ -77,9 +77,9 @@ export function NewColumnPopover({
           setTried(false)
         }}
       />
-      {/* The prototype's checkbox (as in the table and the Columns panel), beside the DS label, as the DS checkbox field lays them out */}
+      {/* The DS checkbox beside the DS label, as the DS checkbox field lays them out */}
       <div className="new-column-pii">
-        <Checkbox id="new-column-pii" checked={pii} onChange={(e) => setPii(e.target.checked)} />
+        <Checkbox id="new-column-pii" checked={pii} onCheckedChange={setPii} />
         <Label htmlFor="new-column-pii">Contains PII</Label>
       </div>
       <div className="new-column-actions">

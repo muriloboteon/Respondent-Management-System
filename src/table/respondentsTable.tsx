@@ -238,7 +238,7 @@ function RespondentCell({ row, meta }: { row: RespondentRow; meta: RespondentTab
             <Checkbox
               tabIndex={-1}
               checked={row.getIsSelected()}
-              onChange={row.getToggleSelectedHandler()}
+              onCheckedChange={(next) => row.toggleSelected(next)}
               aria-label={`Select ${r.name}`}
             />
           )}

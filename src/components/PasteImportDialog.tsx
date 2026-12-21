@@ -143,11 +143,11 @@ export function PasteImportDialog({ initialText, existing, onClose, onAdd }: Pro
         <>
           <div className="modal-toolbar">
             <label className="check-inline">
-              <Checkbox checked={hasHeader} onChange={(e) => toggleHeader(e.target.checked)} />
+              <Checkbox checked={hasHeader} onCheckedChange={toggleHeader} />
               First row is a header
             </label>
             <label className="check-inline">
-              <Checkbox checked={problemsOnly} disabled={!problemCount} onChange={(e) => setProblemsOnly(e.target.checked)} />
+              <Checkbox checked={problemsOnly} disabled={!problemCount} onCheckedChange={setProblemsOnly} />
               Show only rows with problems
             </label>
             <button

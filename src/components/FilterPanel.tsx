@@ -156,7 +156,7 @@ function Facet({ prop, condition, filters, data, toProject, onSet }: FacetProps)
           const n = countFor(v)
           return (
             <label key={v} className={n ? 'check-row' : 'check-row is-zero'}>
-              <Checkbox checked={draft.values.includes(v)} onChange={() => toggle(v)} />
+              <Checkbox checked={draft.values.includes(v)} onCheckedChange={() => toggle(v)} />
               {/* Long names wrap to two lines, then end in an ellipsis; the tooltip has all of it */}
               <span className="fp-value-name" title={text}>{text}</span>
               <span className="fp-count">{fmt(n)}</span>

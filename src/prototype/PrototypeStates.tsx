@@ -4,6 +4,7 @@ import { Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } 
 import { Icon } from '../components/Icon'
 import { SCENARIO_CATEGORIES, categoryOf, scenarioLabel, setScenario, useScenario } from './scenarios'
 import { RELEASES, inRelease, setRelease, useRelease, type Release } from './release'
+import { TABLE_STYLES, setTableStyle, useTableStyle, type TableStyle } from './tableStyle'
 
 /** Width of the states drawer; the page makes room for it. */
 export const PROTOTYPE_DRAWER_W = 340
@@ -50,6 +51,7 @@ export function PrototypeStatesDrawer({ closeRef, onClose }: { closeRef?: Ref<HT
   const category = SCENARIO_CATEGORIES.find((c) => c.id === categoryId) ?? SCENARIO_CATEGORIES[0]
   const active = scenario.id !== 'default'
   const release = useRelease()
+  const tableStyle = useTableStyle()
   // States of a feature the release doesn't have are left out.
   const states = category.states.filter((s) => !s.feature || inRelease(s.feature, release))
   const pickRelease = (next: Release) => {
@@ -88,6 +90,21 @@ export function PrototypeStatesDrawer({ closeRef, onClose }: { closeRef?: Ref<HT
               {RELEASES.map((r) => (
                 <SelectItem key={r.id} value={String(r.id)}>
                   {r.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="proto-field">
+          <Label htmlFor="proto-table-style">Table style</Label>
+          <Select value={tableStyle} onValueChange={(v) => setTableStyle(v as TableStyle)}>
+            <SelectTrigger id="proto-table-style">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent style={{ zIndex: 60, width: 'var(--radix-select-trigger-width)' }}>
+              {TABLE_STYLES.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {s.label}
                 </SelectItem>
               ))}
             </SelectContent>

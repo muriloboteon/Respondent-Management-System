@@ -163,7 +163,7 @@ export function ColumnsPanel({ table, onNotify }: { table: Table; onNotify: (tex
           <span className="col-drag" aria-hidden="true" />
         )}
         <label className={canHide ? 'col-check' : 'col-check is-fixed'} title={canHide ? undefined : 'Always shown'}>
-          <Checkbox checked={isShown} disabled={!canHide} onChange={() => toggle(c)} />
+          <Checkbox checked={isShown} disabled={!canHide} onCheckedChange={() => toggle(c)} />
           {/* One line; the full name shows on hover when cut off */}
           <TruncatedText className="col-name">{name}</TruncatedText>
           {/* Standard values and segments look alike otherwise */}
@@ -196,9 +196,9 @@ export function ColumnsPanel({ table, onNotify }: { table: Table; onNotify: (tex
             <label className="col-check">
               <Checkbox
                 checked={allShown}
-                indeterminate={shownCount > 0 && !allShown}
+                indeterminate={shownCount > 0}
                 disabled={hideable.length === 0}
-                onChange={toggleAll}
+                onCheckedChange={toggleAll}
               />
               <span className="col-name">{q ? 'All results' : 'All columns'}</span>
               {/* How many of the listed columns are shown, e.g. "17 of 18" */}

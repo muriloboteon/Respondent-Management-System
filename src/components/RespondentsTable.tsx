@@ -3,11 +3,12 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent,
 import type { Respondent } from '@data/respondents'
 import type { OrderColumn } from '../table/columnOrder'
 import { FEATURES } from '../features'
+import { useTableStyle } from '../prototype/tableStyle'
 import { withTrailing, type features } from '../table/respondentsTable'
 import { Checkbox } from './Checkbox'
 import { CellsReadOnly } from './EditableCell'
 import { ENTRY_ROW_ID, EntryRow } from './EntryRow'
-import { CELL_PEEK, CELL_START, GRID_CELL, HEADER_ROW_ID, SELECT_COL_ID, cellFrom, cellMove, focusCell, startsEdit } from './gridCells'
+import { CELL_PEEK, CELL_START, CHECKBOX, GRID_CELL, HEADER_ROW_ID, SELECT_COL_ID, cellFrom, cellMove, focusCell, startsEdit } from './gridCells'
 import { Icon } from './Icon'
 import { ADD_COLUMN_ANCHOR } from './NewColumnPopover'
 import { IconLabel, TIP_HIDE, TruncatedText, useHoverTooltip } from './Tooltip'
@@ -184,7 +185,7 @@ function SelectAll({ table, tabIndex = -1 }: { table: Table; tabIndex?: number }
       tabIndex={tabIndex}
       checked={table.getIsAllRowsSelected()}
       indeterminate={table.getIsSomeRowsSelected()}
-      onChange={table.getToggleAllRowsSelectedHandler()}
+      onCheckedChange={(next) => table.toggleAllRowsSelected(next)}
       aria-label="Select all shown respondents"
     />
   )
@@ -365,7 +366,7 @@ function onCellKeyDown(e: KeyboardEvent<HTMLDivElement>) {
   }
   if (td.dataset.row === HEADER_ROW_ID) {
     if (e.key === 'Escape') hideHeaderTip(td)
-    else if (e.key === ' ' && td.querySelector('.checkbox input')) press('.checkbox input')
+    else if (e.key === ' ' && td.querySelector(CHECKBOX)) press(CHECKBOX)
     else if (td.classList.contains('th-add')) {
       if (e.key === 'Enter' || e.key === ' ') press('button')
     } else if (
@@ -384,7 +385,7 @@ function onCellKeyDown(e: KeyboardEvent<HTMLDivElement>) {
   }
   const tags = td.querySelector<HTMLElement>('.chip-list[data-overflow]')
   if (td.classList.contains('row-head')) {
-    if (e.key === ' ') press('.checkbox input')
+    if (e.key === ' ') press(CHECKBOX)
   } else if (td.classList.contains('sticky')) {
     if (e.key === 'Enter') press('.who-name')
     else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) press('.row-menu')
@@ -483,6 +484,8 @@ export function RespondentsTable({
     minWidth: `${table.getTotalSize() + numberWidth + addWidth}px`,
   } as CSSProperties
   const rows = loading ? [] : withTrailing(table.getRowModel().rows, meta.trailingIds)
+  // Table style (Prototype states): "Design system" gives the rows the DS TableRow colours (see .is-ds-style)
+  const dsStyle = useTableStyle() === 'ds'
   const fitRows = bodyHeight ? Math.max(1, Math.ceil(bodyHeight / SKELETON_ROW_H)) : SKELETON_ROWS_FALLBACK
   const skeletonRows = loadingCount === undefined ? fitRows : Math.max(1, Math.min(loadingCount, fitRows))
   const emptyOverlay = !loading && rows.length === 0 && emptyState ? emptyState : null
@@ -525,7 +528,7 @@ export function RespondentsTable({
       {overlay}
       <div
         role="grid"
-        className={['tbl', emptyOverlay && 'has-overlay', isResizing && 'is-resizing', scrolledX && 'is-scrolled-x', draggingId && 'is-moving-col'].filter(Boolean).join(' ')}
+        className={['tbl', dsStyle && 'is-ds-style', emptyOverlay && 'has-overlay', isResizing && 'is-resizing', scrolledX && 'is-scrolled-x', draggingId && 'is-moving-col'].filter(Boolean).join(' ')}
         aria-labelledby="list-h"
         aria-busy={loading || undefined}
         style={tableStyle}
@@ -602,7 +605,7 @@ export function RespondentsTable({
                     <Checkbox
                       tabIndex={tabStop.row === row.id && tabStop.col === SELECT_COL_ID ? 0 : -1}
                       checked={row.getIsSelected()}
-                      onChange={row.getToggleSelectedHandler()}
+                      onCheckedChange={(next) => row.toggleSelected(next)}
                       aria-label={`Select ${row.original.name}`}
                     />
                     <span className="row-num" aria-hidden="true" />

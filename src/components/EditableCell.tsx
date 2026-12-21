@@ -347,7 +347,7 @@ function OptionsMenu({
   const input = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState(start.query)
   const focusables = () =>
-    Array.from(ref.current!.querySelectorAll<HTMLElement>('.cell-menu-search input, button.menu-item, .menu-item input'))
+    Array.from(ref.current!.querySelectorAll<HTMLElement>('.cell-menu-search input, button.menu-item, .menu-item input, .menu-item [role="checkbox"]'))
   const [options] = useState(() => (typeof optionsProp === 'function' ? optionsProp() : optionsProp))
 
   // The caret toggles the menu itself, so a press on it isn't an outside press.
@@ -419,7 +419,7 @@ function OptionsMenu({
   if (multi) {
     const checks = shown.map((opt) => (
       <label key={opt} className="menu-item">
-        <Checkbox checked={value.includes(opt)} onChange={() => toggle(opt)} />
+        <Checkbox checked={value.includes(opt)} onCheckedChange={() => toggle(opt)} />
         {optionText(opt)}
       </label>
     ))

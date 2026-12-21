@@ -139,7 +139,7 @@ export function ValuesMenu({ anchorKey, segment, picked, onToggle, onClose }: {
         ) : (
           shown.map((o) => (
             <label key={o} className="menu-item" role="menuitemcheckbox" aria-checked={picked.includes(o)} tabIndex={-1}>
-              <Checkbox checked={picked.includes(o)} onChange={() => onToggle(o)} />
+              <Checkbox checked={picked.includes(o)} onCheckedChange={() => onToggle(o)} />
               <span className="menu-item-label">{valueLabel(segment, o)}</span>
             </label>
           ))
