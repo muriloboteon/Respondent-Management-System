@@ -3,6 +3,7 @@ import sliders from '../assets/sidebar/sliders.svg'
 import { Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@discuss-ds/ui'
 import { Icon } from '../components/Icon'
 import { SCENARIO_CATEGORIES, categoryOf, scenarioLabel, setScenario, useScenario } from './scenarios'
+import { RELEASES, inRelease, setRelease, useRelease, type Release } from './release'
 
 /** Width of the states drawer; the page makes room for it. */
 export const PROTOTYPE_DRAWER_W = 340
@@ -48,6 +49,14 @@ export function PrototypeStatesDrawer({ closeRef, onClose }: { closeRef?: Ref<HT
   useEffect(() => setCategoryId(activeCategory), [activeCategory])
   const category = SCENARIO_CATEGORIES.find((c) => c.id === categoryId) ?? SCENARIO_CATEGORIES[0]
   const active = scenario.id !== 'default'
+  const release = useRelease()
+  // States of a feature the release doesn't have are left out.
+  const states = category.states.filter((s) => !s.feature || inRelease(s.feature, release))
+  const pickRelease = (next: Release) => {
+    const state = categoryOf(scenario.id).states.find((s) => s.id === scenario.id)
+    if (state?.feature && !inRelease(state.feature, next)) setScenario('default')
+    setRelease(next)
+  }
 
   return (
     <aside id="prototype-states" className="proto-drawer" aria-labelledby="prototype-states-h">
@@ -68,7 +77,22 @@ export function PrototypeStatesDrawer({ closeRef, onClose }: { closeRef?: Ref<HT
         </span>
       </div>
       <div className="detail-scroll proto-drawer-body">
-        <p className="proto-intro">See this page in its edge-case states. Your data isn’t changed.</p>
+        <p className="proto-intro">See this page as each release, and in its edge-case states. Your data isn’t changed.</p>
+        <div className="proto-field">
+          <Label htmlFor="proto-release">Release</Label>
+          <Select value={String(release)} onValueChange={(v) => pickRelease(Number(v) as Release)}>
+            <SelectTrigger id="proto-release">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent style={{ zIndex: 60, width: 'var(--radix-select-trigger-width)' }}>
+              {RELEASES.map((r) => (
+                <SelectItem key={r.id} value={String(r.id)}>
+                  {r.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <div className="proto-field">
           <Label htmlFor="proto-category">Category</Label>
           <Select value={category.id} onValueChange={setCategoryId}>
@@ -87,7 +111,7 @@ export function PrototypeStatesDrawer({ closeRef, onClose }: { closeRef?: Ref<HT
         </div>
         <p className="proto-list-head" id="proto-states-h">States</p>
         <ul className="proto-state-list" aria-labelledby="proto-states-h">
-          {category.states.map((s) => (
+          {states.map((s) => (
             <li key={s.id}>
               <button type="button" className="proto-state" aria-pressed={s.id === scenario.id} onClick={() => setScenario(s.id)}>
                 <span className="proto-state-text">

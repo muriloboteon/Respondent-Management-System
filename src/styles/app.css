@@ -1019,7 +1019,8 @@ button.th-label { padding: 0; border: 0; background: none; font: inherit; color:
   font-size: var(--fs-sm); font-weight: 500; line-height: 20px; color: var(--foreground);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.who-name:hover { color: var(--foreground-accent); text-decoration: underline; text-underline-offset: 2px; }
+/* Only the name that opens Respondent details reacts; in V1 it's plain text. */
+button.who-name:hover { color: var(--foreground-accent); text-decoration: underline; text-underline-offset: 2px; }
 .who .tag { flex: none; }
 /* Row actions: the ⋮ shows on row hover or keyboard focus, on the open and picked rows, and while
    its menu is open. Hidden, it keeps its room so the name doesn't reflow on hover. */

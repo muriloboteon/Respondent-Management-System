@@ -67,13 +67,16 @@ export const PINNED_WIDTH_SHARE = 0.5
 export interface RespondentTableMeta {
   /** The user can only view the table: no cell edits, no entry row (the "View only" prototype state). */
   readOnly: boolean
+  /** The row menu has something to offer: false leaves out its ⋮ button. */
+  hasRowMenu: boolean
   selectedId: string | null
   menu: MenuState
   /** "Rename" was picked in this row's menu: its name turns into a text field. */
   renamingId: string | null
   /** The name field opened, so the rename request is done. */
   onRenameStarted: () => void
-  onOpen: (id: string) => void
+  /** Opens a respondent's details; absent in a release without the details drawer, where the name is plain text. */
+  onOpen?: (id: string) => void
   onToggleMenu: (menu: NonNullable<MenuState>) => void
   /** Saves an inline cell edit. */
   onUpdate: (id: string, patch: Partial<Respondent>) => void
@@ -231,12 +234,14 @@ function RespondentCell({ row, meta }: { row: RespondentRow; meta: RespondentTab
           With FEATURES.rowNumberColumn both are in the number column instead. */}
       {!FEATURES.rowNumberColumn && (
         <span className="row-select">
-          <Checkbox
-            tabIndex={-1}
-            checked={row.getIsSelected()}
-            onChange={row.getToggleSelectedHandler()}
-            aria-label={`Select ${r.name}`}
-          />
+          {row.getCanSelect() && (
+            <Checkbox
+              tabIndex={-1}
+              checked={row.getIsSelected()}
+              onChange={row.getToggleSelectedHandler()}
+              aria-label={`Select ${r.name}`}
+            />
+          )}
           <span className="row-num" aria-hidden="true" />
         </span>
       )}
@@ -246,31 +251,35 @@ function RespondentCell({ row, meta }: { row: RespondentRow; meta: RespondentTab
             <input {...inputProps} type="text" aria-label={`Name of ${r.name}`} />
             {hint}
           </>
-        ) : (
+        ) : meta.onOpen ? (
           <button
             type="button"
             tabIndex={-1}
             className="who-name"
             data-opener={r.id}
-            onClick={() => meta.onOpen(r.id)}
+            onClick={() => meta.onOpen?.(r.id)}
           >
             {r.name}
           </button>
+        ) : (
+          <span className="who-name">{r.name}</span>
         )}
       </span>
-      <button
-        ref={menuBtn}
-        type="button"
-        tabIndex={-1}
-        className="icon-btn row-menu"
-        data-menu-anchor={`row:${r.id}`}
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        aria-label={`Actions for ${r.name}`}
-        onClick={() => meta.onToggleMenu({ type: 'row', id: r.id })}
-      >
-        <Icon name="dotsVerticalBold" />
-      </button>
+      {meta.hasRowMenu && (
+        <button
+          ref={menuBtn}
+          type="button"
+          tabIndex={-1}
+          className="icon-btn row-menu"
+          data-menu-anchor={`row:${r.id}`}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-label={`Actions for ${r.name}`}
+          onClick={() => meta.onToggleMenu({ type: 'row', id: r.id })}
+        >
+          <Icon name="dotsVerticalBold" />
+        </button>
+      )}
     </>
   )
 }

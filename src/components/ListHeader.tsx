@@ -10,6 +10,7 @@ import { AiSearch, type AiFailure } from './AiSearch'
 import { AiNoteChip, FilterChip } from './FilterChips'
 import { Icon } from './Icon'
 import { ViewsButton } from './SavedViews'
+import { useInRelease } from '../prototype/release'
 
 type Table = ReactTable<typeof features, Respondent>
 /** Side panels the toolbar opens besides Filters (all three open in the detail panel's place). */
@@ -51,6 +52,7 @@ interface Props {
 
 export function ListHeader({ table, total, filters, onFiltersChange, views, tool, onToggleTool, pickedCount, onPasteClick, notice, filtersOpen, onToggleFilters, onEditFilter, onAskAi, aiBusy, aiFailure, onDismissAiFailure, aiNotes, onAiNotesChange }: Props) {
   const filtersBtn = useRef<HTMLButtonElement>(null)
+  const hasSavedViews = useInRelease('savedViews')
 
   const conditions = filters.conditions
   const terms = searchTerms(filters.query)
@@ -132,7 +134,7 @@ export function ListHeader({ table, total, filters, onFiltersChange, views, tool
             Filters
             {activeCount > 0 && <span className="filter-count">{activeCount}</span>}
           </Button>
-          <ViewsButton views={views} open={tool === 'views'} onToggle={() => onToggleTool('views')} />
+          {hasSavedViews && <ViewsButton views={views} open={tool === 'views'} onToggle={() => onToggleTool('views')} />}
           <Button
             variant="outline"
             size="sm"

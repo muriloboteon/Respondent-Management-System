@@ -497,6 +497,8 @@ export function RespondentsTable({
       (active.row === HEADER_ROW_ID && !!addColumn && active.col === ADD_COLUMN_ANCHOR) ||
       headers.some((h) => h.column.id === active.col))
   const tabStop = activeShown ? active : { row: rows[0]?.id ?? ENTRY_ROW_ID, col: headers[0].column.id }
+  /** Rows can be picked (not in a release without bulk actions). */
+  const pickable = table.options.enableRowSelection !== false
   const headerTab = (col: string) => (tabStop.row === HEADER_ROW_ID && tabStop.col === col ? 0 : -1)
   const onCellFocus = (e: FocusEvent<HTMLDivElement>) => {
     const td = (e.target as Element).closest<HTMLElement>(GRID_CELL)
@@ -534,9 +536,13 @@ export function RespondentsTable({
           {/* Columns are not grouped, so there is a single header row. */}
           <div role="row" className="tr thead">
             {numbered && (
-              <div role="columnheader" className="row-head" aria-label="Selection" data-row={HEADER_ROW_ID} data-col={SELECT_COL_ID}>
-                <SelectAll table={table} tabIndex={headerTab(SELECT_COL_ID)} />
-              </div>
+              pickable ? (
+                <div role="columnheader" className="row-head" aria-label="Selection" data-row={HEADER_ROW_ID} data-col={SELECT_COL_ID}>
+                  <SelectAll table={table} tabIndex={headerTab(SELECT_COL_ID)} />
+                </div>
+              ) : (
+                <div role="columnheader" className="row-head" aria-label="Row number" data-row={HEADER_ROW_ID} data-col={SELECT_COL_ID} tabIndex={headerTab(SELECT_COL_ID)} />
+              )
             )}
             {headers.map((header) => (
               <HeaderCell
@@ -588,7 +594,9 @@ export function RespondentsTable({
               aria-current={row.id === meta.selectedId || undefined}
             >
               {numbered && (
-                // Reached with the arrow keys like the data cells: its checkbox gets the focus (see focusCell)
+                // Reached with the arrow keys like the data cells: its checkbox gets the focus (see focusCell).
+                // Without row picking (V1) it holds just the number, like the entry row's.
+                pickable ? (
                 <div role="gridcell" className="row-head" data-row={row.id} data-col={SELECT_COL_ID}>
                   <span className="row-select">
                     <Checkbox
@@ -600,6 +608,11 @@ export function RespondentsTable({
                     <span className="row-num" aria-hidden="true" />
                   </span>
                 </div>
+                ) : (
+                  <div role="gridcell" className="row-head" data-row={row.id} data-col={SELECT_COL_ID} tabIndex={tabStop.row === row.id && tabStop.col === SELECT_COL_ID ? 0 : -1}>
+                    <span className="row-num" aria-hidden="true" />
+                  </div>
+                )
               )}
               {row.getVisibleCells().map((cell) => {
                 const isRowHeader = cell.column.id === ROW_HEADER_ID

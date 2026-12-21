@@ -9,13 +9,14 @@ import {
   type SortingState,
 } from '@tanstack/react-table'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@discuss-ds/ui'
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, TooltipProvider } from '@discuss-ds/ui'
 import { navigateFromSidebar, useRoute } from './study/router'
 import { StudyApp } from './study/StudyApp'
 import { Toast, type ToastMessage } from './components/Toast'
 import { loadInitialSetup, useSavedViews } from './views/useSavedViews'
 import { DEFAULT_VIEW_STATE, snapshot, type SavedView, type ViewState } from './views/views'
 import { useScenario, type ScenarioId } from './prototype/scenarios'
+import { inRelease, useRelease } from './prototype/release'
 import { PROTOTYPE_DRAWER_W, PrototypeStatesDrawer } from './prototype/PrototypeStates'
 import { NoResultsOverlay } from './components/EmptyStates'
 import { DETAIL_MAX_W, DETAIL_MIN_W, DetailPanel } from './components/DetailPanel'
@@ -31,7 +32,7 @@ import { ViewsPanel } from './components/SavedViews'
 import { SidePanel } from './components/SidePanel'
 import { OrgRail } from './components/OrgRail'
 import { ProjectSidebar } from './components/ProjectSidebar'
-import { AppHeader } from './components/AppHeader'
+import { AppHeader, WithTooltip } from './components/AppHeader'
 import { RespondentsTable } from './components/RespondentsTable'
 import { ADD_COLUMN_ANCHOR, NewColumnPopover } from './components/NewColumnPopover'
 import { addCustomColumn, editCustomColumn, removeCustomColumn, useCustomColumns } from './table/customColumns'
@@ -133,6 +134,14 @@ export function App() {
 function RespondentsPage() {
   const scenario = useScenario()
   const stash = useRef<ScenarioStash | null>(null)
+  // The release on view (Prototype states): V1 leaves out the details drawer, bulk actions and saved views.
+  const release = useRelease()
+  const hasDetails = inRelease('respondentDetails', release)
+  const hasBulkActions = inRelease('bulkActions', release)
+  const hasSavedViews = inRelease('savedViews', release)
+  const assignItems = inRelease('aiInterview', release) ? ASSIGN_ITEMS : ASSIGN_ITEMS.filter((item) => item.label !== 'AI interview')
+  const segmentItems = inRelease('segmentActions', release) ? SEGMENT_ITEMS : []
+  const hasExport = inRelease('exportCsv', release)
   const [data, setData] = useState<Respondent[]>(respondents)
   /** Clipboard text for the paste dialog: null when closed, '' when opened from the button. */
   const [pasteText, setPasteText] = useState<string | null>(null)
@@ -292,6 +301,15 @@ function RespondentsPage() {
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-tool="${was}"]`)?.focus())
   }
   const closeSidePanel = () => (filterPanel ? closeFilters() : tool ? closeTool() : closeDetail())
+  // Switching to a release without them closes the details drawer and the Views panel, and unpicks the rows.
+  useEffect(() => {
+    if (!hasDetails) {
+      setSelectedId(null)
+      setDetailExpanded(false)
+    }
+    if (!hasSavedViews) setTool((cur) => (cur === 'views' ? null : cur))
+    if (!hasBulkActions) setRowSelection({})
+  }, [hasDetails, hasSavedViews, hasBulkActions])
 
   const noSegments = scenario.id === 'no-segments' || scenario.id === 'empty-no-segments'
   /** "View only": the user can see respondents but not change them, so nothing to edit is offered. */
@@ -325,14 +343,18 @@ function RespondentsPage() {
     globalFilterFn: respondentFilter,
     getColumnCanGlobalFilter: (column) => column.id === 'respondent',
     enableMultiSort: false,
+    // Rows are picked only for bulk actions, so a release without them has no row checkboxes.
+    enableRowSelection: hasBulkActions,
     enableSortingRemoval: false,
     meta: {
       readOnly,
+      // View only in V1 leaves the row menu nothing to offer.
+      hasRowMenu: !readOnly || hasDetails || hasExport,
       selectedId,
       menu,
       renamingId,
       onRenameStarted: () => setRenamingId(null),
-      onOpen: openDetail,
+      onOpen: hasDetails ? openDetail : undefined,
       onToggleMenu: (next) => {
         setMenu((cur) => (cur && cur.type === next.type && cur.id === next.id ? null : next))
       },
@@ -681,15 +703,15 @@ function RespondentsPage() {
           items={
             readOnly
               ? [
-                  { label: 'Open details', onSelect: () => openDetail(r.id) },
-                  { label: 'Export to CSV', icon: 'download', separatorBefore: true },
+                  ...(hasDetails ? [{ label: 'Open details', onSelect: () => openDetail(r.id) }] : []),
+                  ...(hasExport ? [{ label: 'Export to CSV', icon: 'download' as const, separatorBefore: hasDetails }] : []),
                 ]
               : [
-                  { label: 'Open details', onSelect: () => openDetail(r.id) },
+                  ...(hasDetails ? [{ label: 'Open details', onSelect: () => openDetail(r.id) }] : []),
                   { label: 'Rename', icon: 'pencil', onSelect: () => setRenamingId(r.id) },
-                  ...ASSIGN_ITEMS.map((item, i) => ({ ...item, separatorBefore: i === 0, heading: i === 0 ? 'Assign' : undefined })),
-                  ...SEGMENT_ITEMS.map((item, i) => ({ ...item, separatorBefore: i === 0, heading: i === 0 ? 'Segment' : undefined })),
-                  { label: 'Export to CSV', icon: 'download', separatorBefore: true },
+                  ...assignItems.map((item, i) => ({ ...item, separatorBefore: i === 0, heading: i === 0 ? 'Assign' : undefined })),
+                  ...segmentItems.map((item, i) => ({ ...item, separatorBefore: i === 0, heading: i === 0 ? 'Segment' : undefined })),
+                  ...(hasExport ? [{ label: 'Export to CSV', icon: 'download' as const, separatorBefore: true }] : []),
                   { label: 'Remove from project', icon: 'trash', danger: true, separatorBefore: true, onSelect: () => askRemove([r.id]) },
                 ]
           }
@@ -728,12 +750,16 @@ function RespondentsPage() {
                 if (open) setMenu(null)
               }}
             >
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline">
-                  More actions
-                  <Icon name="caretDown" small />
-                </Button>
-              </DropdownMenuTrigger>
+              {/* The DS tooltip needs its provider; the app header has its own. */}
+              <TooltipProvider>
+                <WithTooltip label="More actions">
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="icon" aria-label="More actions">
+                      <Icon name="dotsVerticalBold" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                </WithTooltip>
+              </TooltipProvider>
               <DropdownMenuContent align="end" aria-label="More actions">
                 {/* Leads to another page (none yet), hence the trailing arrow and the divider below it.
                     The DS item has no trailing slot: the arrow sits at its right edge (app.css). */}
@@ -840,12 +866,14 @@ function RespondentsPage() {
             </div>
             {/* Floats at the bottom, centred on this card, while rows are picked; it slides in and
                 out by itself, so it stays rendered with no rows picked */}
-            <BulkActions
-              readOnly={readOnly}
-              count={pickedCount}
-              onClear={() => table.resetRowSelection(true)}
-              onRemove={() => askRemove(data.filter((r) => rowSelection[r.id]).map((r) => r.id))}
-            />
+            {hasBulkActions && (
+              <BulkActions
+                readOnly={readOnly}
+                count={pickedCount}
+                onClear={() => table.resetRowSelection(true)}
+                onRemove={() => askRemove(data.filter((r) => rowSelection[r.id]).map((r) => r.id))}
+              />
+            )}
           </section>
 
           {filterPanel && (
@@ -876,7 +904,7 @@ function RespondentsPage() {
               {tool === 'views' ? <ViewsPanel views={views} /> : <ColumnsPanel table={table} onNotify={notify} />}
             </SidePanel>
           )}
-          {selected && !filterPanel && !tool && (
+          {selected && hasDetails && !filterPanel && !tool && (
             <DetailPanel
               r={selected}
               readOnly={readOnly}

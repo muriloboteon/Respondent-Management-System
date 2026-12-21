@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { ReleaseFeature } from './release'
 
 /**
  * Prototype states: edge cases a page can be switched into from the control at the bottom of the
@@ -11,8 +12,8 @@ export type ScenarioId = 'default' | 'no-segments' | 'view-only' | 'empty-projec
 export interface ScenarioCategory {
   id: string
   label: string
-  /** `description`: a short second line in the menu. */
-  states: Array<{ id: ScenarioId; label: string; description?: string }>
+  /** `description`: a short second line in the menu. `feature`: listed only in the releases that have it. */
+  states: Array<{ id: ScenarioId; label: string; description?: string; feature?: ReleaseFeature }>
 }
 
 export const SCENARIO_CATEGORIES: ScenarioCategory[] = [
@@ -28,7 +29,7 @@ export const SCENARIO_CATEGORIES: ScenarioCategory[] = [
       { id: 'empty-project', label: 'Empty project', description: 'No respondents yet, segments already set up' },
       { id: 'no-segments', label: 'No segments', description: 'Respondents, but no segment or custom columns' },
       { id: 'no-results', label: 'No results', description: 'A search or filter that matches no one' },
-      { id: 'empty-view', label: 'Empty saved view', description: 'A saved view whose filters match no one' },
+      { id: 'empty-view', label: 'Empty saved view', description: 'A saved view whose filters match no one', feature: 'savedViews' },
       { id: 'view-only', label: 'View only', description: 'Can see respondents but not change them' },
     ],
   },
