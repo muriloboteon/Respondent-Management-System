@@ -1,7 +1,7 @@
 import { Button, Input, Label } from '@discuss-ds/ui'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useDismiss } from '../hooks/useDismiss'
-import { CUSTOM_COLUMN_NAME_MAX, DUPLICATE_COLUMN_NAME, customColumnNameError, isColumnNameTaken } from '../table/customColumns'
+import { CUSTOM_COLUMN_NAME_MAX, customColumnNameError } from '../table/customColumns'
 import { Checkbox } from './Checkbox'
 import { anchorFor, useAnchoredPosition } from './FloatingMenu'
 
@@ -33,10 +33,10 @@ export function NewColumnPopover({
   const anchorKey = editing ? `col:${editing.id}` : ADD_COLUMN_ANCHOR
   const [name, setName] = useState(editing?.name ?? '')
   const [pii, setPii] = useState(editing?.pii ?? true)
-  // A name another column already has shows its error while typing; an empty name only once Create
-  // or Save was tried (then every error follows the typing).
+  // Errors (an empty name, a name another column has) show only once Create or Save is clicked;
+  // typing again clears them until the next try.
   const [tried, setTried] = useState(false)
-  const error = tried ? customColumnNameError(name, takenNames) : isColumnNameTaken(name, takenNames) ? DUPLICATE_COLUMN_NAME : null
+  const error = tried ? customColumnNameError(name, takenNames) : null
 
   const close = (restoreFocus: boolean) => {
     onClose()
@@ -72,7 +72,10 @@ export function NewColumnPopover({
         autoComplete="off"
         status={error ? 'error' : 'default'}
         message={error}
-        onChange={(e) => setName(e.target.value)}
+        onChange={(e) => {
+          setName(e.target.value)
+          setTried(false)
+        }}
       />
       {/* The prototype's checkbox (as in the table and the Columns panel), beside the DS label, as the DS checkbox field lays them out */}
       <div className="new-column-pii">

@@ -520,8 +520,24 @@ function RespondentsPage() {
     const column = addCustomColumn(name, pii)
     setAddingColumn(false)
     notify(`Column “${column.label}” added`)
-    // The new column is last: bring it into view and put focus on its header.
-    focusColumnHeader(column.id)
+    // The new column is last: scroll the table to its right end and put focus on the new header.
+    revealNewColumn(column.id)
+  }
+  /** Waits for the new column's header to render, then scrolls the table all the way right and focuses it. */
+  const revealNewColumn = (id: string) => {
+    let frames = 0
+    const step = () => {
+      const th = document.querySelector<HTMLElement>(`.thead .th[data-col="${CSS.escape(id)}"]`)
+      if (!th) {
+        if (++frames < 10) requestAnimationFrame(step)
+        return
+      }
+      const scroller = th.closest<HTMLElement>('.table-scroll')
+      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      scroller?.scrollTo({ left: scroller.scrollWidth, behavior: smooth ? 'smooth' : 'auto' })
+      th.focus({ preventScroll: true })
+    }
+    requestAnimationFrame(step)
   }
 
   const focusColumnHeader = (id: string) =>
