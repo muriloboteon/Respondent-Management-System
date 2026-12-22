@@ -13,7 +13,7 @@ import { FloatingMenu } from './FloatingMenu'
 import { Icon } from './Icon'
 import { PanelResize } from './PanelResize'
 import { StatusTag, Tag } from './Tag'
-import { ASSIGN_ITEMS } from './respondentActions'
+import { ASSIGN_ITEMS, withInterviewSessions } from './respondentActions'
 import { QUALIFICATIONS, qualification, type Qualification } from '../table/qualification'
 import { screenerResponse, type ScreenerAnswer } from '../table/screener'
 
@@ -432,7 +432,14 @@ export function DetailPanel({
             label={`Assign ${r.name}`}
             align="start"
             width={200}
-            items={ASSIGN_ITEMS}
+            items={withInterviewSessions(
+              ASSIGN_ITEMS,
+              (session) => {
+                const current = r.interviews ?? []
+                onUpdate({ interviews: current.includes(session.id) ? current.filter((id) => id !== session.id) : [...current, session.id] })
+              },
+              r.interviews ?? [],
+            )}
             onClose={() => setAssignOpen(false)}
           />,
           document.body,

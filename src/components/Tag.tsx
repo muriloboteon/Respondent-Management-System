@@ -1,25 +1,47 @@
+import { Tag as DsTag, type TagProps as DsTagProps } from '@discuss-ds/ui'
 import type { ReactNode } from 'react'
 import { tone } from '@data/respondents'
 
-type Variant = 'default' | 'outline' | 'feature' | 'ok' | 'warn' | 'danger' | 'more'
+/** The prototype's tag tones; `default` is a plain value (a segment, a field name). */
+export type TagVariant = 'default' | 'outline' | 'feature' | 'ok' | 'mid' | 'warn' | 'danger' | 'na'
 
-/** Discuss DS tag (soft pattern). */
-export function Tag({ variant = 'default', large = false, title, children }: { variant?: Variant; large?: boolean; title?: string; children: ReactNode }) {
-  const cls = ['tag', variant !== 'default' && `tag-${variant}`, large && 'tag-lg'].filter(Boolean).join(' ')
+/** Each tone as a design system Tag variant: values on oat (secondary), statuses in their colour. */
+const DS_VARIANT: Record<TagVariant, NonNullable<DsTagProps['variant']>> = {
+  default: 'secondary',
+  na: 'secondary',
+  outline: 'default',
+  feature: 'neutral',
+  mid: 'neutral',
+  ok: 'success',
+  warn: 'warning',
+  danger: 'destructive',
+}
+
+/**
+ * The design system's Tag. "tag" (and "tag-<tone>", which colours a status dot) stay as class names,
+ * so layout rules such as `.chip-list .tag` keep applying; the look comes from the DS variant.
+ */
+export function Tag({ variant = 'default', className, children, ...props }: Omit<DsTagProps, 'variant'> & { variant?: TagVariant; children: ReactNode }) {
+  const cls = ['tag', variant !== 'default' && `tag-${variant}`, className].filter(Boolean).join(' ')
   return (
-    <span className={cls} title={title}>
+    <DsTag variant={DS_VARIANT[variant]} className={cls} {...props}>
       {children}
-    </span>
+    </DsTag>
   )
 }
 
 /** Status tag whose colour comes from the status label (done / in flight / needs attention / not applicable). */
-export function StatusTag({ status, prefix = '' }: { status: string; prefix?: string }) {
+export function StatusTag({ status, prefix = '', variant }: {
+  status: string
+  prefix?: string
+  /** A tone other than the status label's, e.g. "Ready" as done. */
+  variant?: TagVariant
+}) {
   return (
-    <span className={`tag tag-${tone(status)}`}>
+    <Tag variant={variant ?? tone(status)}>
       <span className="dot" aria-hidden="true" />
       {prefix}
       {status}
-    </span>
+    </Tag>
   )
 }

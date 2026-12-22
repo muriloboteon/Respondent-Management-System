@@ -271,7 +271,7 @@ interface OptionsProps {
   multi?: boolean
   /** One choice only: adds an option that clears the value. */
   emptyLabel?: string
-  /** One choice only: a second line under an option, e.g. a session's date. */
+  /** A second line under an option, e.g. a session's date. */
   describe?: (option: string) => string
   search?: OptionSearch
   onCommit: (next: string[]) => void
@@ -417,12 +417,22 @@ function OptionsMenu({
   const optionText = (text: string) => <span className="menu-item-label" title={long ? text : undefined}>{text}</span>
 
   if (multi) {
-    const checks = shown.map((opt) => (
-      <label key={opt} className="menu-item">
-        <Checkbox checked={value.includes(opt)} onCheckedChange={() => toggle(opt)} />
-        {optionText(opt)}
-      </label>
-    ))
+    const checks = shown.map((opt) => {
+      const desc = describe?.(opt)
+      return (
+        <label key={opt} className={desc ? 'menu-item has-desc' : 'menu-item'}>
+          <Checkbox checked={value.includes(opt)} onCheckedChange={() => toggle(opt)} />
+          {desc ? (
+            <span className="menu-item-text">
+              {opt}
+              <span className="menu-item-desc">{desc}</span>
+            </span>
+          ) : (
+            optionText(opt)
+          )}
+        </label>
+      )
+    })
     return (
       <div ref={ref} className={menuClass} role="dialog" aria-label={label} onKeyDown={onKeyDown}>
         {search ? (

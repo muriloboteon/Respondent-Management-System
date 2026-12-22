@@ -43,8 +43,8 @@ import { RemoveConfirm } from './components/RemoveConfirm'
 import { BulkActions } from './components/BulkActions'
 import { SelfCaptureHistoryDialog } from './components/SelfCaptureHistoryDialog'
 import { TechCheckDialog } from './components/TechCheckDialog'
-import { ASSIGN_ITEMS, SEGMENT_ITEMS } from './components/respondentActions'
-import { TOTAL_RESPONDENTS, projectCount, respondents, type Respondent } from '@data/respondents'
+import { ASSIGN_ITEMS, SEGMENT_ITEMS, withInterviewSessions } from './components/respondentActions'
+import { TOTAL_RESPONDENTS, projectCount, respondents, type InterviewSession, type Respondent } from '@data/respondents'
 import {
   EMPTY_FILTERS,
   activeMetric,
@@ -175,6 +175,25 @@ function RespondentsPage() {
   const [columnOrder, setColumnOrder] = useState<ColumnOrderState>(initialSetup.state.columnOrder)
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const notify = (text: string, action?: ToastMessage['action']) => setToast({ id: Date.now(), text, action })
+  /**
+   * A pick in the Interviews submenu. Respondents can be in several sessions: one respondent already
+   * in the session is taken out of it; otherwise everyone picked is added (those already in stay).
+   */
+  const pickInterview = (ids: string[], session: InterviewSession) => {
+    const picked = new Set(ids)
+    const single = ids.length === 1 ? data.find((r) => r.id === ids[0]) : undefined
+    const remove = !!single?.interviews?.includes(session.id)
+    setData((prev) =>
+      prev.map((r) => {
+        if (!picked.has(r.id)) return r
+        const current = r.interviews ?? []
+        if (remove) return { ...r, interviews: current.filter((id) => id !== session.id) }
+        return current.includes(session.id) ? r : { ...r, interviews: [...current, session.id] }
+      }),
+    )
+    const who = single?.name ?? `${ids.length} respondents`
+    notify(remove ? `${who} removed from ${session.name}` : `${who} added to ${session.name}`)
+  }
   /** "Filter with AI" is reading a description (simulated, see filters/aiFilters). */
   const [aiBusy, setAiBusy] = useState(false)
   /** The last description gave no filters (explained under the search field). */
@@ -709,7 +728,11 @@ function RespondentsPage() {
               : [
                   ...(hasDetails ? [{ label: 'Open details', onSelect: () => openDetail(r.id) }] : []),
                   { label: 'Rename', icon: 'pencil', onSelect: () => setRenamingId(r.id) },
-                  ...assignItems.map((item, i) => ({ ...item, separatorBefore: i === 0, heading: i === 0 ? 'Assign' : undefined })),
+                  ...withInterviewSessions(assignItems, (session) => pickInterview([r.id], session), r.interviews ?? []).map((item, i) => ({
+                    ...item,
+                    separatorBefore: i === 0,
+                    heading: i === 0 ? 'Assign' : undefined,
+                  })),
                   ...segmentItems.map((item, i) => ({ ...item, separatorBefore: i === 0, heading: i === 0 ? 'Segment' : undefined })),
                   ...(hasExport ? [{ label: 'Export to CSV', icon: 'download' as const, separatorBefore: true }] : []),
                   { label: 'Remove from project', icon: 'trash', danger: true, separatorBefore: true, onSelect: () => askRemove([r.id]) },
@@ -870,6 +893,7 @@ function RespondentsPage() {
               <BulkActions
                 readOnly={readOnly}
                 count={pickedCount}
+                assignItems={withInterviewSessions(assignItems, (session) => pickInterview(data.filter((r) => rowSelection[r.id]).map((r) => r.id), session))}
                 onClear={() => table.resetRowSelection(true)}
                 onRemove={() => askRemove(data.filter((r) => rowSelection[r.id]).map((r) => r.id))}
               />

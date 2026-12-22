@@ -1,7 +1,9 @@
+import { Tag as DsTag } from '@discuss-ds/ui'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useDismiss } from '../hooks/useDismiss'
 import { useAnchoredPosition } from './FloatingMenu'
+import { Tag } from './Tag'
 import { CELL_PEEK } from './gridCells'
 import { useHoverTooltip } from './Tooltip'
 
@@ -110,11 +112,15 @@ export function TagList({ values }: { values: readonly string[] }) {
         onMouseLeave={hide}
       >
         {values.slice(0, shown).map((v) => (
-          <span key={v} className="tag">
+          <Tag key={v}>
             <span className="tag-text">{v}</span>
-          </span>
+          </Tag>
         ))}
-        {(!current || hidden > 0) && <span className="tag-count">+{current ? hidden : values.length}</span>}
+        {(!current || hidden > 0) && (
+          <DsTag variant="secondary" className="tag-count">
+            +{current ? hidden : values.length}
+          </DsTag>
+        )}
       </span>
       <span className="sr-only">{values.join(', ')}</span>
       {tooltip}
@@ -132,7 +138,7 @@ function TagPeek({ anchorKey, values, onClose }: { anchorKey: string; values: re
   return createPortal(
     <div ref={ref} className="tag-peek" aria-hidden="true">
       {values.map((v) => (
-        <span key={v} className="tag">{v}</span>
+        <Tag key={v}>{v}</Tag>
       ))}
     </div>,
     document.body,

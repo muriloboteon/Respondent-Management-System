@@ -1,4 +1,5 @@
 import { Icon } from './Icon'
+import { Tag } from './Tag'
 import { useHoverTooltip } from './Tooltip'
 
 const HINT = 'You can view respondents but not change them.'
@@ -12,8 +13,9 @@ export function ViewOnlyBadge() {
   const { tooltip, show, hide } = useHoverTooltip()
   return (
     <>
-      <span
-        className="tag tag-outline view-only-badge"
+      <Tag
+        variant="outline"
+        className="view-only-badge"
         tabIndex={0}
         onMouseEnter={(e) => show(e.currentTarget, HINT)}
         onMouseLeave={hide}
@@ -23,7 +25,7 @@ export function ViewOnlyBadge() {
         <Icon name="lock" small />
         View only
         <span className="sr-only">. {HINT}</span>
-      </span>
+      </Tag>
       {tooltip}
     </>
   )

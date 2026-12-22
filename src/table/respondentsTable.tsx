@@ -26,10 +26,12 @@ import { TagList } from '../components/TagList'
 import { IconButton, IconLabel } from '../components/Tooltip'
 import {
   INTERVIEW_ROLES,
+  INTERVIEW_SESSIONS,
   SEGMENTS,
   SORT_ORDER,
   canEditContact,
   initialsFor,
+  interviewSessions,
   limitPII,
   priorInterviewDate,
   selfCaptures,
@@ -576,6 +578,40 @@ export const columns = helper.columns([
     size: 150,
     meta: { kind: 'int' },
     cell: ({ row, table }) => <QualificationCell r={row.original} meta={table.options.meta!} />,
+  }),
+  // The interview sessions the respondent is assigned to: one tag per session, "+N" for those that
+  // don't fit. Picked in the cell, like multi-choice segments, or from the row menu's Interviews.
+  helper.accessor((r) => interviewSessions(r).map((s) => s.name).join(', ') || undefined, {
+    id: 'interviews',
+    header: 'Interviews',
+    sortFn: byText,
+    size: 220,
+    meta: { kind: 'int' },
+    cell: ({ row, table }) => {
+      const r = row.original
+      const names = interviewSessions(r).map((s) => s.name)
+      return (
+        <EditableOptions
+          label={`Interviews for ${r.name}`}
+          anchorKey={`cell:${row.id}:interviews`}
+          value={names}
+          options={INTERVIEW_SESSIONS.map((s) => s.name)}
+          describe={(name) => {
+            const session = INTERVIEW_SESSIONS.find((s) => s.name === name)
+            return session ? `${session.when} · ID ${session.id}` : ''
+          }}
+          search={INTERVIEW_SESSIONS.length > SEGMENT_SEARCH_FROM ? { label: 'Search interviews' } : undefined}
+          multi
+          onCommit={(next) =>
+            table.options.meta!.onUpdate(row.id, {
+              interviews: INTERVIEW_SESSIONS.filter((s) => next.includes(s.name)).map((s) => s.id),
+            })
+          }
+        >
+          <SegmentCell values={names} />
+        </EditableOptions>
+      )
+    },
   }),
   helper.accessor((r) => r.role, {
     id: 'role',

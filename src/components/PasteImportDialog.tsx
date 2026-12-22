@@ -12,7 +12,7 @@ import {
 } from '../import/spreadsheetPaste'
 import { Checkbox } from './Checkbox'
 import { Icon } from './Icon'
-import { Tag } from './Tag'
+import { StatusTag, Tag } from './Tag'
 
 const PREVIEW_LIMIT = 300
 export const PASTE_SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘V' : 'Ctrl+V'
@@ -202,7 +202,7 @@ export function PasteImportDialog({ initialText, existing, onClose, onAdd }: Pro
                       {check.errors.length ? (
                         <ul className="row-errors">{check.errors.map((e) => <li key={e}>{e}</li>)}</ul>
                       ) : (
-                        <span className="tag tag-ok"><span className="dot" aria-hidden="true" />Ready</span>
+                        <StatusTag status="Ready" variant="ok" />
                       )}
                     </td>
                     {row.cells.map((value, col) => (

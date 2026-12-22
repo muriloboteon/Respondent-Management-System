@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Respondent } from '@data/respondents'
 import { ISSUE_HEADER, checkRows, createRespondents, toClipboardTable, type Mapping } from '../import/spreadsheetPaste'
 import { Icon } from './Icon'
+import { StatusTag } from './Tag'
 
 /** Rows listed at most; the others are still checked and copied. */
 const LIST_LIMIT = 300
@@ -126,7 +127,7 @@ export function PasteIssuesDialog({ rows, mapping, labels, existing, onAdd, onCl
                     {errors.length ? (
                       <ul className="row-errors">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
                     ) : (
-                      <span className="tag tag-ok"><span className="dot" aria-hidden="true" />Ready</span>
+                      <StatusTag status="Ready" variant="ok" />
                     )}
                   </td>
                 </tr>

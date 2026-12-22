@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FloatingMenu, type MenuItem } from './FloatingMenu'
 import { Icon } from './Icon'
-import { ASSIGN_ITEMS, SEGMENT_ITEMS } from './respondentActions'
+import { SEGMENT_ITEMS } from './respondentActions'
 
 /** Below this table width Export and Remove drop their labels. */
 const COMPACT_BELOW = 760
@@ -11,9 +11,9 @@ const GAP = 12
 
 type Menu = 'assign' | 'segment'
 
-const MENUS: Record<Menu, { label: string; items: MenuItem[] }> = {
-  assign: { label: 'Assign selected respondents', items: ASSIGN_ITEMS },
-  segment: { label: 'Segment selected respondents', items: SEGMENT_ITEMS },
+const MENU_LABELS: Record<Menu, string> = {
+  assign: 'Assign selected respondents',
+  segment: 'Segment selected respondents',
 }
 
 /**
@@ -27,10 +27,12 @@ const MENUS: Record<Menu, { label: string; items: MenuItem[] }> = {
  * mounted while leaving, still showing the last count, and a new pick mid-way turns it around
  * from where it is (CSS transitions, see .bulk-bar in app.css).
  */
-export function BulkActions({ count, readOnly = false, onClear, onRemove }: {
+export function BulkActions({ count, readOnly = false, assignItems, onClear, onRemove }: {
   count: number
   /** View only: just Export, nothing that changes the respondents. */
   readOnly?: boolean
+  /** The Assign menu (the page builds it: it knows the release and the picked rows). */
+  assignItems: MenuItem[]
   onClear: () => void
   onRemove: () => void
 }) {
@@ -41,15 +43,26 @@ export function BulkActions({ count, readOnly = false, onClear, onRemove }: {
   if (picked && count !== shownCount) setShownCount(count)
   if (picked && !mounted) setMounted(true)
   if (!mounted) return null
-  return <Bar count={shownCount} readOnly={readOnly} open={picked} onExited={() => setMounted(false)} onClear={onClear} onRemove={onRemove} />
+  return (
+    <Bar
+      count={shownCount}
+      readOnly={readOnly}
+      assignItems={assignItems}
+      open={picked}
+      onExited={() => setMounted(false)}
+      onClear={onClear}
+      onRemove={onRemove}
+    />
+  )
 }
 
 /** How long the exit runs at most, in case its transitionend never comes (e.g. a hidden tab). */
 const EXIT_MS = 300
 
-function Bar({ count, readOnly, open, onExited, onClear, onRemove }: {
+function Bar({ count, readOnly, assignItems, open, onExited, onClear, onRemove }: {
   count: number
   readOnly: boolean
+  assignItems: MenuItem[]
   open: boolean
   onExited: () => void
   onClear: () => void
@@ -192,10 +205,10 @@ function Bar({ count, readOnly, open, onExited, onClear, onRemove }: {
         createPortal(
           <FloatingMenu
             anchorKey={`bulk-${menu}`}
-            label={MENUS[menu].label}
+            label={MENU_LABELS[menu]}
             align="start"
             width={200}
-            items={MENUS[menu].items}
+            items={menu === 'assign' ? assignItems : SEGMENT_ITEMS}
             onClose={() => setMenu(null)}
           />,
           document.body,

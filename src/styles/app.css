@@ -147,26 +147,13 @@ svg.icon-sm { width: 12px; height: 12px; }
 .form-label { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-xs); font-weight: 500; color: var(--foreground-secondary-muted); }
 
 /* Tags — DS soft pattern: font-size/xs + font-medium, radius-sm, spacing/2-5 × spacing/1 */
-.tag {
-  display: inline-flex; align-items: center; gap: var(--sp-1-5);
-  padding: 2px var(--sp-2); border: 1px solid var(--foreground-border); border-radius: var(--radius-sm);
-  background: var(--background-secondary); color: var(--foreground);
-  font-size: var(--fs-xs); font-weight: 500; line-height: 16px; white-space: nowrap;
-}
+/* Tags are the design system's Tag (components/Tag.tsx), which brings their look; these only colour
+   a status tag's dot, which is stronger than the tag's text */
 .tag .dot { width: 6px; height: 6px; border-radius: var(--radius-full); background: currentColor; flex: none; }
-.tag-ok { background: var(--success-soft); color: var(--success-soft-fg); border-color: var(--success-soft-border); }
 .tag-ok .dot { background: var(--success-500); }
-.tag-mid { background: var(--accent-soft); color: var(--accent-soft-fg); border-color: var(--accent-soft-border); }
 .tag-mid .dot { background: var(--orchid-500); }
-.tag-warn { background: var(--warning-soft); color: var(--warning-soft-fg); border-color: var(--warning-soft-border); }
 .tag-warn .dot { background: var(--dandelion-500); }
-.tag-danger { background: var(--destructive-soft); color: var(--destructive-soft-fg); border-color: var(--destructive-soft-border); }
-.tag-na { background: transparent; color: var(--foreground-secondary-muted); }
 .tag-na .dot { background: var(--foreground-input-muted); }
-.tag-feature { background: var(--primary-soft); color: var(--primary-soft-fg); border-color: var(--primary-soft-border); }
-.tag-outline { background: transparent; }
-.tag-more { background: var(--background-muted); border-color: transparent; color: var(--plum-800); font-weight: 600; }
-.tag-lg { padding: var(--sp-1) var(--sp-2-5); font-size: var(--fs-sm); font-weight: 400; line-height: 20px; }
 
 /* Removable filter chip: "Column: value ×" ("Column is not value" for the negative) on the same accent
    fill as an open/hovered small button (orchid-100), so every active state reads alike */
@@ -360,6 +347,11 @@ span.col-drag { cursor: default; }
   background: none; text-align: left; font-size: var(--fs-sm); color: var(--foreground);
 }
 .menu-item:hover, .menu-item:focus-visible { background: var(--background-accent-soft); outline: none; }
+/* The item whose submenu is open stays highlighted while the pointer is in the submenu */
+.menu-item.is-open { background: var(--background-accent-soft); }
+.menu-item.is-open .menu-item-trail { color: var(--foreground-accent); }
+/* Second level beside a menu (FloatingMenu's Submenu): scrolls when the list is long */
+.menu.menu-sub { width: max-content; min-width: 240px; max-width: min(320px, calc(100vw - 32px)); max-height: min(360px, calc(100vh - 16px)); overflow-y: auto; }
 .menu-item:disabled { color: var(--foreground-muted); cursor: default; background: none; }
 /* Items with a description: label over a muted second line, icon aligned to the label */
 .menu-item.has-desc { align-items: flex-start; padding-block: var(--sp-2); }
@@ -1102,11 +1094,8 @@ button.who-name:hover { color: var(--foreground-accent); text-decoration: underl
 .cell-edit > .chip-list .tag { flex: none; max-width: 100%; }
 .cell-edit > .chip-list > .tag:first-child { flex: 0 1 auto; min-width: 0; }
 .tag-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* "+N": a tag's shape with only the outline, so it doesn't read as one more value (text 6.2:1 on white) */
-.tag-count {
-  flex: none; padding: 2px var(--sp-2); border: 1px solid var(--foreground-border); border-radius: var(--radius-sm);
-  font-size: var(--fs-xs); font-weight: 600; line-height: 16px; color: var(--foreground-secondary-muted); white-space: nowrap;
-}
+/* "+N": the design system Tag, secondary like the values (see TagList) */
+.tag-count { flex: none; }
 /* Every tag of a cell, under it (Space on the selected cell) */
 .tag-peek {
   position: fixed; z-index: 70; display: flex; flex-wrap: wrap; gap: var(--sp-1);
@@ -1163,6 +1152,8 @@ button.who-name:hover { color: var(--foreground-accent); text-decoration: underl
 .menu-empty { margin: 0; padding: var(--sp-3) var(--sp-2-5); font-size: var(--fs-sm); color: var(--foreground-secondary-muted); }
 .menu-check { display: inline-flex; width: 16px; flex: none; margin-left: auto; padding-left: var(--sp-2); box-sizing: content-box; color: var(--foreground-accent); }
 .menu-item.has-desc > .menu-check { margin-top: 2px; }
+/* A checkbox option with a second line: the box level with the first line */
+.menu-item.has-desc > .checkbox { margin-top: -2px; }
 /* No hover on touch screens: the icon stays, like the header and row ⋮ buttons */
 @media (hover: none) {
   .cell-edit-trail { opacity: 1; }
