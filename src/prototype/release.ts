@@ -23,10 +23,6 @@ export const RELEASE_OF = {
   bulkActions: 2,
   /** Saved views: the Views button and the "Empty saved view" prototype state. */
   savedViews: 2,
-  /** "AI interview" among the Assign actions of the row menu. */
-  aiInterview: 2,
-  /** The Segment actions of the row menu (Add to segment, Remove from segment). */
-  segmentActions: 2,
   /** "Export to CSV" in the row menu. */
   exportCsv: 2,
 } as const satisfies Record<string, Release>

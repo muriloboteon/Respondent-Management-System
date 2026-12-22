@@ -2,25 +2,17 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FloatingMenu, type MenuItem } from './FloatingMenu'
 import { Icon } from './Icon'
-import { SEGMENT_ITEMS } from './respondentActions'
 
 /** Below this table width Export and Remove drop their labels. */
 const COMPACT_BELOW = 760
 /** Space between the bar and the table's status bar (or the window's bottom edge). */
 const GAP = 12
 
-type Menu = 'assign' | 'segment'
-
-const MENU_LABELS: Record<Menu, string> = {
-  assign: 'Assign selected respondents',
-  segment: 'Segment selected respondents',
-}
-
 /**
  * Bulk actions as a floating bar (as in Linear): while rows are picked it floats at the bottom,
  * centred on the table (not the window, so a docked side panel never covers it), just above the
- * table's status bar. The toolbar above the table stays as it is. Assign and Segment open their
- * menus upward; Remove asks to confirm (the page does). Escape clears the selection when no menu,
+ * table's status bar. The toolbar above the table stays as it is. Assign opens its
+ * menu upward; Remove asks to confirm (the page does). Escape clears the selection when no menu,
  * panel or dialog is open.
  *
  * It slides up from below when rows get picked and back down when the selection clears: it stays
@@ -31,7 +23,7 @@ export function BulkActions({ count, readOnly = false, assignItems, onClear, onR
   count: number
   /** View only: just Export, nothing that changes the respondents. */
   readOnly?: boolean
-  /** The Assign menu (the page builds it: it knows the release and the picked rows). */
+  /** The Assign menu (the page builds it: it knows the picked rows). */
   assignItems: MenuItem[]
   onClear: () => void
   onRemove: () => void
@@ -69,7 +61,7 @@ function Bar({ count, readOnly, assignItems, open, onExited, onClear, onRemove }
   onRemove: () => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [menu, setMenu] = useState<Menu | null>(null)
+  const [assignOpen, setAssignOpen] = useState(false)
   const [compact, setCompact] = useState(false)
   /** "open" once it has been painted below, so the entrance transition runs. */
   const [state, setState] = useState<'open' | 'closed'>('closed')
@@ -77,7 +69,7 @@ function Bar({ count, readOnly, assignItems, open, onExited, onClear, onRemove }
   useEffect(() => {
     if (!open) {
       setState('closed')
-      setMenu(null)
+      setAssignOpen(false)
       const timer = window.setTimeout(onExited, EXIT_MS)
       return () => window.clearTimeout(timer)
     }
@@ -137,20 +129,6 @@ function Bar({ count, readOnly, assignItems, open, onExited, onClear, onRemove }
     return () => document.removeEventListener('keydown', onKey)
   })
 
-  const menuButton = (id: Menu, label: string) => (
-    <button
-      type="button"
-      className="btn btn-sm bulk-btn"
-      aria-haspopup="menu"
-      aria-expanded={menu === id}
-      data-menu-anchor={`bulk-${id}`}
-      onClick={() => setMenu((cur) => (cur === id ? null : id))}
-    >
-      {label}
-      <Icon name="caretUp" />
-    </button>
-  )
-
   return (
     <div
       ref={ref}
@@ -172,8 +150,19 @@ function Bar({ count, readOnly, assignItems, open, onExited, onClear, onRemove }
         </button>
       </span>
       <span className="bulk-sep" aria-hidden="true" />
-      {!readOnly && menuButton('assign', 'Assign')}
-      {!readOnly && menuButton('segment', 'Segment')}
+      {!readOnly && (
+        <button
+          type="button"
+          className="btn btn-sm bulk-btn"
+          aria-haspopup="menu"
+          aria-expanded={assignOpen}
+          data-menu-anchor="bulk-assign"
+          onClick={() => setAssignOpen((cur) => !cur)}
+        >
+          Assign
+          <Icon name="caretUp" />
+        </button>
+      )}
       <button
         type="button"
         className={compact ? 'btn btn-sm bulk-btn btn-icon' : 'btn btn-sm bulk-btn'}
@@ -201,15 +190,15 @@ function Bar({ count, readOnly, assignItems, open, onExited, onClear, onRemove }
 
       {/* In a portal: the bar's transform (it centres the bar) would otherwise make the menu's
           fixed position relative to the bar instead of the window, pushing it off screen. */}
-      {menu &&
+      {assignOpen &&
         createPortal(
           <FloatingMenu
-            anchorKey={`bulk-${menu}`}
-            label={MENU_LABELS[menu]}
+            anchorKey="bulk-assign"
+            label="Assign selected respondents"
             align="start"
             width={200}
-            items={menu === 'assign' ? assignItems : SEGMENT_ITEMS}
-            onClose={() => setMenu(null)}
+            items={assignItems}
+            onClose={() => setAssignOpen(false)}
           />,
           document.body,
         )}

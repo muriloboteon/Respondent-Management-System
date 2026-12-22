@@ -43,11 +43,6 @@ function addedNote(r: Respondent) {
   return `Added ${shortDate(r.addedOn)} through ${sourceLabel(r)}`
 }
 
-const METHODS = [
-  { key: 'ai', label: 'AI interview' },
-  { key: 'live', label: 'Live IDI' },
-] as const
-
 interface Field {
   label: string
   /** Full name shown on hover when the label is shortened or may be clamped. */
@@ -142,8 +137,8 @@ function Glance({ title, summary, children }: { title: string; summary: ReactNod
   )
 }
 
-function WorkItem({ label, m, kind, readOnly }: { label: string; m: MethodStatus; kind: 'ai' | 'live'; readOnly: boolean }) {
-  const action = readOnly ? '' : m.s === 'Not assigned' ? (kind === 'live' ? 'Schedule' : 'Assign') : m.s === 'Not scheduled' ? 'Schedule' : ''
+function WorkItem({ label, m, readOnly }: { label: string; m: MethodStatus; readOnly: boolean }) {
+  const canSchedule = !readOnly && (m.s === 'Not assigned' || m.s === 'Not scheduled')
   return (
     <li className="work-item">
       <span className="work-main">
@@ -153,7 +148,7 @@ function WorkItem({ label, m, kind, readOnly }: { label: string; m: MethodStatus
           {m.sub && <span>{m.sub}</span>}
         </span>
       </span>
-      {action && <button type="button" className="btn btn-sm btn-outline">{action}</button>}
+      {canSchedule && <button type="button" className="btn btn-sm btn-outline">Schedule</button>}
     </li>
   )
 }
@@ -321,8 +316,8 @@ export function DetailPanel({
       <div className="detail-scroll">
         <header className="detail-head">
           <h2 id="detail-h">{r.name}</h2>
-          {/* Same actions as the bulk actions and the row menu, minus Segment (segments
-              aren't changed from this panel); Export and Remove are icon-only here. */}
+          {/* Same actions as the bulk actions and the row menu; Export and Remove are
+              icon-only here. */}
           <span className="detail-actions">
             {!readOnly && (
               <button
@@ -401,7 +396,7 @@ export function DetailPanel({
     
               <Fold title="Sessions and activities" boxed>
                 <ul className="work-list">
-                  {METHODS.map((m) => <WorkItem key={m.key} label={m.label} m={r[m.key]} kind={m.key} readOnly={readOnly} />)}
+                  <WorkItem label="Live IDI" m={r.live} readOnly={readOnly} />
                 </ul>
               </Fold>
     

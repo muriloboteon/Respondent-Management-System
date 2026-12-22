@@ -16,8 +16,8 @@ export const CELL_PEEK = 'cellpeek'
 /** `data-col` of the row number cell (FEATURES.rowNumberColumn), where the row's checkbox is. */
 export const SELECT_COL_ID = 'row-select'
 
-/** The checkbox in a cell's `.checkbox` slot: the prototype's native input or the DS one (a Radix button). */
-export const CHECKBOX = '.checkbox input, .checkbox [role="checkbox"]'
+/** The checkbox in a cell's `.checkbox` slot: the DS one, a Radix button. */
+export const CHECKBOX = '.checkbox [role="checkbox"]'
 
 /** `data-row` of the header cells. */
 export const HEADER_ROW_ID = 'header'

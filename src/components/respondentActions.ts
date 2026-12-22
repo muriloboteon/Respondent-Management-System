@@ -3,11 +3,11 @@ import type { MenuItem } from './FloatingMenu'
 
 /*
  * One set of respondent actions, used by the bulk actions, the row menu and the detail
- * panel: Assign (the three research methods), Segment, Export and Remove (RemoveConfirm).
+ * panel: Assign, Export and Remove (RemoveConfirm).
  */
 
-/** The research methods. "Interviews" opens a submenu of the project's interview sessions (see withInterviewSessions). */
-export const ASSIGN_ITEMS: MenuItem[] = [{ label: 'Interviews' }, { label: 'AI interview' }]
+/** What respondents can be assigned to. "Interviews" opens a submenu of the project's interview sessions (see withInterviewSessions). */
+export const ASSIGN_ITEMS: MenuItem[] = [{ label: 'Interviews' }]
 
 /**
  * The Assign items with the project's interview sessions as the submenu of "Interviews". A respondent
@@ -31,5 +31,3 @@ export function withInterviewSessions(items: MenuItem[], onPick: (session: Inter
       : item,
   )
 }
-
-export const SEGMENT_ITEMS: MenuItem[] = [{ label: 'Add to segment…' }, { label: 'Remove from segment…' }]

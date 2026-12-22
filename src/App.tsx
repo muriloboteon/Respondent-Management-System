@@ -43,7 +43,7 @@ import { RemoveConfirm } from './components/RemoveConfirm'
 import { BulkActions } from './components/BulkActions'
 import { SelfCaptureHistoryDialog } from './components/SelfCaptureHistoryDialog'
 import { TechCheckDialog } from './components/TechCheckDialog'
-import { ASSIGN_ITEMS, SEGMENT_ITEMS, withInterviewSessions } from './components/respondentActions'
+import { ASSIGN_ITEMS, withInterviewSessions } from './components/respondentActions'
 import { TOTAL_RESPONDENTS, projectCount, respondents, type InterviewSession, type Respondent } from '@data/respondents'
 import {
   EMPTY_FILTERS,
@@ -139,8 +139,6 @@ function RespondentsPage() {
   const hasDetails = inRelease('respondentDetails', release)
   const hasBulkActions = inRelease('bulkActions', release)
   const hasSavedViews = inRelease('savedViews', release)
-  const assignItems = inRelease('aiInterview', release) ? ASSIGN_ITEMS : ASSIGN_ITEMS.filter((item) => item.label !== 'AI interview')
-  const segmentItems = inRelease('segmentActions', release) ? SEGMENT_ITEMS : []
   const hasExport = inRelease('exportCsv', release)
   const [data, setData] = useState<Respondent[]>(respondents)
   /** Clipboard text for the paste dialog: null when closed, '' when opened from the button. */
@@ -728,12 +726,11 @@ function RespondentsPage() {
               : [
                   ...(hasDetails ? [{ label: 'Open details', onSelect: () => openDetail(r.id) }] : []),
                   { label: 'Rename', icon: 'pencil', onSelect: () => setRenamingId(r.id) },
-                  ...withInterviewSessions(assignItems, (session) => pickInterview([r.id], session), r.interviews ?? []).map((item, i) => ({
+                  ...withInterviewSessions(ASSIGN_ITEMS, (session) => pickInterview([r.id], session), r.interviews ?? []).map((item, i) => ({
                     ...item,
                     separatorBefore: i === 0,
                     heading: i === 0 ? 'Assign' : undefined,
                   })),
-                  ...segmentItems.map((item, i) => ({ ...item, separatorBefore: i === 0, heading: i === 0 ? 'Segment' : undefined })),
                   ...(hasExport ? [{ label: 'Export to CSV', icon: 'download' as const, separatorBefore: true }] : []),
                   { label: 'Remove from project', icon: 'trash', danger: true, separatorBefore: true, onSelect: () => askRemove([r.id]) },
                 ]
@@ -893,7 +890,7 @@ function RespondentsPage() {
               <BulkActions
                 readOnly={readOnly}
                 count={pickedCount}
-                assignItems={withInterviewSessions(assignItems, (session) => pickInterview(data.filter((r) => rowSelection[r.id]).map((r) => r.id), session))}
+                assignItems={withInterviewSessions(ASSIGN_ITEMS, (session) => pickInterview(data.filter((r) => rowSelection[r.id]).map((r) => r.id), session))}
                 onClear={() => table.resetRowSelection(true)}
                 onRemove={() => askRemove(data.filter((r) => rowSelection[r.id]).map((r) => r.id))}
               />

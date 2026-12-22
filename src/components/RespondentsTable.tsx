@@ -3,7 +3,6 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent,
 import type { Respondent } from '@data/respondents'
 import type { OrderColumn } from '../table/columnOrder'
 import { FEATURES } from '../features'
-import { useTableStyle } from '../prototype/tableStyle'
 import { withTrailing, type features } from '../table/respondentsTable'
 import { Checkbox } from './Checkbox'
 import { CellsReadOnly } from './EditableCell'
@@ -484,8 +483,6 @@ export function RespondentsTable({
     minWidth: `${table.getTotalSize() + numberWidth + addWidth}px`,
   } as CSSProperties
   const rows = loading ? [] : withTrailing(table.getRowModel().rows, meta.trailingIds)
-  // Table style (Prototype states): "Design system" gives the rows the DS TableRow colours (see .is-ds-style)
-  const dsStyle = useTableStyle() === 'ds'
   const fitRows = bodyHeight ? Math.max(1, Math.ceil(bodyHeight / SKELETON_ROW_H)) : SKELETON_ROWS_FALLBACK
   const skeletonRows = loadingCount === undefined ? fitRows : Math.max(1, Math.min(loadingCount, fitRows))
   const emptyOverlay = !loading && rows.length === 0 && emptyState ? emptyState : null
@@ -528,7 +525,7 @@ export function RespondentsTable({
       {overlay}
       <div
         role="grid"
-        className={['tbl', dsStyle && 'is-ds-style', emptyOverlay && 'has-overlay', isResizing && 'is-resizing', scrolledX && 'is-scrolled-x', draggingId && 'is-moving-col'].filter(Boolean).join(' ')}
+        className={['tbl', emptyOverlay && 'has-overlay', isResizing && 'is-resizing', scrolledX && 'is-scrolled-x', draggingId && 'is-moving-col'].filter(Boolean).join(' ')}
         aria-labelledby="list-h"
         aria-busy={loading || undefined}
         style={tableStyle}
