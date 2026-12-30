@@ -44,6 +44,7 @@ import {
 import { allTimezones, timezoneDescription, timezoneInfo, timezoneSearchText } from '@data/timezones'
 import { FEATURES } from '../features'
 import { matchesFilters, type Filters } from '../filters/filters'
+import { useRelease } from '../prototype/release'
 import { QUALIFICATIONS, qualification, type Qualification } from './qualification'
 import { segmentColumnId, type Draft } from '../import/spreadsheetPaste'
 import { CUSTOM_VALUE_MAX, type CustomColumnDef } from './customColumns'
@@ -327,6 +328,23 @@ function TechCheckCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }
     >
       <MediaIcon rest="playCircle" hover="playCircleFill" />
     </IconButton>
+  )
+}
+
+/** The sample consent form every signed respondent has. */
+const CONSENT_FORM_FILE = 'Interview_Consent_Form_Sample_EN.pdf'
+
+/**
+ * Consent form, V1 only: plain "Signed" text once the form is signed, with the file name on hover
+ * as in today's product. V2 stays empty until its design is chosen.
+ */
+function ConsentCell({ r }: { r: Respondent }) {
+  const release = useRelease()
+  if (release !== 1 || r.consent !== 'Signed') return null
+  return (
+    <IconLabel className="cell-signed" label="Consent form" detail={`Signed\n${CONSENT_FORM_FILE}`}>
+      <span className="cell-main" aria-hidden="true">Signed</span>
+    </IconLabel>
   )
 }
 
@@ -645,8 +663,7 @@ export const columns = helper.columns([
     sortFn: byStatusRank,
     size: ICON_COLUMN_SIZE,
     meta: { kind: 'int', icon: 'formCheck' },
-    // Empty for now: the cells will show an icon once it is chosen. Sorting and filters still use the status.
-    cell: () => null,
+    cell: ({ row }) => <ConsentCell r={row.original} />,
   }),
   // Pre-work: header only for now. Its statuses (and so sorting and filters) aren't defined yet.
   helper.display({
@@ -669,8 +686,7 @@ export const columns = helper.columns([
       return (
         <IconLabel
           className="cell-icon"
-          label="Repeat respondent"
-          icon="repeat"
+          label="Repeat Respondent"
           detail={date ? `This email matches a person we interviewed on ${date}.` : 'This person has taken part in an earlier study.'}
         >
           <Icon name="repeat" />

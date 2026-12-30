@@ -852,17 +852,14 @@ span.col-drag { cursor: default; }
   margin: 0 0 -2px calc(var(--arrow-x, 50%) - 6px);
 }
 .tooltip-arrow img { display: block; }
-/* With a title: the title line (icon + text) above regular-weight text */
-.tooltip-rich { display: flex; flex-direction: column; gap: var(--sp-1); max-width: 260px; padding: var(--sp-2) var(--sp-3); }
-.tooltip-title { display: flex; align-items: center; gap: var(--sp-1-5); font-size: var(--fs-sm); font-weight: 600; line-height: 20px; }
-.tooltip-text { font-weight: 400; }
 /* DS "Tooltip" (Content=Descriptive) sizes and colors: a semibold title, a hairline, a softer regular note.
    Wider than the DS's 240px, so long column names stay readable. */
 /* Two classes, so the DS padding wins over .tooltip-body's, which comes later */
 .tooltip-body.tooltip-desc { display: flex; flex-direction: column; gap: var(--sp-1-5); padding: var(--sp-2-5) var(--sp-3); }
 .tooltip-sep { height: 1px; background: rgba(255, 255, 255, 0.2); }
 .tooltip-desc-title { font-weight: 600; line-height: 16px; }
-.tooltip-desc-text { color: var(--plum-200); font-weight: 400; line-height: 18px; }
+/* A line break in the note starts a new line */
+.tooltip-desc-text { color: var(--plum-200); font-weight: 400; line-height: 18px; white-space: pre-line; }
 .tooltip[data-placement="top"] .tooltip-arrow { margin: -2px 0 0 calc(var(--arrow-x, 50%) - 6px); transform: rotate(180deg); }
 .tooltip-body {
   padding: 6px 10px; border-radius: var(--radius-sm);
@@ -1137,6 +1134,11 @@ button.who-name:hover { color: var(--foreground-accent); text-decoration: underl
 /* Read-only icon in a cell (repeat respondents): grey and centered, the label in a tooltip */
 .td > .cell-icon { display: inline-flex; margin-inline: auto; color: var(--foreground-secondary-muted); }
 .cell-icon svg.icon { width: 20px; height: 20px; }
+/* Signed consent form (V1): plain text centered under the header icon; the whole cell shows the tooltip */
+.td > .cell-signed {
+  display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-width: 0;
+  margin-inline: calc(var(--cell-px) * -1);
+}
 /* Self capture and tech check cells: an outlined grey icon that opens the video player;
    hovered or focused, it turns filled and accent colored */
 .media-btn:hover, .media-btn:focus-visible { color: var(--accent-soft-fg); }
