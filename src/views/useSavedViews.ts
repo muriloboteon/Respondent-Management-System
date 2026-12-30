@@ -38,6 +38,7 @@ type Notify = (text: string, action?: ToastMessage['action']) => void
  * it, and the actions of the Views menu and the Manage views modal. `current` is the table's setup;
  * `apply` replaces it; `count` says how many respondents in the project a setup shows.
  * `extraViews` are read-only views shown with the shared ones while passed (prototype states).
+ * `paused`: the table shows a prototype state's setup, so it isn't kept for the next visit.
  */
 export function useSavedViews({
   initial,
@@ -46,6 +47,7 @@ export function useSavedViews({
   count,
   notify,
   extraViews = NO_VIEWS,
+  paused = false,
 }: {
   initial: InitialSetup
   current: ViewState
@@ -53,6 +55,7 @@ export function useSavedViews({
   count: (state: ViewState) => number
   notify: Notify
   extraViews?: SavedView[]
+  paused?: boolean
 }) {
   const [myViews, setMyViews] = useState(initial.myViews)
   const sharedViews = useMemo(() => [...viewStorage.loadSharedViews(), ...extraViews], [extraViews])
@@ -72,6 +75,7 @@ export function useSavedViews({
   // (without touching the view) until it is picked again or another view is opened.
   const currentJson = JSON.stringify(snapshot(current))
   useEffect(() => {
+    if (paused) return
     const state = JSON.parse(currentJson) as ViewState
     if (activeView === null) {
       viewStorage.saveDefaultState(state)
@@ -79,7 +83,7 @@ export function useSavedViews({
     } else {
       viewStorage.saveSession({ activeViewId: activeView.id, working: edited ? state : null })
     }
-  }, [currentJson, activeView?.id, edited])
+  }, [currentJson, activeView?.id, edited, paused])
 
   /** "All respondents" as last left: the table itself while it's open. */
   const defaultState = () => (activeView === null ? snapshot(current) : (viewStorage.loadDefaultState() ?? DEFAULT_VIEW_STATE))

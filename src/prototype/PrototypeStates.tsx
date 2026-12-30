@@ -1,7 +1,8 @@
 import { useEffect, useState, type CSSProperties, type Ref } from 'react'
 import sliders from '../assets/sidebar/sliders.svg'
-import { Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@discuss-ds/ui'
+import { Button, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@discuss-ds/ui'
 import { Icon } from '../components/Icon'
+import { FILTER_VERSIONS, setFilterVersion, useFilterVersion, type FilterVersion } from './filterVersion'
 import { SCENARIO_CATEGORIES, categoryOf, scenarioLabel, setScenario, useScenario } from './scenarios'
 import { RELEASES, inRelease, setRelease, useRelease, type Release } from './release'
 
@@ -45,11 +46,14 @@ export function PrototypeStatesDrawer({ closeRef, onClose }: { closeRef?: Ref<HT
   const scenario = useScenario()
   const activeCategory = categoryOf(scenario.id).id
   const [categoryId, setCategoryId] = useState(activeCategory)
-  // A state picked elsewhere (a link, the sidebar's Reset) shows its category.
-  useEffect(() => setCategoryId(activeCategory), [activeCategory])
+  // A state picked elsewhere (a link) shows its category; Reset stays in the one on view.
+  useEffect(() => {
+    if (scenario.id !== 'default') setCategoryId(activeCategory)
+  }, [scenario.id, activeCategory])
   const category = SCENARIO_CATEGORIES.find((c) => c.id === categoryId) ?? SCENARIO_CATEGORIES[0]
   const active = scenario.id !== 'default'
   const release = useRelease()
+  const filterVersion = useFilterVersion()
   // States of a feature the release doesn't have are left out.
   const states = category.states.filter((s) => !s.feature || inRelease(s.feature, release))
   const pickRelease = (next: Release) => {
@@ -71,9 +75,9 @@ export function PrototypeStatesDrawer({ closeRef, onClose }: { closeRef?: Ref<HT
               Reset
             </button>
           )}
-          <button ref={closeRef} type="button" className="icon-btn detail-close" aria-label="Close prototype states" title="Close" onClick={onClose}>
+          <Button ref={closeRef} type="button" variant="ghost" size="icon-sm" aria-label="Close prototype states" title="Close" onClick={onClose}>
             <Icon name="x" />
-          </button>
+          </Button>
         </span>
       </div>
       <div className="detail-scroll proto-drawer-body">
@@ -109,6 +113,23 @@ export function PrototypeStatesDrawer({ closeRef, onClose }: { closeRef?: Ref<HT
             </SelectContent>
           </Select>
         </div>
+        {category.id === 'filters' && (
+          <div className="proto-field">
+            <Label htmlFor="proto-filter">Version</Label>
+            <Select value={filterVersion} onValueChange={(v) => setFilterVersion(v as FilterVersion)}>
+              <SelectTrigger id="proto-filter">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent style={{ zIndex: 60, width: 'var(--radix-select-trigger-width)' }}>
+                {FILTER_VERSIONS.map((v) => (
+                  <SelectItem key={v.id} value={v.id}>
+                    {v.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         <p className="proto-list-head" id="proto-states-h">States</p>
         <ul className="proto-state-list" aria-labelledby="proto-states-h">
           {states.map((s) => (

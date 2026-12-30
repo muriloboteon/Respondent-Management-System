@@ -1,6 +1,5 @@
 import { Button } from '@discuss-ds/ui'
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { summarize } from '../filters/filters'
 import type { SavedViewsApi } from '../views/useSavedViews'
 import {
   columnCount,
@@ -11,6 +10,7 @@ import {
   type SavedView,
   type ViewState,
 } from '../views/views'
+import { FilterChipText } from './FilterChips'
 import { Icon } from './Icon'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -317,16 +317,9 @@ function ViewFacts({ state, heading }: { state: ViewState; heading?: string }) {
           <dd>
             {d.conditions.length ? (
               <span className="vm-chips">
-                {d.conditions.map((c) => {
-                  const s = summarize(c)
-                  return (
-                    <span key={c.id + c.prop} className="chip vm-chip">
-                      <span className="k">{s.op ? s.prop : `${s.prop}:`}</span>
-                      {s.op && <span className="op">{s.op}</span>}
-                      <span className="v">{s.val}</span>
-                    </span>
-                  )
-                })}
+                {d.conditions.map((c) => (
+                  <FilterChipText key={c.id + c.prop} condition={c} />
+                ))}
               </span>
             ) : (
               'None, everyone shows'

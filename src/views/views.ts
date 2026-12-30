@@ -136,7 +136,7 @@ export function forTable(s: ViewState): ViewState {
 
 /* ---------- Reading stored setups ---------- */
 
-const MODES: readonly Mode[] = ['is', 'is_not', 'contains', 'not_contains', 'in_last', 'before', 'after', 'between']
+const MODES: readonly Mode[] = ['is', 'is_not', 'contains', 'not_contains', 'in_last', 'before', 'after', 'between', 'not_set']
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isStringList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string')
 

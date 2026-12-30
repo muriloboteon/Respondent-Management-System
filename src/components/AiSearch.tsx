@@ -69,7 +69,7 @@ export function AiSearch({ query, onQueryChange, onAsk, busy, failure, onDismiss
         {
           key: 'open-filters',
           label: 'Open filters',
-          icon: 'funnel',
+          icon: 'funnelSimple',
           run: () => {
             onDismissFailure()
             onOpenFilters()

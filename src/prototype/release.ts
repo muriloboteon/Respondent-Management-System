@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { TEST_MODE } from './testMode'
 
 /**
  * Product releases the prototype can show: V1 leaves out what ships later. Picked in the Prototype
@@ -59,8 +60,9 @@ export function useRelease(): Release {
   return useSyncExternalStore(subscribe, () => current)
 }
 
-/** Whether a feature is in the release on view. */
-export const inRelease = (feature: ReleaseFeature, release: Release) => release >= RELEASE_OF[feature]
+/** Whether a feature is in the release on view. Usability tests leave saved views out (see testMode). */
+export const inRelease = (feature: ReleaseFeature, release: Release) =>
+  release >= RELEASE_OF[feature] && !(TEST_MODE && feature === 'savedViews')
 
 export function useInRelease(feature: ReleaseFeature): boolean {
   return inRelease(feature, useRelease())

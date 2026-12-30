@@ -1,14 +1,15 @@
 import { TODAY, type Respondent } from '@data/respondents'
-import { NOT_SET, choicesFor, getProperty, hasProperty, type PropType } from './properties'
+import { NOT_SET, choicesFor, getProperty, hasProperty, type PropType, type PropertyDef } from './properties'
 
 /* ---------- Model: one chip per property, every chip must hold (AND) ---------- */
 
 /**
  * How a condition compares, by property type. Lists and yes / no: the value is one of the chosen
  * values, or none of them. Text: contains, or doesn't contain, the typed text. Dates: within the
- * last N days, before or after a date, or between two dates.
+ * last N days, before or after a date, or between two dates. Text and dates can also be "not set"
+ * (lists have "Not set" among their values instead).
  */
-export type Mode = 'is' | 'is_not' | 'contains' | 'not_contains' | 'in_last' | 'before' | 'after' | 'between'
+export type Mode = 'is' | 'is_not' | 'contains' | 'not_contains' | 'in_last' | 'before' | 'after' | 'between' | 'not_set'
 
 export const MODES: Record<PropType, Array<[Mode, string]>> = {
   single: [['is', 'is'], ['is_not', 'is not']],
@@ -16,6 +17,12 @@ export const MODES: Record<PropType, Array<[Mode, string]>> = {
   boolean: [['is', 'is']],
   text: [['contains', 'contains'], ['not_contains', 'doesn’t contain']],
   date: [['in_last', 'is in the last'], ['before', 'is before'], ['after', 'is after'], ['between', 'is between']],
+}
+
+/** The ways a property can be compared: text and dates some respondents don't have add "is not set". */
+export function modesFor(prop: PropertyDef): Array<[Mode, string]> {
+  const canBeEmpty = prop.optional && (prop.type === 'text' || prop.type === 'date')
+  return canBeEmpty ? [...MODES[prop.type], ['not_set', 'is not set']] : MODES[prop.type]
 }
 
 /** "is in the last …" choices, in days. */
@@ -27,7 +34,7 @@ export interface Condition {
   mode: Mode
   /**
    * Lists: the chosen option values ("true" / "false" for yes / no; NOT_SET stands for no value).
-   * Text: [typed text]. Dates: [days] for "in the last", [ISO date] for before / after, [from, to] for between.
+   * Empty for "not set". Text: [typed text]. Dates: [days] for "in the last", [ISO date] for before / after, [from, to] for between.
    */
   values: string[]
 }
@@ -58,6 +65,7 @@ export function newCondition(prop: string, values?: string[], mode?: Mode): Cond
 
 /** Switching mode keeps the values where they still fit (is / is not, contains / doesn't contain, before / after). */
 export function withMode(c: Condition, mode: Mode): Condition {
+  if (mode === 'not_set') return { ...c, mode, values: [] }
   const kind = (m: Mode) => (m === 'before' || m === 'after' ? 'date' : m)
   const keep = getProperty(c.prop).type !== 'date' || kind(mode) === kind(c.mode)
   return { ...c, mode, values: keep ? c.values : startValues(mode) }
@@ -78,6 +86,7 @@ export function applyCondition(conditions: Condition[], next: Condition): Condit
 export function isComplete(c: Condition) {
   // A deleted custom column, still in a saved view's filters until the page reloads: it filters nothing.
   if (!hasProperty(c.prop)) return false
+  if (c.mode === 'not_set') return true
   const type = getProperty(c.prop).type
   if (type === 'text' || type === 'date') return c.values.length > 0 && c.values.every((v) => v.trim() !== '')
   return c.values.length > 0
@@ -96,6 +105,7 @@ function addDays(iso: string, days: number) {
 export function testCondition(r: Respondent, c: Condition): boolean {
   const prop = getProperty(c.prop)
   const raw = prop.get(r)
+  if (c.mode === 'not_set') return raw === undefined || raw === ''
   if (prop.type === 'text') {
     const hit = String(raw ?? '').toLowerCase().includes(c.values[0].trim().toLowerCase())
     return c.mode === 'not_contains' ? !hit : hit
@@ -155,6 +165,7 @@ export function formatDate(iso: string) {
  */
 export function summarize(c: Condition): ChipSummary {
   const prop = getProperty(c.prop)
+  if (c.mode === 'not_set') return { prop: prop.label, op: 'is not set', val: '' }
   if (prop.type === 'text') {
     return { prop: prop.label, op: c.mode === 'not_contains' ? 'doesn’t contain' : 'contains', val: `“${c.values[0] ?? ''}”` }
   }
@@ -172,17 +183,16 @@ export function summarize(c: Condition): ChipSummary {
 }
 
 /**
- * A filter chip's parts: one value and how many more ("Country: Brazil +2"), so a chip stays short
- * however many values it holds; `full` reads out every value (tooltip and screen readers).
+ * A filter chip's parts: `names` has every value, and `full` reads it all out (tooltip and screen readers).
  */
-export function chipParts(c: Condition): ChipSummary & { more: number; full: string } {
+export function chipParts(c: Condition): ChipSummary & { names: string[]; full: string } {
   const s = summarize(c)
   const prop = getProperty(c.prop)
   const head = s.op ? `${s.prop} ${s.op}` : `${s.prop}:`
-  if (prop.type === 'text' || prop.type === 'date') return { ...s, more: 0, full: `${head} ${s.val}` }
+  if (prop.type === 'text' || prop.type === 'date') return { ...s, names: [s.val], full: `${head} ${s.val}`.trim() }
   const choices = choicesFor(prop)
   const names = c.values.map((v) => choices.find((o) => o[0] === v)?.[1] ?? v)
-  return { ...s, val: names[0] ?? '', more: Math.max(0, names.length - 1), full: `${head} ${names.join(', ')}` }
+  return { ...s, names, full: `${head} ${names.join(', ')}` }
 }
 
 /* ---------- Saved views ---------- */

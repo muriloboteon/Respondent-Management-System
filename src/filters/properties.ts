@@ -33,7 +33,7 @@ export interface PropertyDef {
   column?: string
   /** Choices for list and yes / no properties: [value, label]. Empty for text and dates. */
   options: Array<[string, string]>
-  /** Some respondents have no value: list choices end with "Not set". */
+  /** Some respondents have no value: list choices end with "Not set", text and dates get "is not set". */
   optional?: boolean
   get: (r: Respondent) => string | string[] | boolean | undefined
 }
@@ -69,11 +69,11 @@ export const PROPERTIES: PropertyDef[] = [
   { id: 'consent', label: 'Consent form', type: 'single', category: 'respondent', column: 'consent', options: opts('Signed', 'Not signed'), get: (r) => r.consent },
   { id: 'prior', label: 'Repeat Respondent', type: 'boolean', category: 'respondent', column: 'prior', options: YES_NO, get: (r) => r.prior === 'Yes' },
   { id: 'fav', label: 'Favorite', type: 'boolean', category: 'respondent', column: 'fav', options: YES_NO, get: (r) => r.fav },
-  ...(limitPII ? [] : [{ id: 'email', label: 'Email', type: 'text', category: 'respondent', column: 'email', options: [], get: (r) => contact(r, 'email') } satisfies PropertyDef]),
+  ...(limitPII ? [] : [{ id: 'email', label: 'Email', type: 'text', category: 'respondent', column: 'email', options: [], optional: true, get: (r) => contact(r, 'email') } satisfies PropertyDef]),
   { id: 'timezone', label: 'Timezone', type: 'single', category: 'respondent', column: 'timezone', options: opts(...TIMEZONES), optional: true, get: (r) => r.timezone },
   { id: 'source', label: 'Source', type: 'single', category: 'respondent', column: 'source', options: opts(...Object.values(SOURCE_LABELS)), get: (r) => sourceLabel(r) },
   { id: 'addedOn', label: 'Added on', type: 'date', category: 'respondent', options: [], get: (r) => r.addedOn },
-  { id: 'lastActivity', label: 'Last activity', type: 'date', category: 'respondent', options: [], get: (r) => r.lastActivity },
+  { id: 'lastActivity', label: 'Last activity', type: 'date', category: 'respondent', options: [], optional: true, get: (r) => r.lastActivity },
   ...SEGMENTS.map((s): PropertyDef => ({
     id: s.key,
     label: s.label,
@@ -96,7 +96,7 @@ function customProperties(): PropertyDef[] {
   return getCustomColumns().flatMap((c) =>
     c.pii && limitPII
       ? []
-      : [{ id: c.id, label: c.label, type: 'text', category: 'custom', column: c.id, options: [], get: (r) => r.custom?.[c.id] || undefined }],
+      : [{ id: c.id, label: c.label, type: 'text', category: 'custom', column: c.id, options: [], optional: true, get: (r) => r.custom?.[c.id] || undefined }],
   )
 }
 

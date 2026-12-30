@@ -1,4 +1,5 @@
 import { newCondition } from '../filters/filters'
+import { TEST_MODE } from '../prototype/testMode'
 import { DEFAULT_VIEW_STATE, parseSavedView, parseViewState, type SavedView, type ViewState } from './views'
 
 /**
@@ -111,4 +112,20 @@ export const localViewStorage: ViewStorage = {
   },
 }
 
-export const viewStorage: ViewStorage = localViewStorage
+/** Usability tests (?test=1): nothing is read from or left in the browser, so every load starts clean. */
+function memoryViewStorage(): ViewStorage {
+  let myViews: SavedView[] = []
+  let defaultState: ViewState | null = null
+  let session: ViewSession = { activeViewId: null, working: null }
+  return {
+    loadMyViews: () => myViews,
+    saveMyViews: (views) => void (myViews = views),
+    loadSharedViews: () => SHARED_VIEWS,
+    loadDefaultState: () => defaultState,
+    saveDefaultState: (state) => void (defaultState = state),
+    loadSession: () => session,
+    saveSession: (next) => void (session = next),
+  }
+}
+
+export const viewStorage: ViewStorage = TEST_MODE ? memoryViewStorage() : localViewStorage

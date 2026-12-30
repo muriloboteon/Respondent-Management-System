@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react'
+import { Button } from '@discuss-ds/ui'
 import { FILTER_MAX_W, FILTER_MIN_W } from './FilterPanel'
 import { Icon, type IconName } from './Icon'
 import { PanelResize } from './PanelResize'
@@ -33,9 +34,9 @@ export function SidePanel({ id, title, icon, resizable, width, onWidthChange, cl
           {title}
         </span>
         <span className="detail-bar-actions">
-          <button ref={closeRef} type="button" className="icon-btn detail-close" aria-label={`Close ${title.toLowerCase()}`} title="Close" onClick={onClose}>
+          <Button ref={closeRef} type="button" variant="ghost" size="icon-sm" aria-label={`Close ${title.toLowerCase()}`} title="Close" onClick={onClose}>
             <Icon name="x" />
-          </button>
+          </Button>
         </span>
       </div>
       <div className="detail-scroll tool-panel-body">{children}</div>

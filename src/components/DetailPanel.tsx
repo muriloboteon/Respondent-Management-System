@@ -1,5 +1,6 @@
 import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
+import { Button } from '@discuss-ds/ui'
 import {
   SEGMENTS,
   limitPII,
@@ -291,25 +292,26 @@ export function DetailPanel({
           Respondent
         </span>
         <span className="detail-bar-actions">
-          <button type="button" className="icon-btn" aria-label="Previous respondent" title="Previous respondent" disabled={!prevId} onClick={() => prevId && onNavigate(prevId)}>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Previous respondent" title="Previous respondent" disabled={!prevId} onClick={() => prevId && onNavigate(prevId)}>
             <Icon name="caretUp" />
-          </button>
-          <button type="button" className="icon-btn" aria-label="Next respondent" title="Next respondent" disabled={!nextId} onClick={() => nextId && onNavigate(nextId)}>
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Next respondent" title="Next respondent" disabled={!nextId} onClick={() => nextId && onNavigate(nextId)}>
             <Icon name="caretDown" />
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="icon-btn"
+            variant="ghost"
+            size="icon-sm"
             aria-label={expanded ? 'Collapse to side panel' : 'Expand to modal'}
             title={expanded ? 'Collapse to side panel' : 'Expand'}
             onClick={onToggleExpand}
           >
             <Icon name={expanded ? 'arrowsIn' : 'arrowsOut'} />
-          </button>
+          </Button>
           <span className="bar-sep" aria-hidden="true" />
-          <button ref={closeRef} type="button" className="icon-btn detail-close" aria-label="Close respondent detail" title="Close" onClick={onClose}>
+          <Button ref={closeRef} type="button" variant="ghost" size="icon-sm" aria-label="Close respondent detail" title="Close" onClick={onClose}>
             <Icon name="x" />
-          </button>
+          </Button>
         </span>
       </div>
 

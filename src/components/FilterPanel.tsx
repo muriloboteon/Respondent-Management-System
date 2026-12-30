@@ -1,20 +1,31 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type Ref } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type Ref } from 'react'
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+  Input,
+  RadioGroup,
+  RadioGroupItem,
+  SearchBar,
+} from '@discuss-ds/ui'
+import { useDismiss } from '../hooks/useDismiss'
 import type { Respondent } from '@data/respondents'
 import {
   LAST_DAYS,
-  MODES,
   activeConditions,
   applyCondition,
   isComplete,
-  matchesFilters,
-  newCondition,
-  testCondition,
+  modesFor,
   withMode,
   type Condition,
   type Filters,
   type Mode,
 } from '../filters/filters'
-import { CATEGORY_LABELS, NOT_SET, allProperties, choicesFor, getProperty, hasProperty, type PropCategory, type PropertyDef } from '../filters/properties'
+import { draftOf, useFacet, type FacetProps } from '../filters/useFacet'
+import { CATEGORY_LABELS, allProperties, getProperty, hasProperty, type PropCategory, type PropertyDef } from '../filters/properties'
 import { Checkbox } from './Checkbox'
 import { Icon } from './Icon'
 import { PanelResize } from './PanelResize'
@@ -24,53 +35,72 @@ export const FILTER_DEFAULT_W = 340
 export const FILTER_MIN_W = 300
 export const FILTER_MAX_W = 560
 
-/** Value lists longer than this get a search field and show only this many until "Show more". */
+/** Value lists longer than this show only this many until "Show more". */
 const LIST_LIMIT = 8
+/** Lists longer than this get a search field, here and in the popover version: names are quicker to type than to scan. */
+export const SEARCH_FROM = 5
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 
-interface FacetProps {
-  prop: PropertyDef
-  /** This property's filter, if it has one (it may still be missing its values). */
-  condition: Condition | undefined
-  filters: Filters
-  data: readonly Respondent[]
-  toProject: (sampleCount: number) => number
-  onSet: (condition: Condition) => void
+/** The operator's menu: it sits outside the filter popover in the page, so the popover counts it as inside. */
+export const OPERATOR_MENU = '.fp-op-menu'
+
+/**
+ * How a property is compared ("is", "is not", "contains"…): a quiet button that opens the DS menu.
+ * A filter's chip brings its own button (`trigger`) and says where the focus goes after a choice.
+ */
+export function FacetOperator({ prop, condition, onSet, trigger, onCloseAutoFocus }: Pick<FacetProps, 'prop' | 'condition' | 'onSet'> & {
+  trigger?: ReactElement
+  onCloseAutoFocus?: (e: Event) => void
+}) {
+  const [open, setOpen] = useState(false)
+  // Escape closes only this menu, not the popover or panel under it.
+  useDismiss(open, `${OPERATOR_MENU}, .fp-op, .chip-op`, () => setOpen(false))
+  const modes = modesFor(prop)
+  if (modes.length < 2) return null
+  const draft = draftOf(prop, condition)
+  // Switching to "in the last" waits for a choice instead of picking 30 days.
+  const change = (m: Mode) => {
+    const next = withMode(draft, m)
+    onSet(m === 'in_last' && draft.mode !== 'in_last' ? { ...next, values: [] } : next)
+  }
+  return (
+    <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
+      <DropdownMenuTrigger asChild>
+        {trigger ?? (
+          <Button type="button" variant="ghost" size="sm" className="fp-op" aria-label={`${prop.label}: ${modes.find(([m]) => m === draft.mode)?.[1]}. Change match`}>
+            {modes.find(([m]) => m === draft.mode)?.[1]}
+            <Icon name="caretDown" small />
+          </Button>
+        )}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="fp-op-menu" style={{ zIndex: 66 }} onCloseAutoFocus={onCloseAutoFocus}>
+        <DropdownMenuRadioGroup value={draft.mode} onValueChange={(m) => change(m as Mode)}>
+          {modes.map(([m, text]) => <DropdownMenuRadioItem key={m} value={m}>{text}</DropdownMenuRadioItem>)}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 }
 
 /** One property's values. Every change applies straight away, so the table follows along. */
-function Facet({ prop, condition, filters, data, toProject, onSet }: FacetProps) {
+function Facet(props: FacetProps) {
+  const { prop, condition, onSet } = props
   const [query, setQuery] = useState('')
-  // Without a filter yet, nothing reads as chosen (dates would otherwise start at "the last 30 days").
-  const draft = condition ?? { ...newCondition(prop.id), values: [] }
-  const set = (values: string[]) => onSet({ ...draft, values })
-
-  // Counts are taken alongside the search and the other filters, without this property's own filter.
-  const others: Filters = { query: filters.query, conditions: filters.conditions.filter((c) => c.prop !== prop.id) }
-  const base = data.filter((r) => matchesFilters(r, others))
-  // One choice on its own: "is" for list values, the current mode for "in the last N days".
-  const countFor = (v: string) =>
-    toProject(base.filter((r) => testCondition(r, { ...draft, mode: prop.type === 'date' ? draft.mode : 'is', values: [v] })).length)
-
-  const choices = choicesFor(prop)
-  // List order is set when the section opens and then stays put, so ticking never moves a value:
-  // the ticked values first, then the most common, with "Not set" last. Yes / no keep their order.
-  const [order] = useState(() => {
-    if (prop.type !== 'single' && prop.type !== 'multi') return choices
-    const rank = ([v]: [string, string]) => (v === NOT_SET ? 2 : draft.values.includes(v) ? 0 : 1)
-    return [...choices].sort((a, b) => rank(a) - rank(b) || countFor(b[0]) - countFor(a[0]))
-  })
+  const { draft, set, toggle, countFor, order } = useFacet(props)
+  const operator = <FacetOperator prop={prop} condition={condition} onSet={onSet} />
   /** Long lists show their first values until "Show more". */
   const [showAll, setShowAll] = useState(false)
 
-  // Text: matches what contains the typed text (an AI search or a saved view may leave it out instead, which the note says).
+  // "is not set" needs no value.
+  if (draft.mode === 'not_set') return operator
+
   if (prop.type === 'text') {
     return (
       <>
-        {draft.mode === 'not_contains' && <p className="fpanel-note">Leaving out what contains this text</p>}
-        <input
-          className="fp-input"
+        {operator}
+        <Input
+          size="sm"
           type="text"
           aria-label={`${prop.label} text`}
           placeholder="Type a value…"
@@ -83,45 +113,35 @@ function Facet({ prop, condition, filters, data, toProject, onSet }: FacetProps)
 
   if (prop.type === 'date') {
     const date = (i: number, label: string) => (
-      <input
-        className="fp-input"
+      <Input
+        size="sm"
         type="date"
         aria-label={label}
         value={draft.values[i] ?? ''}
         onChange={(e) => set(draft.values.map((v, j) => (j === i ? e.target.value : v)))}
       />
     )
-    // Switching to "in the last" waits for a choice instead of picking 30 days.
-    const changeMode = (m: Mode) => {
-      const next = withMode(draft, m)
-      onSet(m === 'in_last' && draft.mode !== 'in_last' ? { ...next, values: [] } : next)
-    }
     return (
       <>
-        <div className="fpanel-row">
-          <select className="fp-input fpanel-select" aria-label={`${prop.label}: match`} value={draft.mode} onChange={(e) => changeMode(e.target.value as Mode)}>
-            {MODES.date.map(([m, text]) => <option key={m} value={m}>{text}</option>)}
-          </select>
-        </div>
+        {operator}
         {draft.mode === 'in_last' ? (
-          <div className="fpanel-values" role="radiogroup" aria-label={`${prop.label}: in the last`}>
+          <RadioGroup className="fpanel-values" aria-label={`${prop.label}: in the last`} value={draft.values[0] ?? ''} onValueChange={(v) => set([v])}>
             {LAST_DAYS.map(([v, text]) => {
-              const on = draft.values[0] === v
+              const n = countFor(v)
               return (
-                <button key={v} type="button" role="radio" aria-checked={on} className="fp-option" onClick={() => set([v])}>
-                  {text}
-                  <span className="fp-option-end">
-                    <span className="fp-count">{fmt(countFor(v))}</span>
-                    {on && <Icon name="check" small />}
-                  </span>
-                </button>
+                <label key={v} className={n ? 'fp-row' : 'fp-row is-zero'}>
+                  <RadioGroupItem value={v} />
+                  <span className="fp-value-name">{text}</span>
+                  <span className="fp-count">{fmt(n)}</span>
+                </label>
               )
             })}
-          </div>
+          </RadioGroup>
         ) : draft.mode === 'between' ? (
-          <div className="fp-dates">
+          <div className="fp-dates is-range">
+            <span aria-hidden="true">From</span>
             {date(0, `${prop.label} from`)}
-            <span>and</span>
+            <span aria-hidden="true">To</span>
             {date(1, `${prop.label} to`)}
           </div>
         ) : (
@@ -131,31 +151,25 @@ function Facet({ prop, condition, filters, data, toProject, onSet }: FacetProps)
     )
   }
 
-  // Lists and yes / no: tick the values to keep. An AI search or a saved view may leave them out instead, which
-  // the note says, since the drawer has no "is / is not" switch.
+  // Lists and yes / no: tick the values to keep, or to leave out with "is not".
   const q = query.trim().toLowerCase()
   const matching = order.filter(([, text]) => text.toLowerCase().includes(q))
   // Searching shows every match; otherwise a long list stops at LIST_LIMIT.
-  const shown = q || showAll ? matching : matching.slice(0, LIST_LIMIT)
+  // (one or two left over are shown too: the link would take as much room).
+  const shown = q || showAll || matching.length <= LIST_LIMIT + 2 ? matching : matching.slice(0, LIST_LIMIT)
   const more = matching.length - shown.length
-  const toggle = (v: string) => set(draft.values.includes(v) ? draft.values.filter((x) => x !== v) : [...draft.values, v])
-  const excluding = draft.mode === 'is_not'
   return (
     <>
-      {excluding && <p className="fpanel-note">Leaving out the ticked values</p>}
-      {choices.length > LIST_LIMIT && (
-        <label className="field field-sm">
-          <Icon name="search" />
-          <span className="sr-only">Search {prop.label} values</span>
-          <input type="search" placeholder="Search…" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </label>
+      {operator}
+      {order.length > SEARCH_FROM && (
+        <SearchBar className="search-bar-sm" size="sm" aria-label={`Search ${prop.label} values`} placeholder="Search…" value={query} onChange={(e) => setQuery(e.target.value)} />
       )}
       <div className="fpanel-values" role="group" aria-label={`${prop.label} values`}>
         {shown.map(([v, text]) => {
           // Values no respondent has (with the other filters) stay pickable, but read as empty.
           const n = countFor(v)
           return (
-            <label key={v} className={n ? 'check-row' : 'check-row is-zero'}>
+            <label key={v} className={n ? 'fp-row' : 'fp-row is-zero'}>
               <Checkbox checked={draft.values.includes(v)} onCheckedChange={() => toggle(v)} />
               {/* Long names wrap to two lines, then end in an ellipsis; the tooltip has all of it */}
               <span className="fp-value-name" title={text}>{text}</span>
@@ -170,7 +184,7 @@ function Facet({ prop, condition, filters, data, toProject, onSet }: FacetProps)
           Show {more} more
         </button>
       )}
-      {showAll && !q && matching.length > LIST_LIMIT && (
+      {showAll && !q && matching.length > LIST_LIMIT + 2 && (
         <button type="button" className="btn-link fpanel-more" onClick={() => setShowAll(false)}>
           Show less
         </button>
@@ -343,9 +357,9 @@ export function FilterPanel({ filters, data, toProject, resizable, width, onWidt
       )}
       <div className="detail-bar">
         <span className="detail-kind" id="filters-h">
-          <Icon name="funnel" />
+          <Icon name="funnelSimple" />
           Filters
-          {/* Same count as the Filters button above the table */}
+          {/* As many as the chips above the table */}
           {activeCount > 0 && (
             <span className="filter-count">
               {activeCount}
@@ -354,9 +368,9 @@ export function FilterPanel({ filters, data, toProject, resizable, width, onWidt
           )}
         </span>
         <span className="detail-bar-actions">
-          <button ref={closeRef} type="button" className="icon-btn detail-close" aria-label="Close filters" title="Close" onClick={onClose}>
+          <Button ref={closeRef} type="button" variant="ghost" size="icon-sm" aria-label="Close filters" title="Close" onClick={onClose}>
             <Icon name="x" />
-          </button>
+          </Button>
         </span>
       </div>
 

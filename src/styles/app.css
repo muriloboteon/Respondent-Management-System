@@ -78,6 +78,10 @@ svg.icon-sm { width: 12px; height: 12px; }
 /* Danger outline: the outline button with red text; the hover turns red instead of orchid */
 .btn-outline.btn-danger { color: var(--coral-700); }
 .btn-outline.btn-danger:hover:not(:disabled) { background: var(--destructive-soft); border-color: var(--coral-700); color: var(--coral-700); }
+/* A size under the design system's sm, which it doesn't have yet: shadcn's xs (24px high, 12px text and
+   icons). Goes on a DS Button with size="sm". */
+.btn-xs { height: 24px; min-width: 24px; gap: var(--sp-1); padding: 0 var(--sp-2); font-size: var(--fs-xs); line-height: 16px; }
+.btn-xs > svg { width: 12px; height: 12px; }
 /* Link: underlined foreground text, orchid-600 on hover */
 .btn-link {
   min-height: 32px; padding: 0 var(--sp-1); border: 0; background: none;
@@ -133,34 +137,41 @@ svg.icon-sm { width: 12px; height: 12px; }
 .tag-warn .dot { background: var(--dandelion-500); }
 .tag-na .dot { background: var(--foreground-input-muted); }
 
-/* Removable filter chip: "Column: value ×" ("Column is not value" for the negative) on the same accent
-   fill as an open/hovered small button (orchid-100), so every active state reads alike */
-.chip {
-  display: inline-flex; align-items: center; gap: var(--sp-1-5);
-  min-height: 28px; padding: 0 var(--sp-0-5) 0 var(--sp-2-5);
-  border-radius: var(--radius-sm);
-  background: var(--orchid-100); font-size: var(--fs-xs); line-height: 16px;
-}
-/* Long names and values are cut so no chip passes 320px: the property name first (at most 140px),
-   then the value; "+N" (more values) and × always show. The tooltip has the full text. */
-.chip { max-width: 320px; }
-.chip .k, .chip .v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chip .k { flex: 0 0 auto; max-width: 140px; font-weight: 600; color: var(--foreground-accent-soft); }
-.chip .op { flex: none; white-space: nowrap; color: var(--foreground-secondary-muted); }
-.chip .v { flex: 0 1 auto; min-width: 24px; font-weight: 500; color: var(--foreground-accent-soft); }
-.chip .more { flex: none; font-weight: 600; color: var(--foreground-accent-soft); }
-.chip button { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; margin-left: calc(var(--sp-1) * -1); padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: var(--foreground-accent-soft); }
-.chip button:hover { background: var(--orchid-200); }
 /* What the AI couldn't use from the last description: dashed and unfilled, so it doesn't read as a filter */
-.chip.chip-note { gap: var(--sp-1); padding-left: var(--sp-2); border: 1px dashed var(--orchid-300); background: transparent; cursor: default; }
+.chip-note {
+  display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 320px; min-height: 28px; padding: 0 var(--sp-0-5) 0 var(--sp-2);
+  border: 1px dashed var(--orchid-300); border-radius: var(--radius-sm); font-size: var(--fs-xs); line-height: 16px; cursor: default;
+}
 .chip-note-icon { display: inline-flex; flex: none; color: var(--foreground-accent); }
-.chip.chip-note .v { font-weight: 500; color: var(--foreground-secondary-muted); }
-.chip.chip-note button { color: var(--foreground-secondary-muted); }
-.chip.chip-note button:hover { background: var(--orchid-100); color: var(--foreground-accent-soft); }
-/* The chip text opens its values */
-.chip .chip-body { display: inline-flex; flex: 0 1 auto; align-items: center; gap: var(--sp-1); min-width: 0; width: auto; height: auto; margin: 0; padding: 0; font-size: inherit; text-align: left; color: inherit; }
-.chip .chip-body:hover { background: none; }
-.chip .chip-body:hover .k { text-decoration: underline; text-underline-offset: 2px; }
+.chip-note .v { flex: 0 1 auto; min-width: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--foreground-secondary-muted); }
+.chip-note button { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; margin-left: calc(var(--sp-1) * -1); padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: var(--foreground-secondary-muted); }
+.chip-note button:hover { background: var(--orchid-100); color: var(--foreground-accent-soft); }
+/* A filter, applied or in a saved view: the design system's Tag (neutral, its accent one), split in parts as in
+   Linear (property | operator | values | ×). The Tag sets the size, the text, the fill and the border; here
+   its padding goes to the parts, so each one fills to the edge on hover and while its menu is open. */
+.chip-seg { align-items: stretch; gap: 0; max-width: min(400px, 100%); padding: 0; overflow: hidden; }
+.chip-seg > * { flex: none; padding: var(--sp-1) var(--sp-2); }
+.chip-seg > * + * { border-left: 1px solid var(--sys-color-accent-soft-border); }
+.chip-seg > button { margin: 0; border-width: 0; border-radius: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.chip-seg > * + button { border-left-width: 1px; }
+.chip-seg > button:hover, .chip-seg > button[aria-expanded="true"] { background: var(--orchid-200); }
+.chip-seg > .k { max-width: 160px; padding-left: var(--sp-2-5); }
+.chip-seg > .op, .chip-seg .v.is-empty { font-weight: 400; }
+.chip-seg > .chip-val { display: inline-flex; flex: 0 1 auto; min-width: 0; }
+.chip-seg .v { flex: 0 1 auto; min-width: 24px; }
+.chip-seg > .v:last-child { padding-right: var(--sp-2-5); }
+.chip-seg > .k, .chip-seg .v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip-seg > button:last-child { display: inline-flex; align-items: center; justify-content: center; width: 24px; padding: 0; }
+/* Inside, as the tag cuts what passes its corners */
+.chip-seg > button:focus-visible { outline-offset: -2px; }
+/* A long name or list of values wraps in the tooltip */
+.chip-tip { max-width: min(320px, calc(100vw - 16px)); overflow-wrap: anywhere; }
+/* On the row's bottom edge, level with the bottom of the Filters button */
+.chips-row:has(> .chip-seg) { align-items: flex-end; }
+.chips-row:has(> .chip-seg) > .chip-note { min-height: 26px; }
+/* "Clear": quiet until hover, and 1px up so its text is level with the tags' (they are 2px taller) */
+.chips-row:has(> .chip-seg) > .clear-filters { margin-bottom: 1px; }
+.clear-filters:not(:hover) { color: var(--foreground-secondary-muted); }
 
 /* Tab navigation — DS "Tab Navigation / Tab Item - table filter" */
 .tabs {
@@ -187,8 +198,6 @@ svg.icon-sm { width: 12px; height: 12px; }
   border-radius: var(--radius-lg); box-shadow: var(--shadow-md);
 }
 .panel-title { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--foreground-primary); }
-.check-row { display: flex; align-items: center; gap: var(--sp-2); min-height: 36px; padding: 0 var(--sp-2); margin: 0 calc(var(--sp-2) * -1); border-radius: var(--radius-sm); cursor: pointer; }
-.check-row:hover { background: var(--background-accent-soft); }
 /* Columns panel: one row per column in table order; the handle drags it (arrow keys move it one place).
    A line above or below a row shows where the dragged column will land. */
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 32px; }
@@ -230,7 +239,6 @@ span.col-drag { cursor: default; }
   display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 44px; padding: 0 var(--sp-4);
   border: 0; background: none; font-size: var(--fs-sm); font-weight: 600; text-align: left; color: var(--foreground);
 }
-.fpanel-section-head:hover { background: var(--background-secondary); }
 .fpanel-section-head:focus-visible { outline: 2px solid var(--foreground-ring); outline-offset: -2px; }
 .fpanel-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fpanel-section-head > .icon { flex: none; margin-left: auto; color: var(--foreground-secondary-muted); }
@@ -244,7 +252,10 @@ span.col-drag { cursor: default; }
 .fpanel-adder { flex: none; display: flex; flex-direction: column; gap: var(--sp-2-5); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--foreground-border); }
 .fpanel-combo { position: relative; }
 .fpanel-combo .field { cursor: text; }
-.fpanel-combo .field > .icon:first-child { color: var(--foreground-accent); }
+/* Hovered and focused like the DS fields under it */
+.fpanel-combo .field:hover { border-color: var(--sys-color-input-accent); }
+.fpanel-combo .field:focus-within { border-color: var(--sys-color-input-muted); box-shadow: none; outline: 2px solid var(--foreground-ring); outline-offset: 2px; }
+.fpanel-combo .field > .icon:first-child { color: var(--sys-color-surface-foreground); }
 .fpanel-options {
   position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 10;
   max-height: calc(var(--rows) * 36px + 40px); overflow-y: auto; padding: var(--sp-1);
@@ -270,46 +281,83 @@ span.col-drag { cursor: default; }
 .fpanel-badge.is-dot { min-width: 8px; width: 8px; height: 8px; padding: 0; background: var(--foreground-accent); }
 .fpanel-more { align-self: flex-start; min-height: 28px; font-size: var(--fs-xs); }
 .fpanel-body { display: flex; flex-direction: column; gap: var(--sp-2); padding: 0 var(--sp-4) var(--sp-3); }
-.fpanel-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
-.fpanel-note { margin: 0; font-size: var(--fs-xs); color: var(--foreground-secondary-muted); }
-.fpanel-select { width: auto; flex: 0 1 auto; }
-.fpanel-values { display: flex; flex-direction: column; }
-.fpanel-values .check-row { min-height: 32px; padding-block: var(--sp-1); font-size: var(--fs-sm); }
-/* Long value names wrap to two lines before the ellipsis (the row's tooltip has the full name) */
-.fpanel-values .fp-value-name {
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
-  white-space: normal; overflow-wrap: anywhere; line-height: 1.35;
+/* The operator ("is not", "contains"): a small ghost Button whose text lines up with the values, and its menu as wide as its choices */
+.fp-op { align-self: flex-start; flex: none; height: 28px; margin-left: calc(var(--sp-2) * -1); padding: 0 var(--sp-2); font-weight: 400; color: var(--foreground-accent-soft); }
+.fp-op[data-state="open"] { background: var(--sys-color-accent-soft); }
+.fp-op-menu { min-width: 160px; }
+.fp-op-menu [role="menuitemradio"] { font-size: var(--fs-sm); line-height: 20px; cursor: pointer; }
+/* Popover version of the filters (?filter=popover), after shadcn's faceted filter: a popover with no padding
+   of its own around bands parted by hairlines. Fixed where it opened, with the menus' layer */
+.filter-pop {
+  position: fixed; z-index: 65; display: flex; flex-direction: column; width: 320px; max-width: calc(100vw - 16px); overflow: hidden auto;
+  background: var(--sys-color-popover); border: 1px solid var(--sys-color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-md);
+  color: var(--sys-color-popover-foreground);
 }
-.fpanel-values .fp-option { margin: 0 calc(var(--sp-2) * -1); width: calc(100% + var(--sp-2) * 2); }
+.filter-pop:focus { outline: none; }
+.filter-pop-head { flex: none; display: flex; align-items: center; gap: var(--sp-0-5); min-height: 44px; padding: var(--sp-1-5); border-bottom: 1px solid var(--sys-color-border); }
+.filter-pop-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); line-height: 20px; font-weight: 500; }
+.filter-pop-title:first-child { margin-left: var(--sp-1-5); }
+.filter-pop-head .fp-op { align-self: center; margin-left: 0; }
+.filter-pop-field { flex: none; padding: var(--sp-2); }
+.filter-pop-calendar { flex: none; margin: var(--sp-3) auto; }
+/* The days between the two ends of a range: a lighter fill than the ends */
+.filter-pop-calendar .cal-middle { background: var(--sys-color-secondary); }
+/* Command: a searchable list after shadcn's component of that name, with the DS colours */
+.cmd { display: flex; flex-direction: column; min-height: 0; }
+.cmd-search { flex: none; display: flex; align-items: center; gap: var(--sp-2); height: 40px; padding: 0 var(--sp-3); border-bottom: 1px solid var(--sys-color-border); }
+.cmd-search > .icon { flex: none; color: var(--sys-color-muted-foreground); }
+.cmd-search > input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; font: inherit; font-size: var(--fs-sm); color: inherit; }
+.cmd-search > input::placeholder { color: var(--sys-color-muted-foreground); }
+.cmd-list { min-height: 0; max-height: 320px; overflow: hidden auto; outline: none; scroll-padding-block: var(--sp-1); scrollbar-width: thin; scrollbar-color: var(--sys-color-border) transparent; }
+.cmd-group { padding: var(--sp-1); }
+.cmd-group + .cmd-group { border-top: 1px solid var(--sys-color-border); }
+.cmd-heading { margin: 0; padding: var(--sp-1-5) var(--sp-2); font-size: var(--fs-xs); line-height: 16px; font-weight: 500; color: var(--sys-color-secondary-muted-foreground); }
+.cmd-item {
+  display: flex; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-1-5) var(--sp-2); border-radius: var(--radius-sm);
+  font-size: var(--fs-sm); line-height: 20px; cursor: pointer; user-select: none;
+}
+.cmd-item[data-active] { background: var(--sys-color-accent-soft); }
+.cmd-item-label { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+/* 16px marks sit level with the first line of a name that wraps */
+.cmd-item > :is(.icon, .cmd-box, .cmd-check) { flex: none; margin-top: 2px; }
+.cmd-item > .icon { color: var(--sys-color-muted-foreground); }
+.cmd-item > .fpanel-badge.is-dot { margin-top: 6px; }
+/* The option itself is the control: this only draws the DS Checkbox */
+.cmd-box { pointer-events: none; }
+.cmd-check { display: inline-flex; width: 16px; height: 16px; }
+.cmd-count { flex: none; font-size: var(--fs-xs); color: var(--sys-color-secondary-muted-foreground); font-variant-numeric: tabular-nums; }
+.cmd-item.is-muted > :is(.cmd-item-label, .cmd-count) { color: var(--sys-color-muted-foreground); }
+.cmd-empty { margin: 0; padding: var(--sp-6) var(--sp-3); font-size: var(--fs-sm); text-align: center; color: var(--sys-color-secondary-muted-foreground); }
+/* A value to tick or pick: 16px control, 8px, name, count. The fill reaches 8px past both ends */
+.fpanel-values { display: flex; flex-direction: column; gap: var(--sp-0-5); }
+.fp-row {
+  flex: none; display: flex; align-items: flex-start; gap: var(--sp-2); min-height: 32px; margin: 0 calc(var(--sp-2) * -1); padding: var(--sp-1-5) var(--sp-2);
+  border-radius: var(--radius-sm); font-size: var(--fs-sm); line-height: 20px; color: var(--foreground); cursor: pointer;
+}
+.fp-row:hover { background: var(--sys-color-accent-soft); }
+/* The control sits level with the first line of a name that wraps */
+.fp-row > .checkbox { width: 16px; height: 16px; }
+.fp-row > :first-child { margin-top: 2px; }
+/* Long value names wrap to two lines before the ellipsis (the row's tooltip has the full name) */
+.fp-value-name {
+  flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; overflow-wrap: anywhere;
+}
+/* How many respondents each choice matches with the other filters; choices with none read as empty */
+.fp-count { flex: none; min-width: 20px; text-align: right; font-size: var(--fs-xs); color: var(--sys-color-secondary-muted-foreground); font-variant-numeric: tabular-nums; }
+.fp-row.is-zero > :is(.fp-value-name, .fp-count) { color: var(--foreground-muted); }
 .fpanel-empty { padding: 0 var(--sp-2); }
-/* Filters button: how many filters apply */
+/* The filters panel's title: how many filters apply */
 .filter-count {
   display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 var(--sp-1);
   border-radius: var(--radius-full); background: var(--orchid-100); font-size: 11px; font-weight: 600; color: var(--foreground-accent-soft);
 }
-.fp-option {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); width: 100%; min-height: 32px;
-  padding: 0 var(--sp-2); border: 0; border-radius: var(--radius-sm); background: none;
-  font-size: var(--fs-sm); text-align: left; color: var(--foreground);
-}
-.fp-option:hover, .fp-option:focus-visible { background: var(--background-accent-soft); outline: none; }
-.fp-option .icon-sm { color: var(--foreground-accent); }
 .fp-picker-empty { margin: var(--sp-2); font-size: var(--fs-sm); color: var(--foreground-secondary-muted); }
-/* How many respondents each choice matches with the other filters; choices with none read as empty */
-.fp-value-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fp-count { flex: none; margin-left: auto; font-size: var(--fs-xs); color: var(--foreground-muted); font-variant-numeric: tabular-nums; }
-.fp-option-end { display: inline-flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
-.check-row.is-zero > .fp-value-name, .fp-option.is-zero { color: var(--foreground-muted); }
-/* Text and date values */
-.fp-input {
-  width: 100%; min-height: 32px; padding: 0 var(--sp-2-5); border: 1px solid var(--foreground-input-muted); border-radius: var(--radius-sm);
-  background: var(--surface-background); font: inherit; font-size: var(--fs-sm); color: var(--foreground);
-}
-.fp-input::placeholder { color: var(--foreground-muted); }
-.fp-input:focus { outline: none; border-color: var(--foreground-input-accent); box-shadow: var(--focus-ring); }
+/* Date values */
 .fp-dates { flex: none; display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--foreground-secondary-muted); }
-.fp-dates .fp-input { flex: 1; min-width: 0; }
-.check-row .tag { margin-left: auto; }
+/* block: the DS field is a flex box, which leaves the calendar icon in the middle */
+.fp-dates > input { display: block; flex: 1; min-width: 0; }
+.fp-dates.is-range { display: grid; grid-template-columns: auto minmax(0, 1fr); }
 .sheet-handle { display: none; }
 
 .menu {
@@ -622,12 +670,12 @@ span.col-drag { cursor: default; }
 /* The same 12px on every side, matching the card's 12px corner: with a gap as wide as the corner,
    the search field's and buttons' corners sit evenly inside it (8px above but 16px beside made the
    top-left corner look cramped). */
-.band-filters { padding: var(--sp-3); min-height: 45px; }
+.band-filters { align-items: flex-start; padding: var(--sp-3); min-height: 45px; }
 .band-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); margin-left: auto; }
 .page-actions { display: flex; align-items: center; gap: var(--sp-2); }
 /* Design system outline buttons that open a panel or menu (Filters, Views, Columns, More actions):
    while open they keep the DS hover look (accent-soft fill and text, input-muted border) */
-.tools > button[aria-expanded="true"], .page-actions > button[aria-expanded="true"] {
+:is(.band-filters, .tools) > button[aria-expanded="true"], .page-actions > button[aria-expanded="true"] {
   background: var(--sys-color-accent-soft); border-color: var(--sys-color-input-muted); color: var(--sys-color-accent-soft-foreground);
 }
 /* The title, with the "View only" badge after it when the user can't change respondents */
@@ -664,9 +712,11 @@ span.col-drag { cursor: default; }
    field, focused, lists examples under it. A fixed width (wider than a plain search, for
    descriptions and the button); it only shrinks when the band runs out of room */
 .search-ai { position: relative; display: flex; }
-/* The design system's SearchBar (search with AI off): 32px like the small buttons beside it, and the
-   same focus ring as the DS buttons and fields instead of the bar's own 1px ring (also shown while it has text) */
+/* The design system's SearchBar over the table (search with AI off) and in the filters panel: 32px like the small
+   buttons, and focused like the DS Input (the DS focus ring, 2px off the border) instead of the bar's own
+   1px ring (also shown while it has text) */
 .search-bar-sm { height: 32px; padding-block: 0; border-radius: var(--sys-radius-sm); box-shadow: none; }
+.search-bar-sm:focus-within { border-color: var(--sys-color-input-muted); }
 .search-bar-sm:has(input:focus-visible) { outline: 2px solid var(--foreground-ring); outline-offset: 2px; }
 .band-filters .search-ai { flex: 0 1 360px; }
 .search-ai > .field { flex: 1 1 auto; min-width: 0; }
@@ -723,9 +773,11 @@ span.col-drag { cursor: default; }
 @container list-head (max-width: 980px) {
   .tools { flex-wrap: wrap; }
 }
-.chips-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1-5); min-height: 28px; min-width: 0; }
+/* The applied filters: between the Filters button and the tools while they fit there on one line, else
+   all together on a full row under them (useRowBelow sets data-below) */
+.chips-row { flex: 1 1 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1-5); min-height: 32px; min-width: 0; }
+.chips-row[data-below] { order: 1; flex: 1 0 100%; min-height: 0; }
 .tools .band-end { margin-left: 0; margin-right: var(--sp-1); flex-wrap: nowrap; }
-.band-filters .btn-link { min-height: 28px; font-size: var(--fs-xs); white-space: nowrap; }
 .result-count { font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); white-space: nowrap; }
 .result-count strong { font-weight: 600; color: var(--foreground); font-variant-numeric: tabular-nums; }
 
@@ -1211,11 +1263,8 @@ body.is-resizing { cursor: col-resize; user-select: none; }
   border-bottom: 1px solid var(--foreground-border);
 }
 .detail-kind { display: inline-flex; align-items: center; gap: var(--sp-2); font-weight: 600; color: var(--foreground); }
-.detail-kind .icon { color: var(--foreground-secondary-muted); }
 .detail-bar-actions { display: inline-flex; align-items: center; gap: var(--sp-0-5); }
-.detail-bar-actions .icon-btn:disabled { opacity: .4; cursor: default; background: transparent; }
 .bar-sep { width: 1px; height: 20px; margin: 0 var(--sp-1); background: var(--foreground-border); }
-.detail-close { border: 1px solid var(--foreground-border); margin-left: var(--sp-1); }
 
 .detail-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .detail-head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-4) var(--sp-5) 0; }
@@ -1631,7 +1680,6 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 .vm-facts dd { margin: 0; display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; color: var(--foreground); }
 .vm-sub { font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .vm-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1-5); }
-.vm-chip { padding-right: var(--sp-2); }
 .vm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: auto; padding-top: var(--sp-3); }
 .vm-actions-end { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-left: auto; }
 .vm-open-note { display: inline-flex; align-items: center; gap: var(--sp-1-5); font-size: var(--fs-sm); font-weight: 500; color: var(--success-soft-fg); }

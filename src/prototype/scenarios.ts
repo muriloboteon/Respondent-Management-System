@@ -7,7 +7,10 @@ import type { ReleaseFeature } from './release'
  * (?state=…), so a link opens the page in that state.
  */
 
-export type ScenarioId = 'default' | 'no-segments' | 'view-only' | 'empty-project' | 'empty-no-segments' | 'no-results' | 'empty-view' | 'loading' | 'loading-then'
+export type ScenarioId =
+  | 'default' | 'no-segments' | 'view-only' | 'empty-project' | 'empty-no-segments' | 'no-results' | 'empty-view' | 'loading' | 'loading-then'
+  // Set up in filterStates.ts
+  | 'filters-one' | 'filters-many' | 'filters-long' | 'filters-operators' | 'filters-hidden-column' | 'filters-no-results' | 'filters-long-list'
 
 export interface ScenarioCategory {
   id: string
@@ -31,6 +34,20 @@ export const SCENARIO_CATEGORIES: ScenarioCategory[] = [
       { id: 'no-results', label: 'No results', description: 'A search or filter that matches no one' },
       { id: 'empty-view', label: 'Empty saved view', description: 'A saved view whose filters match no one', feature: 'savedViews' },
       { id: 'view-only', label: 'View only', description: 'Can see respondents but not change them' },
+    ],
+  },
+  {
+    // The drawer also picks the version of the filters here (see filterVersion.ts).
+    id: 'filters',
+    label: 'Filters',
+    states: [
+      { id: 'filters-one', label: 'One filter', description: 'A single chip above the table' },
+      { id: 'filters-many', label: 'Many filters', description: 'Nine chips, wrapping to more than one row' },
+      { id: 'filters-long', label: 'Long names and values', description: 'A property and a value that don’t fit, and five values' },
+      { id: 'filters-operators', label: 'Different operators', description: 'Is, is not, contains, between dates, is not set' },
+      { id: 'filters-hidden-column', label: 'Filter on a hidden column', description: 'Filters by Consent form, with its column hidden' },
+      { id: 'filters-no-results', label: 'Filters with no results', description: 'Two filters that together match no one' },
+      { id: 'filters-long-list', label: 'Long list open', description: 'Every country, with a search' },
     ],
   },
 ]
