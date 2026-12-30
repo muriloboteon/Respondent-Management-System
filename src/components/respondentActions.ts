@@ -11,8 +11,8 @@ export const ASSIGN_ITEMS: MenuItem[] = [{ label: 'Interviews' }]
 
 /**
  * The Assign items with the project's interview sessions as the submenu of "Interviews". A respondent
- * can be in several sessions: `assigned` are the ones a single respondent is already in (checked, and
- * picking one again takes them out); omit it for several respondents, where a pick adds them all.
+ * is in one session at most: `assigned` holds the one a single respondent is already in (checked, and
+ * picking it again takes them out); omit it for several respondents, where a pick assigns them all.
  */
 export function withInterviewSessions(items: MenuItem[], onPick: (session: InterviewSession) => void, assigned?: readonly number[]): MenuItem[] {
   return items.map((item) =>

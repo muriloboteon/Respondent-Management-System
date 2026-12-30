@@ -429,10 +429,7 @@ export function DetailPanel({
             width={200}
             items={withInterviewSessions(
               ASSIGN_ITEMS,
-              (session) => {
-                const current = r.interviews ?? []
-                onUpdate({ interviews: current.includes(session.id) ? current.filter((id) => id !== session.id) : [...current, session.id] })
-              },
+              (session) => onUpdate({ interviews: r.interviews?.includes(session.id) ? [] : [session.id] }),
               r.interviews ?? [],
             )}
             onClose={() => setAssignOpen(false)}

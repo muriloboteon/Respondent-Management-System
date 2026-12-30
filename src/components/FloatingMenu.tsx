@@ -32,12 +32,13 @@ export function anchorFor(key: string) {
 /**
  * Keeps a fixed-position layer under (or, when there is no room, above) the element
  * marked `data-menu-anchor={anchorKey}`, following scrolls, resizes and changes to its own size.
+ * `matchWidth` gives it the anchor's width; 'atLeast' lets it grow past that to fit its content.
  */
 export function useAnchoredPosition(
   ref: RefObject<HTMLElement | null>,
   anchorKey: string,
   align: 'start' | 'end',
-  matchWidth = false,
+  matchWidth: boolean | 'atLeast' = false,
 ) {
   useLayoutEffect(() => {
     const layer = ref.current
@@ -47,7 +48,10 @@ export function useAnchoredPosition(
       if (!anchor) return
       const a = anchor.getBoundingClientRect()
       // The layer's CSS min-width still applies, so narrow anchors don't squeeze it.
-      if (matchWidth) layer.style.width = `${a.width}px`
+      if (matchWidth === 'atLeast') {
+        layer.style.width = 'max-content'
+        layer.style.minWidth = `${a.width}px`
+      } else if (matchWidth) layer.style.width = `${a.width}px`
       const vw = document.documentElement.clientWidth
       const vh = window.innerHeight
       let left = align === 'end' ? a.right - layer.offsetWidth : a.left

@@ -174,20 +174,15 @@ function RespondentsPage() {
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const notify = (text: string, action?: ToastMessage['action']) => setToast({ id: Date.now(), text, action })
   /**
-   * A pick in the Interviews submenu. Respondents can be in several sessions: one respondent already
-   * in the session is taken out of it; otherwise everyone picked is added (those already in stay).
+   * A pick in the Interviews submenu. Respondents are in one session at most: one respondent already
+   * in the session is taken out of it; otherwise it replaces the session of everyone picked.
    */
   const pickInterview = (ids: string[], session: InterviewSession) => {
     const picked = new Set(ids)
     const single = ids.length === 1 ? data.find((r) => r.id === ids[0]) : undefined
     const remove = !!single?.interviews?.includes(session.id)
     setData((prev) =>
-      prev.map((r) => {
-        if (!picked.has(r.id)) return r
-        const current = r.interviews ?? []
-        if (remove) return { ...r, interviews: current.filter((id) => id !== session.id) }
-        return current.includes(session.id) ? r : { ...r, interviews: [...current, session.id] }
-      }),
+      prev.map((r) => (picked.has(r.id) ? { ...r, interviews: remove ? [] : [session.id] } : r)),
     )
     const who = single?.name ?? `${ids.length} respondents`
     notify(remove ? `${who} removed from ${session.name}` : `${who} added to ${session.name}`)

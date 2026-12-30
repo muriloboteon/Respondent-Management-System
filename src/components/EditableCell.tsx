@@ -274,6 +274,8 @@ interface OptionsProps {
   /** A second line under an option, e.g. a session's date. */
   describe?: (option: string) => string
   search?: OptionSearch
+  /** Widens the menu past the cell to keep every option on one line. */
+  fitOptions?: boolean
   onCommit: (next: string[]) => void
 }
 
@@ -338,6 +340,7 @@ function OptionsMenu({
   emptyLabel,
   describe,
   search,
+  fitOptions = false,
   onCommit,
   start,
   onClose,
@@ -352,7 +355,7 @@ function OptionsMenu({
 
   // The caret toggles the menu itself, so a press on it isn't an outside press.
   useDismiss(true, `.cell-menu, [data-menu-anchor="${anchorKey}"] .cell-edit-trail`, (reason) => onClose(reason === 'escape'))
-  useAnchoredPosition(ref, anchorKey, 'start', true)
+  useAnchoredPosition(ref, anchorKey, 'start', fitOptions ? 'atLeast' : true)
   useLayoutEffect(() => {
     const clear = start.toClear && ref.current!.querySelector<HTMLElement>('[data-clear]')
     if (clear) {

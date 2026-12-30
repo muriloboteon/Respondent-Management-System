@@ -579,8 +579,8 @@ export const columns = helper.columns([
     meta: { kind: 'int' },
     cell: ({ row, table }) => <QualificationCell r={row.original} meta={table.options.meta!} />,
   }),
-  // The interview sessions the respondent is assigned to: one tag per session, "+N" for those that
-  // don't fit. Picked in the cell, like multi-choice segments, or from the row menu's Interviews.
+  // The interview session the respondent is assigned to, one at most. Picked in the cell, like
+  // single-value segments, or from the row menu's Interviews.
   helper.accessor((r) => interviewSessions(r).map((s) => s.name).join(', ') || undefined, {
     id: 'interviews',
     header: 'Interviews',
@@ -601,10 +601,11 @@ export const columns = helper.columns([
             return session ? `${session.when} · ID ${session.id}` : ''
           }}
           search={INTERVIEW_SESSIONS.length > SEGMENT_SEARCH_FROM ? { label: 'Search interviews' } : undefined}
-          multi
-          onCommit={(next) =>
+          fitOptions
+          emptyLabel="Not set"
+          onCommit={([next]) =>
             table.options.meta!.onUpdate(row.id, {
-              interviews: INTERVIEW_SESSIONS.filter((s) => next.includes(s.name)).map((s) => s.id),
+              interviews: INTERVIEW_SESSIONS.filter((s) => s.name === next).map((s) => s.id),
             })
           }
         >
