@@ -937,6 +937,17 @@ button.th-label { padding: 0; border: 0; background: none; font: inherit; color:
 .th:hover .th-menu, .th:has(:focus-visible) .th-menu, .th .th-menu[aria-expanded="true"] { width: 28px; opacity: 1; }
 /* No hover on touch screens: the button stays */
 @media (hover: none) { .th .th-menu { width: 28px; opacity: 1; } }
+/* A filtered column's mark, 4px after the title (the auto margin keeps it there), on a lilac fill like
+   the filter chips, so that its thin lines stand out in the header. Narrow columns get wider while filtered, so that it fits
+   beside the sort arrow and the ⋮ button (see filteredWidths). */
+.th .th-filter { flex: none; width: 24px; height: 24px; margin: 0 auto 0 calc(-1 * var(--sp-0-5)); background: var(--orchid-200); color: var(--orchid-700); }
+.th .th-filter:hover, .th .th-filter[aria-expanded="true"] { background: var(--orchid-300); color: var(--foreground-accent-soft); }
+/* The Respondent header's gap is 12px instead of 6px */
+.th.sticky .th-filter { margin-left: calc(-1 * var(--sp-2)); }
+/* Icon headers: the icon and the mark are centered together */
+.th.th-icon-col.th-filtered { grid-template-columns: 1fr auto auto 1fr; column-gap: var(--sp-1); }
+.th.th-icon-col .th-filter { grid-column: 3; margin: 0; }
+.th.th-icon-col.th-filtered .th-menu { grid-column: 4; }
 
 /* Rows stay one line tall: cell content sits side by side and is clipped or truncated */
 .td { --cell-py: var(--sp-2); --cell-px: var(--sp-4); display: flex; flex-direction: row; align-items: center; gap: var(--sp-1-5); min-width: 0; overflow: hidden; white-space: nowrap; padding: var(--cell-py) var(--cell-px); }
@@ -967,8 +978,7 @@ button.th-label { padding: 0; border: 0; background: none; font: inherit; color:
 .th:hover .resize-handle::after { background: var(--foreground-input-muted); }
 .resize-handle:hover::after, .resize-handle.is-resizing::after { top: 0; bottom: 0; background: var(--foreground-ring); }
 .resize-handle:focus-visible { outline: none; }
-/* Focused from the keyboard, or from "Resize column" in the column menu (even after a click) */
-.resize-handle:is(:focus-visible, [data-keyboard]:focus)::after { top: 0; bottom: 0; background: var(--foreground-ring); box-shadow: var(--focus-ring); }
+.resize-handle:focus-visible::after { top: 0; bottom: 0; background: var(--foreground-ring); box-shadow: var(--focus-ring); }
 .tbl.is-resizing, .tbl.is-resizing * { cursor: col-resize !important; user-select: none; }
 /* Moving a column by dragging its header: the column swaps places as the pointer passes its
    neighbours, its header faded where it now sits and marked by a colored line in the header row;
@@ -1089,6 +1099,8 @@ button.who-name:hover { color: var(--foreground-accent); text-decoration: underl
   outline: 2px solid var(--cell-ring); outline-offset: -1px; border-right-color: transparent; z-index: 1;
 }
 .tbody .td.pinned:focus-within, .tbody .td.sticky:focus-within, .td.pinned:has(> .cell-edit[data-open], > .cell-input) { z-index: 3; }
+/* Tab from the Respondent cell moves onto its ⋮: only the button shows the ring then, not the cell too */
+.tbody .td.sticky:has(> .row-menu:focus-visible) { outline: none; border-right-color: var(--foreground-border); }
 /* Header cells reached with the keyboard get the same ring as the cells (the select-all cell
    while its checkbox has the focus) */
 .thead .th:focus-visible, .thead .row-head:has(:focus-visible) { outline: 2px solid var(--cell-ring); outline-offset: -1px; }
@@ -1209,14 +1221,16 @@ button.who-name:hover { color: var(--foreground-accent); text-decoration: underl
   position: sticky; left: 0; display: flex; justify-content: center;
   max-width: 100%; padding: var(--sp-8) var(--sp-4); text-align: center;
 }
-/* The message: an illustration over one line of text, a little above the middle (optical centre) */
+/* The message: an illustration over a title, a line of text and a button, a little above the middle (optical centre) */
 .no-results { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); margin-bottom: 8vh; }
-/* Design system "UI / Label large" in secondary muted foreground */
-.no-results-text {
+/* Design system "UI / Label large", semibold, in secondary muted foreground */
+.no-results-title {
   margin: 0; color: var(--sys-color-secondary-muted-foreground);
-  font-family: var(--sys-text-ui-label-large-font-family); font-weight: var(--sys-text-ui-label-large-font-weight);
+  font-family: var(--sys-text-ui-label-large-font-family); font-weight: 600;
   font-size: var(--sys-text-ui-label-large-font-size); line-height: var(--sys-text-ui-label-large-line-height);
 }
+/* The bottom margin adds to the gap: 16px between the text and the button */
+.no-results-text { margin: var(--sp-1) 0; font-size: var(--fs-sm); line-height: 20px; color: var(--sys-color-secondary-muted-foreground); }
 .no-results-art .nr-card { fill: var(--surface-background); stroke: var(--foreground-border); }
 .no-results-art .nr-head { fill: var(--background-secondary); }
 .no-results-art .nr-ink { fill: var(--background-muted); }

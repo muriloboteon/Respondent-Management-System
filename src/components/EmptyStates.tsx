@@ -1,14 +1,19 @@
+import { Button } from '@discuss-ds/ui'
+
 /**
- * Shown in the grid when the search, the filters or a saved view leave no one: an illustration
- * and one line of text, as the "no matching rows" overlay of AG Grid and the "no results" overlay
- * of MUI X (whose docs add an illustration the same way). Clearing is done from the search field
- * and filter chips above the table.
+ * Shown in the grid when the search, the filters or a saved view leave no one: an illustration,
+ * a title, what to do next and a "Clear filters" button (as Cloudscape and PatternFly). The button
+ * clears both the search and the filters, so it always brings the respondents back.
  */
-export function NoResultsOverlay() {
+export function NoResultsOverlay({ onClear }: { onClear: () => void }) {
   return (
     <div className="no-results">
       <NoResultsIllustration />
-      <p className="no-results-text">No respondents found</p>
+      <div>
+        <p className="no-results-title">No respondents found</p>
+        <p className="no-results-text">Try changing your search or filters.</p>
+      </div>
+      <Button variant="subtle" size="sm" onClick={onClear}>Clear filters</Button>
     </div>
   )
 }

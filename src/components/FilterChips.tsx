@@ -43,7 +43,7 @@ export function AiNoteChip({ note, onRemove }: { note: AiNote; onRemove: () => v
 }
 
 /** What a filter's chip says: "is" reads "is any of" with several values, and `full` reads it all out. */
-function chipText(condition: Condition) {
+export function chipText(condition: Condition) {
   const s = chipParts(condition)
   const op = s.op || (condition.values.length > 1 ? 'is any of' : 'is')
   const full = !isComplete(condition) ? `${s.prop} ${op}` : s.op ? s.full : s.full.replace(`${s.prop}:`, `${s.prop} ${op}`)

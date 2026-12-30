@@ -3,11 +3,12 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent,
 import type { Respondent } from '@data/respondents'
 import type { OrderColumn } from '../table/columnOrder'
 import { FEATURES } from '../features'
-import { withTrailing, type features } from '../table/respondentsTable'
+import { withTrailing, type ColumnFilterMark, type features } from '../table/respondentsTable'
 import { Checkbox } from './Checkbox'
 import { CellsReadOnly } from './EditableCell'
 import { ENTRY_ROW_ID, EntryRow } from './EntryRow'
 import { CELL_PEEK, CELL_START, CHECKBOX, GRID_CELL, HEADER_ROW_ID, SELECT_COL_ID, cellFrom, cellMove, focusCell, startsEdit } from './gridCells'
+import { filterMarkAnchor } from './FilterPopover'
 import { Icon } from './Icon'
 import { ADD_COLUMN_ANCHOR } from './NewColumnPopover'
 import { IconLabel, TIP_HIDE, TruncatedText, useHoverTooltip } from './Tooltip'
@@ -49,19 +50,28 @@ function startResizePress() {
   window.addEventListener('touchcancel', end, true)
 }
 
+/** ← → resize a column by 10px (Shift: 50px), within its limits. */
+function resizeByKey(e: KeyboardEvent, table: Table, column: Header['column']) {
+  const step = e.shiftKey ? 50 : 10
+  const delta = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0
+  if (!delta) return
+  e.preventDefault()
+  const { minSize = 0, maxSize = Infinity } = column.columnDef
+  const size = Math.min(maxSize, Math.max(minSize, column.getSize() + delta))
+  table.setColumnSizing((old) => ({ ...old, [column.id]: size }))
+}
+
 /**
  * Drag handle on a header's end edge (mouse and touch via TanStack's resize handler), and a
  * window splitter: once focused, arrow keys resize by 10px (Shift: 50px); double-click resets.
- * It isn't a Tab stop (the grid is one): from the keyboard, "Resize column" in the column menu
- * focuses it, and Enter or Escape gives the focus back to the header.
+ * It isn't a Tab stop (the grid is one): from the keyboard, Alt+← and Alt+→ on the header resize
+ * the column. After a click on the handle, Enter or Escape gives the focus back to the header.
  */
 function ResizeHandle({ table, header }: { table: Table; header: Header }) {
   const column = header.column
   const ref = useRef<HTMLDivElement>(null)
   const { minSize = 0, maxSize = Infinity } = column.columnDef
   const size = column.getSize()
-  const resizeBy = (delta: number) =>
-    table.setColumnSizing((old) => ({ ...old, [column.id]: Math.min(maxSize, Math.max(minSize, size + delta)) }))
   if (!column.getCanResize()) return null
   const resizeHandler = header.getResizeHandler()
   const label = String(column.columnDef.header)
@@ -72,11 +82,7 @@ function ResizeHandle({ table, header }: { table: Table; header: Header }) {
       ref.current?.closest<HTMLElement>('.th')?.focus()
       return
     }
-    const step = e.shiftKey ? 50 : 10
-    const delta = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0
-    if (!delta) return
-    e.preventDefault()
-    resizeBy(delta)
+    resizeByKey(e, table, column)
   }
 
   return (
@@ -101,7 +107,6 @@ function ResizeHandle({ table, header }: { table: Table; header: Header }) {
       }}
       onDoubleClick={() => column.resetSize()}
       onKeyDown={onKeyDown}
-      onBlur={(e) => delete e.currentTarget.dataset.keyboard}
     />
   )
 }
@@ -199,6 +204,36 @@ function SortIcon({ sorted }: { sorted: false | 'asc' | 'desc' }) {
   )
 }
 
+/**
+ * On a filtered column, right after its title: the Filters button's icon, always shown (as in the MUI X
+ * Data Grid). The tooltip reads the filter out, as Excel's does, and a click opens it.
+ */
+function FilterMark({ columnId, name, filter }: { columnId: string; name: string; filter: ColumnFilterMark }) {
+  const { tooltip, show, hide } = useHoverTooltip()
+  return (
+    <>
+      <button
+        type="button"
+        tabIndex={-1}
+        className="icon-btn th-filter"
+        data-menu-anchor={filterMarkAnchor(columnId)}
+        aria-label={`Edit filter: ${name}`}
+        aria-haspopup={filter.open === undefined ? undefined : 'dialog'}
+        aria-expanded={filter.open}
+        onClick={() => {
+          hide()
+          filter.onEdit()
+        }}
+        onMouseEnter={(e) => show(e.currentTarget, filter.text)}
+        onMouseLeave={hide}
+      >
+        <Icon name="funnelSimple" />
+      </button>
+      {tooltip}
+    </>
+  )
+}
+
 /** Hides a header cell's hover tooltip (its name, or its icon's label), e.g. on Escape. */
 function hideHeaderTip(th: HTMLElement) {
   th.querySelector('.th-name, .th-icon')?.dispatchEvent(new CustomEvent(TIP_HIDE))
@@ -228,9 +263,11 @@ function HeaderCell({ table, header, sticky, dragged, tabIndex, onDragStart }: {
   const name = String(column.columnDef.header)
   const hasMenu = !isRowHeader
   const descId = `th-desc-${column.id}`
-  const keys = [canSort && 'Enter to sort', hasMenu && 'Alt+Down for column options'].filter(Boolean).join(', ')
-  const description = `${columnHint(colMeta.kind)}. ${keys}.`
-  const base = ['th', colMeta.icon && 'th-icon-col', canSort && 'th-sortable', sorted && 'th-sorted', dragged && 'is-col-dragged'].filter(Boolean).join(' ')
+  const keys = [canSort && 'Enter to sort', hasMenu && 'Alt+Down for column options', column.getCanResize() && 'Alt+Left or Alt+Right to resize'].filter(Boolean).join(', ')
+  const filter = meta.columnFilter(column.id)
+  const description = [columnHint(colMeta.kind), filter && `Filtered: ${filter.text}`, keys].filter(Boolean).map((s) => `${s}.`).join(' ')
+  const filterMark = filter && <FilterMark columnId={column.id} name={name} filter={filter} />
+  const base = ['th', colMeta.icon && 'th-icon-col', canSort && 'th-sortable', sorted && 'th-sorted', filter && 'th-filtered', dragged && 'is-col-dragged'].filter(Boolean).join(' ')
   const cellProps = {
     role: 'columnheader',
     'aria-sort': canSort ? ariaSort(sorted) : undefined,
@@ -241,15 +278,20 @@ function HeaderCell({ table, header, sticky, dragged, tabIndex, onDragStart }: {
     'aria-label': colMeta.pii ? `${name}, PII` : name,
     'aria-describedby': descId,
     onPointerDown: (e: PointerEvent<HTMLElement>) => onDragStart(e, column),
-    // A click on the title or the ⋮ button, or the focus coming back from the column menu, leaves the
-    // focus on the cell itself, as with the arrow keys
+    // Alt+← and Alt+→ resize the column, as in AG Grid; the grid's own keys leave Alt+arrows alone
+    onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
+      if (e.altKey && e.target === e.currentTarget && column.getCanResize()) resizeByKey(e, table, column)
+    },
+    // A click on the title, the filter mark or the ⋮ button, or the focus coming back from the column menu, leaves the
+    // focus on the cell itself, as with the arrow keys. Without scrolling: a header cut off at the table's
+    // edge would jump to the middle under its open menu.
     onFocus: (e: FocusEvent<HTMLElement>) => {
-      if ((e.target as Element).matches('.th-label, .th-menu')) e.currentTarget.focus()
+      if ((e.target as Element).matches('.th-label, .th-filter, .th-menu')) e.currentTarget.focus({ preventScroll: true })
     },
     ...stickyProps(base, sticky, isRowHeader),
     onClick: canSort
       ? (e: MouseEvent<HTMLElement>) => {
-          // The select-all checkbox, the menu button and the resize handle do their own thing,
+          // The select-all checkbox, the filter mark, the menu button and the resize handle do their own thing,
           // and the end of a resize or move drag isn't a click on the header.
           if (resizePress || isHeaderDragClick() || (e.target as Element).closest('.checkbox, .icon-btn, .resize-handle')) return
           // The third click removes the sort. The hover preview (the next direction, ascending)
@@ -279,6 +321,7 @@ function HeaderCell({ table, header, sticky, dragged, tabIndex, onDragStart }: {
             <SortIcon sorted={sorted} />
           </span>
         </button>
+        {filterMark}
         <span id={descId} className="sr-only">{description}</span>
         <ResizeHandle table={table} header={header} />
       </div>
@@ -309,6 +352,7 @@ function HeaderCell({ table, header, sticky, dragged, tabIndex, onDragStart }: {
       ) : (
         <span className="th-label">{text}</span>
       )}
+      {filterMark}
       {colMeta.pii && <span className="th-pii" title="Personally identifiable information">PII</span>}
       <span id={descId} className="sr-only">{description}</span>
       <button
@@ -331,10 +375,11 @@ function HeaderCell({ table, header, sticky, dragged, tabIndex, onDragStart }: {
 /**
  * Keys on a body cell, like the MUI X Data Grid: the arrows, Home and End move between cells;
  * Enter, F2 or typing starts editing an editable cell (not when the user can only view the grid). Space shows every tag of a cell whose tags
- * don't all fit. On other cells Enter and Space press the cell's button; in the Respondent cell Enter opens the respondent and
- * Shift+F10 (or the menu key) opens the row actions. Rows are picked only in the row number column, with Space on its checkbox.
+ * don't all fit. On other cells Enter and Space press the cell's button; in the Respondent cell Enter, Shift+F10
+ * or the menu key opens the row actions ("Open details" is one of them, in a release with the details drawer),
+ * and Tab moves into the cell, onto the button that opens them. Rows are picked only in the row number column, with Space on its checkbox.
  * On a header cell (like AG Grid and MUI X): Enter sorts, Alt+↓, Ctrl+Enter or Shift+F10 opens the
- * column menu (with "Resize column"), and Escape hides the hover tooltip. The checkboxes in the row
+ * column menu, Alt+← and Alt+→ resize the column (see HeaderCell), and Escape hides the hover tooltip. The checkboxes in the row
  * number column get the focus themselves, so Space works on them as usual.
  */
 function onCellKeyDown(e: KeyboardEvent<HTMLDivElement>) {
@@ -386,8 +431,14 @@ function onCellKeyDown(e: KeyboardEvent<HTMLDivElement>) {
   if (td.classList.contains('row-head')) {
     if (e.key === ' ') press(CHECKBOX)
   } else if (td.classList.contains('sticky')) {
-    if (e.key === 'Enter') press('.who-name')
-    else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) press('.row-menu')
+    if (e.key === 'Enter' || e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) press('.row-menu')
+    else if (e.key === 'Tab' && !e.shiftKey) {
+      // Into the cell, onto its ⋮ button; from there Tab leaves the grid and Shift+Tab comes back to the cell.
+      const menuBtn = td.querySelector<HTMLElement>('.row-menu')
+      if (!menuBtn) return
+      e.preventDefault()
+      menuBtn.focus()
+    }
   } else if (e.key === ' ' && tags) {
     // Tags that don't all fit: Space shows every one, like the MUI X Data Grid's multi-select cells.
     e.preventDefault()

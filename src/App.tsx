@@ -29,7 +29,8 @@ import { PasteIssuesDialog } from './components/PasteIssuesDialog'
 import { checkRows, createRespondents, fieldForColumn, readEntryPaste, type Mapping } from './import/spreadsheetPaste'
 import { FloatingMenu, type MenuItem } from './components/FloatingMenu'
 import { FILTER_DEFAULT_W, FILTER_MAX_W, FILTER_MIN_W, FilterPanel } from './components/FilterPanel'
-import { FILTERS_ANCHOR, FilterPopover, filterChipAnchor, type FilterPopoverTarget } from './components/FilterPopover'
+import { chipText } from './components/FilterChips'
+import { FILTERS_ANCHOR, FilterPopover, filterChipAnchor, filterMarkAnchor, type FilterPopoverTarget } from './components/FilterPopover'
 import { ListHeader, type Tool } from './components/ListHeader'
 import { ColumnsPanel } from './components/ColumnsPanel'
 import { ViewsPanel } from './components/SavedViews'
@@ -59,7 +60,7 @@ import {
   newCondition,
   type Filters,
 } from './filters/filters'
-import { propertyForColumn } from './filters/properties'
+import { getProperty, propertyForColumn } from './filters/properties'
 import { applyInterpretation, changesSomething, interpret, interpretationNotes, type AiNote } from './filters/aiFilters'
 import type { AiFailure } from './components/AiSearch'
 import { MetricStrip } from './components/MetricStrip'
@@ -67,6 +68,7 @@ import { FEATURES } from './features'
 import { useStoredState } from './hooks/useStoredState'
 import { moveColumn, shownNeighbour } from './table/columnOrder'
 import { DEFAULT_COLUMN_SIZING, isDefaultColumnSizing, loadColumnSizing, saveColumnSizing } from './table/columnSizingStorage'
+import { withFilteredWidths } from './table/filteredWidths'
 import {
   PINNED_WIDTH_SHARE,
   columns,
@@ -299,7 +301,7 @@ function RespondentsPage() {
     const id = selectedId
     setSelectedId(null)
     setDetailExpanded(false)
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-opener="${id}"]`)?.focus())
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-opener="${id}"]`)?.closest<HTMLElement>('.td')?.focus())
   }
   /** `anchorKey`: what the popover version opens under. The drawer versions don't use it. */
   const openFilters = (prop: string | null, anchorKey = FILTERS_ANCHOR) => {
@@ -356,6 +358,10 @@ function RespondentsPage() {
   const readOnly = scenario.id === 'view-only'
   const customColumns = useCustomColumns()
   const tableColumns = useMemo(() => withCustomColumns(noSegments ? STANDARD_COLUMNS : columns, customColumns), [noSegments, customColumns])
+  const shownSizing = useMemo(() => {
+    const filtered = new Set(activeConditions(filters.conditions).flatMap((c) => getProperty(c.prop).column ?? []))
+    return withFilteredWidths(columnSizing, tableColumns, filtered, columnPinning.start ?? [])
+  }, [columnSizing, tableColumns, filters.conditions, columnPinning])
   const table = useTable({
     features,
     columns: tableColumns,
@@ -366,7 +372,7 @@ function RespondentsPage() {
       // A sort by a segment column waits until the segment columns are back.
       sorting: noSegments ? sorting.filter((s) => !isSegmentColumn(s.id)) : sorting,
       columnVisibility,
-      columnSizing,
+      columnSizing: shownSizing,
       rowSelection,
       columnPinning,
       columnOrder,
@@ -397,6 +403,17 @@ function RespondentsPage() {
       onOpen: hasDetails ? openDetail : undefined,
       onToggleMenu: (next) => {
         setMenu((cur) => (cur && cur.type === next.type && cur.id === next.id ? null : next))
+      },
+      columnFilter: (columnId) => {
+        const condition = activeConditions(filters.conditions).find((c) => getProperty(c.prop).column === columnId)
+        if (!condition) return undefined
+        const anchor = filterMarkAnchor(columnId)
+        const open = filterPop?.anchorKey === anchor
+        return {
+          text: chipText(condition).full,
+          open: filterVersion === 'popover' ? open : undefined,
+          onEdit: () => (open ? closeFilterPop() : openFilters(condition.prop, anchor)),
+        }
       },
       onUpdate: (id, patch) => setData((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r))),
       onPlay: (id, kind) => {
@@ -591,9 +608,17 @@ function RespondentsPage() {
   const metric = activeMetric('all', filters)
   /** Respondents the filters and search leave, scaled from the loaded sample to the whole project. */
   const shownCount = projectCount(table.getFilteredRowModel().rows.length, data.length, total)
+  /** The empty state's button: clears the search, the filters and what the AI search said about them. */
+  const clearFilters = () => {
+    setFilters(EMPTY_FILTERS)
+    setAiNotes([])
+    setAiFailure(null)
+    // The button goes away with the message, so focus moves to the Filters button, as with the chips' "Clear".
+    document.querySelector<HTMLElement>('[data-filters-toggle]')?.focus()
+  }
   // No row left: the search, the filters or a saved view leave no one (one message for all of them).
   // An empty project shows no message: just the blank table with its entry row, to type in the first respondents.
-  const emptyState = data.length === 0 ? null : <NoResultsOverlay />
+  const emptyState = data.length === 0 ? null : <NoResultsOverlay onClear={clearFilters} />
 
   /** Opens the new column popover, under the "+" after the last column header. */
   const openAddColumn = () => {
@@ -651,9 +676,15 @@ function RespondentsPage() {
     const column = table.getColumn(menu.id)
     if (column) {
       const header = String(column.columnDef.header)
-      // The MUI X Data Grid column menu: sorting, filtering, pinning, moving, then columns, each group divided.
+      // The MUI X Data Grid column menu, with filtering first (a click on the header already sorts): filtering, sorting,
+      // position (pinning and moving), then columns, each group divided.
       // Items that don't apply to the column are left out rather than disabled.
       const groups: MenuItem[][] = []
+      // Opens the filters on this column: its section in the drawer, or the popover under its header.
+      const filterProp = propertyForColumn(column.id)
+      if (filterProp) {
+        groups.push([{ label: 'Filter…', icon: 'funnelSimple', onSelect: () => openFilters(filterProp.id, `col:${column.id}`) }])
+      }
       if (column.getCanSort()) {
         const sorted = column.getIsSorted()
         groups.push([
@@ -662,49 +693,26 @@ function RespondentsPage() {
           ...(sorted ? [{ label: 'Unsort', onSelect: () => column.clearSorting() }] : []),
         ])
       }
-      // Opens the filters on this column: its section in the drawer, or the popover under its header.
-      const filterProp = propertyForColumn(column.id)
-      if (filterProp) {
-        groups.push([{ label: 'Filter…', icon: 'funnelSimple', onSelect: () => openFilters(filterProp.id, `col:${column.id}`) }])
-      }
+      const position: MenuItem[] = []
       // Respondent can't be pinned or unpinned (it is always pinned).
       if (column.getCanPin() && column.getIsPinned()) {
-        groups.push([{ label: 'Unpin', onSelect: () => column.pin(false) }])
+        position.push({ label: 'Unpin', onSelect: () => column.pin(false) })
       } else if (column.getCanPin()) {
         // Pinned columns, this one included, must fit in the limit; otherwise say how to make room.
         const pinnedWidth = table.getStartVisibleLeafColumns().reduce((w, c) => w + c.getSize(), 0)
-        groups.push([
+        position.push(
           pinnedWidth + column.getSize() <= pinLimit
             ? { label: 'Pin to left', icon: 'pin', onSelect: () => column.pin('start') }
             : { label: 'Pin to left', icon: 'pin', disabled: true, description: 'Unpin a column to pin this one' },
-        ])
+        )
       }
       // Moves past the next shown column; pinned columns move only among the pinned ones.
       const left = shownNeighbour(table, column, -1)
       const right = shownNeighbour(table, column, 1)
-      if (left || right) {
-        groups.push([
-          ...(left ? [{ label: 'Move left', icon: 'arrowLeft', onSelect: () => moveColumn(table, column.id, left.id, 'before') } as const] : []),
-          ...(right ? [{ label: 'Move right', icon: 'arrowRight', onSelect: () => moveColumn(table, column.id, right.id, 'after') } as const] : []),
-        ])
-      }
+      if (left) position.push({ label: 'Move left', icon: 'arrowLeft', onSelect: () => moveColumn(table, column.id, left.id, 'before') })
+      if (right) position.push({ label: 'Move right', icon: 'arrowRight', onSelect: () => moveColumn(table, column.id, right.id, 'after') })
+      if (position.length) groups.push(position)
       groups.push([
-        // The keyboard's way to resize: focuses the column's resize handle, where ← → resize and Enter or Escape go back
-        ...(column.getCanResize()
-          ? [
-              {
-                label: 'Resize column',
-                icon: 'arrowsLeftRight',
-                onSelect: () =>
-                  requestAnimationFrame(() => {
-                    const handle = document.querySelector<HTMLElement>(`.thead .th[data-col="${CSS.escape(column.id)}"] .resize-handle`)
-                    if (!handle) return
-                    handle.dataset.keyboard = ''
-                    handle.focus()
-                  }),
-              } as const,
-            ]
-          : []),
         ...(column.getCanHide() ? [{ label: 'Hide column', icon: 'eyeSlash', onSelect: () => column.toggleVisibility(false) } as const] : []),
         // Opens the Columns side panel (the Columns button in the list header does the same).
         {

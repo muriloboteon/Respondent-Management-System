@@ -67,6 +67,16 @@ export type RecordingKind = 'self' | 'tech'
 /** Pinned columns may take up to this share of the table's visible width. */
 export const PINNED_WIDTH_SHARE = 0.5
 
+/** A filtered column's mark in its header. */
+export interface ColumnFilterMark {
+  /** The filter read out, as in its chip: "Role is not Backup". */
+  text: string
+  /** The popover version's popover is open under the mark; undefined in the drawer version. */
+  open?: boolean
+  /** Opens the filters on this column. */
+  onEdit: () => void
+}
+
 export interface RespondentTableMeta {
   /** The user can only view the table: no cell edits, no entry row (the "View only" prototype state). */
   readOnly: boolean
@@ -81,6 +91,8 @@ export interface RespondentTableMeta {
   /** Opens a respondent's details; absent in a release without the details drawer, where the name is plain text. */
   onOpen?: (id: string) => void
   onToggleMenu: (menu: NonNullable<MenuState>) => void
+  /** The filter applied to a column, for the mark in its header; undefined when it has none. */
+  columnFilter: (columnId: string) => ColumnFilterMark | undefined
   /** Saves an inline cell edit. */
   onUpdate: (id: string, patch: Partial<Respondent>) => void
   /** Opens a respondent's self captures list or tech check dialog. */
@@ -212,7 +224,8 @@ export const PHONE_RULE: TextRule = {
 
 /**
  * Checkbox, name and row actions. The name opens the detail panel; "Rename" in the ⋮ menu
- * swaps it for a text field, and focus returns to the ⋮ after. An empty or too long name
+ * swaps it for a text field, and focus returns to the cell after. The ⋮ gets the focus only with
+ * Tab from the cell (see onCellKeyDown in RespondentsTable). An empty or too long name
  * shows an error and isn't saved.
  */
 function RespondentCell({ row, meta }: { row: RespondentRow; meta: RespondentTableMeta }) {
@@ -222,7 +235,7 @@ function RespondentCell({ row, meta }: { row: RespondentRow; meta: RespondentTab
   const { start, inputProps, hint } = useInlineEdit(
     r.name,
     (next) => next && meta.onUpdate(r.id, { name: next, initials: initialsFor(next) }),
-    () => menuBtn.current?.focus(),
+    () => menuBtn.current?.closest<HTMLElement>('.td')?.focus(),
     NAME_RULE,
   )
   const renameRequested = meta.renamingId === r.id
@@ -278,6 +291,11 @@ function RespondentCell({ row, meta }: { row: RespondentRow; meta: RespondentTab
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           aria-label={`Actions for ${r.name}`}
+          // A press with the mouse selects the cell, like anywhere else in it, instead of focusing the button
+          onMouseDown={(e) => {
+            e.preventDefault()
+            e.currentTarget.closest<HTMLElement>('.td')?.focus({ preventScroll: true })
+          }}
           onClick={() => meta.onToggleMenu({ type: 'row', id: r.id })}
         >
           <Icon name="dotsVerticalBold" />

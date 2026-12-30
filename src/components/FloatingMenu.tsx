@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { useDismiss } from '../hooks/useDismiss'
+import { GRID_CELL } from './gridCells'
 import { Icon, type IconName } from './Icon'
 
 export interface MenuItem {
@@ -101,9 +102,16 @@ export function FloatingMenu({
   /** The submenu takes focus when opened from the keyboard or a click, not on hover. */
   const [subFocus, setSubFocus] = useState(false)
 
+  /** What had the focus when the menu opened. */
+  const [opener] = useState(() => document.activeElement as HTMLElement | null)
+
   const close = (restoreFocus: boolean) => {
     onClose()
-    if (restoreFocus) anchorFor(anchorKey)?.focus()
+    if (!restoreFocus) return
+    const anchor = anchorFor(anchorKey)
+    // Opened from the table cell its button is in: the focus goes back to the cell, not to the button.
+    if (opener?.matches(GRID_CELL) && opener.contains(anchor)) opener.focus({ preventScroll: true })
+    else anchor?.focus()
   }
 
   const subTrigger = (label: string) =>

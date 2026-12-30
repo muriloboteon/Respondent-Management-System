@@ -10,10 +10,11 @@ import { FacetOperator, OPERATOR_MENU, SEARCH_FROM } from './FilterPanel'
 import { anchorFor } from './FloatingMenu'
 import { Icon } from './Icon'
 
-/** `data-menu-anchor` of the Filters button and of each applied filter's chip. */
+/** `data-menu-anchor` of the Filters button, of each applied filter's chip and of the filter mark in a column header. */
 export const FILTERS_ANCHOR = 'filters-button'
 const CHIP = 'filter-chip:'
 export const filterChipAnchor = (prop: string) => `${CHIP}${prop}`
+export const filterMarkAnchor = (columnId: string) => `filter-mark:${columnId}`
 
 export interface FilterPopoverTarget {
   /** What it opens under: the Filters button, a chip or a column header. */
@@ -50,11 +51,12 @@ export function FilterPopover({ target, filters, data, toProject, onConditionsCh
   const onSet = (c: Condition) => onConditionsChange(applyCondition(conditions, c))
 
   const fromChip = anchorKey.startsWith(CHIP)
-  // The Filters button and a chip's value close it on a second click, and the chip's operator changes under it;
+  // The Filters button, a chip's value and a header's filter mark close it on a second click, and the chip's operator changes under it;
   // a press on a column header is a press outside.
   const layer = `.filter-pop, ${OPERATOR_MENU}`
   const own = fromChip ? `[data-filter-chip="${CSS.escape(anchorKey.slice(CHIP.length))}"]` : `[data-menu-anchor="${CSS.escape(anchorKey)}"]`
-  const inside = anchorKey.startsWith('col:') ? layer : `${layer}, ${own}`
+  const fromColumn = anchorKey.startsWith('col:')
+  const inside = fromColumn ? layer : `${layer}, ${own}`
   /** Closed from the keyboard: the focus goes back to what it opened from. */
   const closeToAnchor = () => {
     onClose()
@@ -64,6 +66,7 @@ export function FilterPopover({ target, filters, data, toProject, onConditionsCh
   useDismiss(true, inside, (reason) => (reason === 'escape' ? closeToAnchor() : onClose()))
 
   // Placed once, from where the anchor was when it opened; only a window resize moves it back into view.
+  // Under a column header it lines up with the end of the ⋮ button, as the column menu it takes the place of.
   useLayoutEffect(() => {
     const layer = ref.current
     const anchor = anchorFor(anchorKey)
@@ -71,14 +74,15 @@ export function FilterPopover({ target, filters, data, toProject, onConditionsCh
     const a = anchor.getBoundingClientRect()
     const place = () => {
       const top = a.bottom + 4
-      layer.style.left = `${Math.max(8, Math.min(a.left, document.documentElement.clientWidth - layer.offsetWidth - 8))}px`
+      const left = fromColumn ? a.right - layer.offsetWidth : a.left
+      layer.style.left = `${Math.max(8, Math.min(left, document.documentElement.clientWidth - layer.offsetWidth - 8))}px`
       layer.style.top = `${top}px`
       layer.style.maxHeight = `${Math.min(480, window.innerHeight - top - 8)}px`
     }
     place()
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
-  }, [anchorKey])
+  }, [anchorKey, fromColumn])
 
   /** The list of properties was left with a click, not from the keyboard. */
   const byPointer = useRef(false)
