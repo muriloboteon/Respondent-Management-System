@@ -1,0 +1,420 @@
+import { Meta, ArgTypes } from '@storybook/addon-docs/blocks'
+import * as TableStories from './Table.stories'
+
+<Meta of={TableStories} name="Specs" />
+
+# Table specs
+
+What it takes to build the respondents table: sizes, colors, columns, rules and behavior. When and why to use it, its states and its keys are in [Docs](?path=/docs/components-table--docs).
+
+## What to build on
+
+The table isn't in the design system yet. Build it with TanStack Table 9 and these design system parts: `Tag`, `Button`, `Tooltip`, the color tokens and the Phosphor icons.
+
+The design system `DataTable` isn't a match as it is:
+
+| | Respondents table | `DataTable` |
+|---|---|---|
+| Editing | A cell shows its value and opens a field or a menu on demand | An editable cell is always an input |
+| Invalid values | A message under the cell, and nothing is saved | No validation |
+| Adding rows | A blank last row to type or paste in | None |
+| Alt+← and Alt+→ on a header | Resize the column | Move the column |
+
+## Layout
+
+The table fills the space it is given and scrolls inside it, both ways. The header stays at the top. The row number and Respondent stay at the left.
+
+| Part | Size |
+|---|---|
+| Header | 44px tall, line included. See Column header |
+| Row | 49px tall: 48px and a 1px line. One line of text, never two |
+| Loading row | 45px tall. As many as fit the table, or fewer when the number of respondents is known |
+| Row number column | 48px wide, with the number centered |
+| Cell padding | 8px top and bottom, 16px left and right. 6px between items |
+| Lines | 1px under every row and on the right of every cell. Rows end at the last column; the header goes on to the table's edge |
+| Room after the last row | 32px |
+| Icons | 16px. 20px in icon columns and their headers. 12px for the pin and the error message |
+| Respondent cell | 16px on the left and 4px on the right, for the ⋮ button. 12px between the name and the button |
+| Tag | 26px tall, 10px left and right, 6px corners. 4px between tags |
+| ⋮ button | 32px in a row, 28px in a header, with 6px corners. On hover and while its menu is open: #f0f0e5, with the dots in #2e2e2e |
+| Selected cell | 2px ring that covers the lines on its four sides |
+
+In windows up to 640px wide, the space on the left of headers and cells, and on the right of cells, goes from 16px to 12px, and the gap between the name and its ⋮ button from 12px to 8px. Icon headers and the ⋮ button's side stay at 4px.
+
+| Text | Style |
+|---|---|
+| Value | Inter 14/20, regular |
+| Respondent | Inter 14/20, medium |
+| Column name and row number | Inter 12/16, medium |
+| Second value in a cell, such as the UTC offset | Inter 12/16, regular |
+
+### Tags
+
+Always the design system `Tag`, with the variant below. Its default variant is lilac and isn't used in the table.
+
+| Tag | Variant | Background | Text | Line |
+|---|---|---|---|---|
+| Screener, Interviews, Role, segments and "+2" | `secondary` | #f5f5ef | #2e2e2e | Black at 5% |
+| Qualified | `success` | #effcf7 | #0b5f4a | #aff0d7 |
+| Disqualified | `destructive` | #fef3f2 | #9a271a | #fecfca |
+
+### Column header
+
+Its types and states are in [Docs](?path=/docs/components-table--docs). From left to right, with 6px between the groups:
+
+| Part | Size and look | When it shows |
+|---|---|---|
+| Space | 16px on the left, 4px on the other sides. In icon headers, 4px on every side | Always |
+| Pin | 12px, `accent-foreground`. 4px before the name | Pinned |
+| Name, or icon | Inter 12/16, medium, or a 20px icon. #2e2e2e | Always |
+| Sort arrow | 16px, bold, 4px after the name. #2e2e2e when sorted, #616161 as a preview | Sorted. The preview, on hover and with the keyboard |
+| Filter icon | 16px in a 24px square, 6px corners, #7832be on #e8d9fb. On hover, #54267d on #d6bbf7 | Filtered |
+| "PII" | Inter 11, regular, `muted-foreground`, at the right end | Always, in PII columns |
+| ⋮ button | 28px, 6px corners. 16px dots in #616161. On hover and with the menu open: #2e2e2e on #f0f0e5 | On hover, with the keyboard and with the menu open. Always on touch screens |
+| Resize line | 2px wide, on the right edge, in an area 10px wide that can be dragged. #c2b8ce and half as tall as the header at first, #a364e8 and as tall as the header with the mouse on it or while dragging | On hover of the header |
+| Ring | 2px, `accent-foreground`, over the lines on the four sides | With the keyboard only |
+
+- **Room.** The arrow preview and the ⋮ button take no room until they show. "PII" sits at the edge and moves left to let the button in.
+- **Icon headers.** The icon is in the center. It moves left only when the arrow or the ⋮ button needs the room.
+- **While filtered.** Narrow columns get wider, to at least 128px, or 112px for icon headers.
+- **Moving.** The header fades to 45%. The line is 3px wide, `accent-foreground` and as tall as the header. The label is white, 28px tall, at most 220px wide, with 6px corners, a line and the menus' shadow. It has a 12px `DotsSixVertical` and the name in Inter 12/16, medium.
+- **Respondent header.** 12px between the groups and on the right, and no ⋮ button.
+- **Row number header.** Blank.
+- **Add column header.** 48px wide, after the last column, with a 16px + in a 28px button.
+
+### Text and icons
+
+Text that doesn't fit ends in "…". Values align left. In icon columns, the icon is centered in both the cells and the header.
+
+| Icon | Phosphor name |
+|---|---|
+| Edit a text cell, open a menu | `Pencil`, `CaretDown`, at the right end of the cell. They show on hover and when the cell is selected, and their room is always kept |
+| Sort | `ArrowUp`, `ArrowDown`, bold |
+| Filter, pin, ⋮ | `FunnelSimple`, `PushPin`, `DotsThreeVertical` bold |
+| Async activities, header and cells | `VideoCamera` |
+| Tech check, cells | `PlayCircle` |
+| Tech check and Consent form, headers | Drawn for the product. See Drawings |
+| Repeat Respondent, header and cells | `Repeat` |
+| Favorite, header and cells | `Star`, filled when on |
+| Entry row, add a column | `Plus` |
+| Error message | `WarningCircle`, filled |
+
+The camera and play icons turn filled and #7832be on hover.
+
+## Colors
+
+Tokens come from the design system. In CSS, `border` is `--sys-color-border`.
+
+| Part | Token | Value |
+|---|---|---|
+| Row | `table-row` | #ffffff |
+| Row, hover | `table-row-hover` | #f2eafd |
+| Row, selected | `table-row-selected` | #faf6fe |
+| Selected row's left edge, 2px | `table-row-selected-edge` | #a364e8 |
+| Header and row numbers | `table-header` | #f5f5ef |
+| Lines and loading bars | `border` | #d8d1df |
+| Value and column name | `surface-foreground` | #2e2e2e |
+| "PII", "Not shared" and "Hidden" | `muted-foreground` | #816b99 |
+| Row number, UTC offset, icons in cells, ⋮ and the sort preview | `secondary-muted-foreground` | #616161 |
+| Icons in headers and the sort arrow | `surface-foreground` | #2e2e2e |
+| Ring, pin, and the check in a menu | `accent-foreground` | #8d44d9 |
+| Ring and icon, invalid value | `destructive` | #ba2b1b |
+| Error message: background, line, text | `destructive-soft`, `destructive-soft-border`, `destructive-soft-foreground` | #fef3f2, #fecfca, #9a271a |
+| Filter icon: background, line color | `accent-soft-border`, no token | #e8d9fb, #7832be |
+| Favorite star, on | `warning` | #ffad00 |
+
+A cell being edited, or with its options menu open, is white with a shadow, whatever its row's color: `0 8px 24px rgb(38 0 79 / 0.12), 0 2px 6px rgb(38 0 79 / 0.06)`. Menus and the error message have the same shadow.
+
+On hover and when selected, the row number takes its row's color.
+
+## Columns
+
+In this order. A new table shows all of them, sorted by Respondent, A to Z.
+
+| Column | Width | Shows | Edited with | Sorts |
+|---|---|---|---|---|
+| Respondent | 220 | Name and ⋮ button | "Rename" in the ⋮ menu | A to Z |
+| ID | 100 | Number | Not edited | By number |
+| Screener | 200 | Tag | Menu | A to Z |
+| Qualification | 150 | Tag: green for Qualified, red for Disqualified | Menu, without "Not set" | A to Z |
+| Interviews | 220 | Tag | Menu. Each option has its date and ID on a second line | A to Z |
+| Role | 120 | Tag: Main or Backup | Menu | A to Z |
+| Async activities | 90 | Camera icon, once completed | Not edited. A click opens the recordings | Completed first |
+| Tech check | 90 | Play icon, once completed | Not edited. A click opens the recording | Completed first |
+| Consent form | 90 | "Signed", centered | Not edited | Signed first |
+| Pre-work | 120 | Nothing yet | Not edited | Doesn't sort |
+| Repeat Respondent | 90 | Repeat icon, when yes | Not edited | Yes first |
+| Favorite | 90 | Star: outlined, or filled when on | One click on the star | Favorites first |
+| Email | 240 | Text. PII | Text field | A to Z |
+| Phone | 180 | Text. PII | Text field | By its digits |
+| Timezone | 240 | Name and UTC offset, such as "Europe/London UTC+0" | Menu with search | West to east |
+| Source | 180 | Text | Not edited | A to Z |
+| Segments, one column each | 130 to 300, set for each segment | Tags | Menu, with search past 8 options | In the order of the segment's options |
+
+- **Icon headers.** Async activities, Tech check, Consent form, Repeat Respondent and Favorite show an icon in the header. The name is in its tooltip.
+- **Columns added by the team.** They come after the segments, 180px wide. They hold text, edited in a text field, and sort A to Z. They can be marked as PII.
+- **Where the options come from.** Screener, Interviews and segments list what the project has. Timezone lists the IANA time zones. Only Qualification and Role have a fixed list.
+- **Interviews.** A respondent is in one interview at most. The tag shows its name.
+- **Width limits.** 90 to 600px. Respondent goes from 160 to 560px.
+- **Blank values.** They stay blank. They sort last from A to Z, and first from Z to A.
+- **Email and phone that can't be shown.** "Not shared" when the respondent comes from Respondent.io, and "Hidden" when the project limits access to PII. Neither can be edited. They sort as blanks.
+
+## Editing
+
+| Field | Longest value | Rule | Message |
+|---|---|---|---|
+| Name | 100 characters | Can't be blank | "Name can't be empty." |
+| Email | 254 characters | Looks like an email | "Enter an email like name@example.com." |
+| Email | | No one else has it, ignoring capital letters | "Another respondent already uses this email." |
+| Phone | 20 characters | Digits, spaces, +, - and parentheses | "Use only digits, spaces, +, - and parentheses." |
+| Column added by the team | 255 characters | | |
+
+- **Spaces.** Spaces at the start and end are removed. A blank email or phone clears the value.
+- **Tab with an invalid value.** The cell stays open, as with Enter.
+- **Too long.** "Email can't be longer than 254 characters." shows while the person types. The other messages wait until they try to save.
+- **Error message.** 4px under the cell, starting at its left edge. At most 360px wide, 6px and 10px of padding, 6px corners, Inter 12/16 medium, with the icon first.
+- **Counter.** From 80% of the limit on, "82/100" shows under the cell, in a white box of the same size, or at the right of the error message.
+- **Leaving the cell.** A click elsewhere saves a valid value and drops an invalid one.
+- **With filters or a search on.** An edited row stays where it is, even when its new value no longer matches. It leaves the next time the filters or the search change.
+- **In the sorted column.** An edited row keeps its place, even when its new value belongs elsewhere. Rows go back in order the next time the sort, the filters or the search change.
+- **Start of an edit.** The whole value is selected. A double-click, the pencil or the caret starts it with the mouse. A single click only selects the cell, except in the entry row and on the star.
+- **Options menu.** It opens 4px under the cell, at least as wide as the cell and never under 160px, or 300px with search. The current value has a check at the right end. With search, it is up to 320px tall and then scrolls. A choice saves and closes it. "Not set", after a line, clears the value.
+- **Which option is highlighted.** The current one when it opens with the keyboard, and none when it opens with the mouse.
+- **Search.** Typing on the cell goes into the search. With no match: "No matches for “lon”", with what was typed.
+- **Order of the options.** The project's own order. Timezone goes from A to Z.
+- **Several values.** Only in segments that take more than one. The menu has a design system `Checkbox` at the left of each option. Each one saves, and the menu stays open.
+
+## Behavior
+
+### Header
+
+- **Sort.** One column at a time. A click goes from ascending to descending to no sort.
+- **Tooltip.** Under the header, after 300ms. A click hides it, so it never covers a menu. It has two lines, the column's name in semibold and one of these: "Standard column · Added by default", "Segment column · Added automatically from your segments" or "Custom column · Added by your team".
+- **Resize.** Drag the header's right edge. A double-click on it goes back to the first width. With the keyboard, each step is 10px, or 50px with Shift. Widths are remembered for each person.
+- **Near the edge.** While a header is dragged within 48px of the table's edge, the table scrolls.
+- **Move.** Drag the header. After 5px it follows the pointer, and the columns change places during the drag, each time it passes the middle of the next one. Escape, or letting go outside the table, puts it back. On touch, use the ⋮ menu.
+- **Pin.** Pinned columns go after Respondent and move only among themselves. Together with the row number and Respondent, they take up to half of the table's width. Past that, "Pin to left" is disabled and says "Unpin a column to pin this one". When the window gets narrower, the last ones scroll with the rest until they fit again.
+- **Scrolled sideways.** The last pinned column has a shadow on its right: `4px 0 6px -2px rgb(0 0 0 / 0.12)`.
+
+### Menus
+
+All of them, options menus included, look the same:
+
+| Part | Look |
+|---|---|
+| Box | White, 1px line in `border`, 8px corners, 4px of padding, and the shadow under Colors. At least 200px wide, except options menus (see Editing) |
+| Option | Inter 14, regular, #2e2e2e. 36px tall, 10px left and right, 6px corners, 8px between the icon and the text. With no icon, the text starts at the left, with no space kept for one |
+| Option, hover | #faf6fe background |
+| Option, reached with the keyboard | The same background, and a 2px ring in #a364e8 inside it |
+| Option, disabled | #816b99, with the reason on a second line in Inter 12/16, #616161 |
+| Remove and Delete | #ba2b1b, on #fef3f2 on hover |
+| Line between groups | 1px in `border`, 4px above and below |
+| Group heading, such as "Assign" | Inter 12/16, semibold, #616161 |
+
+The column menu opens 4px under the header's ⋮ button and lines up with its right edge. The row menu lines up with the left edge of its button and is 224px wide.
+
+A menu that doesn't fit under its button opens above it. The list of sessions is 240 to 320px wide and up to 360px tall, and opens on hover, on a click or with →.
+
+An option that doesn't apply is left out, such as "Sort by ASC" when the column is already sorted that way. "Pin to left" is the exception: with no room, it is disabled and says why.
+
+| Column menu | Icon |
+|---|---|
+| Filter… | `FunnelSimple` |
+| *Line* | |
+| Sort by ASC | `ArrowUp` |
+| Sort by DESC | `ArrowDown` |
+| Unsort, when sorted | |
+| *Line* | |
+| Pin to left | `PushPin` |
+| Unpin, when pinned | |
+| Move left | `ArrowLeft` |
+| Move right | `ArrowRight` |
+| *Line* | |
+| Hide column | `EyeSlash` |
+| Manage columns | `Columns` |
+| Reset column widths, when one was changed | `ArrowCounterClockwise` |
+| *Line* | |
+| Edit column, only in columns added by the team | `Pencil` |
+| Delete column, only in columns added by the team | `Trash` |
+
+| Row menu | Icon |
+|---|---|
+| Rename | `Pencil` |
+| *Line, then the heading "Assign"* | |
+| Interviews, which opens the list of sessions beside it | `CaretRight` at the right end |
+| *Line* | |
+| Remove from project, which asks to confirm | `Trash` |
+
+"Remove from project" opens a dialog: "Remove Jessica Moore from this project?", "They will no longer appear in this list. This can’t be undone.", with "Cancel" and a red "Remove respondent". "Delete column" opens one too: "Delete column?", "“Notes” and all its values will be removed from the table. This can’t be undone.", with "Cancel" and a red "Delete column". Both start on "Cancel".
+
+Respondent has no column menu, and can't be hidden, moved or unpinned. In view only, rows have no menu, and the column menu has no Edit or Delete.
+
+### Where the selection goes
+
+- **After hiding a column.** To the next header, or the previous one when it was the last.
+- **After removing a respondent.** To the name of the next one, or the previous one when it was the last.
+- **After closing a menu.** Back to the cell or header it came from. With the mouse, opening a ⋮ menu shows no ring on the cell.
+
+### Tags that don't fit
+
+The cell shows the tags that fit whole, then "+2" for the rest. A single tag that doesn't fit ends in "…" instead. Hovering shows every value in a tooltip. Space on the selected cell opens them in a popup, and Space or Escape closes it.
+
+### Loading
+
+- **Bars.** One in each cell, as wide as the cell without its padding. 14px tall, 4px corners.
+- **Respondent.** Its bar ends 12px before the 32px kept for the ⋮ button.
+- **Row number.** Only the background, with no bar.
+- **Movement.** Bars fade to 50% and back every 2 seconds. They stay still for people who ask for less motion.
+- **What's hidden.** The entry row.
+
+### No results
+
+Centered under the header, a little above the middle, with 12px between the parts:
+
+1. The illustration, 120 × 88px. See Drawings.
+2. "No respondents found", Inter 16/20, semibold, #616161. 4px under it, "Try changing your search or filters.", Inter 14/20, #616161, with 4px after it.
+3. "Clear filters", the design system `Button`, `subtle` and `sm`. It clears the search too.
+
+### Entry row
+
+- **To add.** One click opens the field, and saving a name adds the respondent. Enter stays in the entry row for the next one. Tab goes to the new respondent's next cell.
+- **What can be typed.** Name, Email and Phone. An email or phone typed first waits for the name.
+- **Its row number.** The next one, such as 15 after 14 respondents.
+- **The blank name cell.** It shows a 16px + in #616161, with the tooltip "Add a respondent or paste your data".
+- **New rows.** They stay at the end until the next sort.
+- **When it's hidden.** While loading, with no results, and in view only.
+
+### Pasting from a spreadsheet
+
+- **Where.** In the entry row. Values fill the columns from the selected cell to the right.
+- **What.** Respondent, Email, Phone and segments. The other columns are passed over: a name and an email side by side fill Respondent and Email.
+- **Lists.** A segment's value has to be one of its options.
+- **Header row.** If the first pasted row has column names, it is left out.
+- **Limit.** 2,000 rows at a time.
+- **Where it can't go.** Pasting from another column adds nothing and says "Paste starting in the Respondent, Email, Phone or a segment column."
+- **Too many rows.** "That is more than 2,000 rows. Paste up to 2,000 at a time."
+- **Extra cells.** Left out, with "Some cells didn't fit the table's columns and were skipped."
+- **Several values in a segment.** Separated by a comma, a semicolon or |.
+- **Where the messages show.** In a dark bar at the bottom of the page, centered, for 4 seconds.
+- **Problems.** If every row is valid, all are added. If any isn't, none is added yet, and a window lists what to fix. That window isn't part of the table.
+
+| Problem in a row | Message |
+|---|---|
+| No name | "Name is empty" |
+| Not an email | "Email doesn't look valid" |
+| Someone has that email | "Another respondent already uses this email (1024)" |
+| The email repeats in the paste | "Same email as row 2" |
+| Not a phone | "Phone doesn't look valid" |
+| Not one of a segment's options | "Country isn't one of the segment's values" |
+
+### Scrolling with the keyboard
+
+The table moves just enough to show the selected cell, never under the header or the pinned columns.
+
+## Drawings
+
+These aren't in Phosphor. Both icons are shown at 20px.
+
+**Tech check, in the header**
+
+```svg
+<svg viewBox="0 0 16 16" fill="none">
+  <path d="M9 10.5H2.5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1V8M5.5 13.5h3M7 10.5v3" stroke="currentColor" stroke-linecap="round" />
+  <circle cx="12.5" cy="12" r="3" fill="currentColor" />
+  <path d="M11.2 12l.9.9 1.6-1.7" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
+```
+
+**Consent form, in the header**
+
+```svg
+<svg viewBox="0 0 16 16" fill="none">
+  <path d="M8 14.5H3.5a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1V8M5 4.5h4M5 7h4M5 9.5h2" stroke="currentColor" stroke-linecap="round" />
+  <circle cx="12.5" cy="12" r="3" fill="currentColor" />
+  <path d="M11.2 12l.9.9 1.6-1.7" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
+```
+
+**No results**
+
+```svg
+<svg width="120" height="88" viewBox="0 0 120 88" fill="none">
+  <rect x="8" y="6" width="88" height="68" rx="8" fill="#fff" stroke="#d8d1df" />
+  <rect x="8.5" y="6.5" width="87" height="15" rx="7.5" fill="#f5f5ef" />
+  <rect x="8.5" y="14" width="87" height="8" fill="#f5f5ef" />
+  <rect x="18" y="12" width="22" height="4" rx="2" fill="#d8d1df" />
+  <rect x="48" y="12" width="16" height="4" rx="2" fill="#d8d1df" />
+  <rect x="18" y="32" width="10" height="10" rx="5" fill="#f5f5ef" />
+  <rect x="34" y="35" width="40" height="4" rx="2" fill="#f5f5ef" />
+  <rect x="18" y="48" width="10" height="10" rx="5" fill="#f5f5ef" />
+  <rect x="34" y="51" width="30" height="4" rx="2" fill="#f5f5ef" />
+  <rect x="18" y="64" width="10" height="4" rx="2" fill="#f5f5ef" />
+  <rect x="34" y="64" width="36" height="4" rx="2" fill="#f5f5ef" />
+  <circle cx="88" cy="56" r="17" fill="#fff" stroke="#e8d9fb" stroke-width="4" />
+  <path d="M100.5 68.5 111 79" stroke="#e8d9fb" stroke-width="6" stroke-linecap="round" />
+  <path d="M83 51l10 10M93 51 83 61" stroke="#54267d" stroke-width="3" stroke-linecap="round" />
+</svg>
+```
+
+## Code
+
+How the prototype sets it up. `columns` holds the definitions in the table above, and `features` the TanStack features it uses: sorting, filtering, visibility, order, pinning, sizing, resizing and row selection.
+
+```tsx
+const [data, setData] = useState(respondents)
+const [sorting, setSorting] = useState<SortingState>([{ id: 'respondent', desc: false }])
+const [columnPinning, setColumnPinning] = useState<ColumnPinningState>({ start: ['respondent'], end: [] })
+const [columnSizing, setColumnSizing] = useState<ColumnSizingState>({})
+const [columnOrder, setColumnOrder] = useState<ColumnOrderState>([])
+const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({})
+const [width, setWidth] = useState(0)
+
+const table = useTable({
+  features,
+  columns,
+  data,
+  getRowId: (r) => r.id,
+  state: { sorting, columnPinning, columnSizing, columnOrder, columnVisibility },
+  onSortingChange: setSorting,
+  onColumnPinningChange: setColumnPinning,
+  onColumnSizingChange: setColumnSizing,
+  onColumnOrderChange: setColumnOrder,
+  onColumnVisibilityChange: setColumnVisibility,
+  defaultColumn: { minSize: 90, maxSize: 600 },
+  columnResizeMode: 'onChange',
+  enableMultiSort: false,
+  meta: {
+    readOnly: false,
+    onUpdate: (id, patch) => setData((rows) => rows.map((r) => (r.id === id ? { ...r, ...patch } : r))),
+    emailTaken: (email, exceptId) => data.some((r) => r.id !== exceptId && r.email?.toLowerCase() === email.trim().toLowerCase()),
+    onAddRespondent: (draft) => addRespondent(draft), // returns the new row's id
+    onPasteRows: (text, columnIds) => pasteRows(text, columnIds),
+    // …menus, filter icons and new rows
+  },
+})
+
+return <RespondentsTable table={table} pinLimit={width * 0.5} onWidthChange={setWidth} />
+```
+
+`EditableText` and `EditableOptions`, in the examples' Code tab, are the prototype's own cells. They follow the rules under Editing.
+
+### What `meta` has
+
+| Name | What it does |
+|---|---|
+| `readOnly` | View only: nothing can be edited, and there is no entry row |
+| `hasRowMenu` | Shows the ⋮ button in the rows |
+| `menu`, `onToggleMenu` | The open ⋮ menu, and what opens or closes it |
+| `renamingId`, `onRenameStarted` | The row whose name is being edited after "Rename" |
+| `columnFilter` | The filter on a column: its text, and what a click on the icon opens |
+| `onUpdate` | Saves an edit |
+| `onPlay` | Opens the recordings or the tech check |
+| `emailTaken` | Whether someone else has that email |
+| `heldOrder` | The order the rows keep after an edit, until the next sort, filter or search |
+| `trailingIds` | New rows, kept at the end until the next sort |
+| `onAddRespondent` | Adds the respondent typed in the entry row and returns the row's id |
+| `onPasteRows` | Receives the pasted text and the columns it goes in |
+
+### Properties
+
+<ArgTypes of={TableStories} />

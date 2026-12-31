@@ -57,6 +57,7 @@ import {
   activeMetric,
   matchesConditions,
   activeConditions,
+  filtersKey,
   matchesFilters,
   metricConditions,
   newCondition,
@@ -81,6 +82,7 @@ import {
   type MenuState,
   type RecordingKind,
 } from './table/respondentsTable'
+import { inHeldOrder, useHeldOrder } from './table/heldOrder'
 
 /** True when a paste lands somewhere that should keep its normal paste behaviour. */
 function isEditableTarget(target: EventTarget | null) {
@@ -169,11 +171,28 @@ function RespondentsPage() {
   /** The view open when the page was left, or "All respondents" as the user last left it. */
   const [initialSetup] = useState(loadInitialSetup)
   const [filters, setFilters] = useState<Filters>({ query: '', conditions: initialSetup.state.conditions })
+  /**
+   * Rows edited since the filters or the search last changed. They stay in view even when the new value no
+   * longer matches, as in AG Grid and Excel: a row that leaves mid-edit takes the user's place with it.
+   */
+  const filterKey = filtersKey(filters)
+  const [kept, setKept] = useState<{ key: string; ids: ReadonlySet<string> }>({ key: filterKey, ids: new Set() })
+  if (kept.key !== filterKey) setKept({ key: filterKey, ids: new Set() })
+  const tableFilters = useMemo(() => ({ ...filters, kept: kept.ids }), [filters, kept])
+  /** Changes respondents, keeping the ones in view where they are (see `kept` and heldOrder.ts). */
+  const editRespondents = (ids: readonly string[], change: (r: Respondent) => Partial<Respondent>) => {
+    const edited = new Set(ids)
+    const inView = data.filter((r) => edited.has(r.id) && matchesFilters(r, filters)).map((r) => r.id)
+    if (inView.length) setKept((k) => ({ ...k, ids: new Set([...k.ids, ...inView]) }))
+    holdOrder(order)
+    setData((prev) => prev.map((r) => (edited.has(r.id) ? { ...r, ...change(r) } : r)))
+  }
   /** The table is scrolled away from its top, so the metric strip condenses. */
   const [tableScrolled, setTableScrolled] = useState(false)
   // Filters, sorting, visible columns, order and pinning make up a view (see views/views.ts);
   // column widths are remembered on their own and never need a Save.
   const [sorting, setSorting] = useState<SortingState>(initialSetup.state.sorting)
+  const [heldOrder, holdOrder] = useHeldOrder(JSON.stringify([filterKey, sorting]))
   const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>(initialSetup.state.columnVisibility)
   const [columnSizing, setColumnSizing] = useState<ColumnSizingState>(loadColumnSizing)
   /** Respondent is always pinned first; people can pin more columns after it from the column menu. */
@@ -187,12 +206,9 @@ function RespondentsPage() {
    * in the session is taken out of it; otherwise it replaces the session of everyone picked.
    */
   const pickInterview = (ids: string[], session: InterviewSession) => {
-    const picked = new Set(ids)
     const single = ids.length === 1 ? data.find((r) => r.id === ids[0]) : undefined
     const remove = !!single?.interviews?.includes(session.id)
-    setData((prev) =>
-      prev.map((r) => (picked.has(r.id) ? { ...r, interviews: remove ? [] : [session.id] } : r)),
-    )
+    editRespondents(ids, () => ({ interviews: remove ? [] : [session.id] }))
     const who = single?.name ?? `${ids.length} respondents`
     notify(remove ? `${who} removed from ${session.name}` : `${who} added to ${session.name}`)
   }
@@ -370,7 +386,7 @@ function RespondentsPage() {
     data,
     getRowId: (r) => r.id,
     state: {
-      globalFilter: filters,
+      globalFilter: tableFilters,
       // A sort by a segment column waits until the segment columns are back.
       sorting: noSegments ? sorting.filter((s) => !isSegmentColumn(s.id)) : sorting,
       columnVisibility,
@@ -417,12 +433,13 @@ function RespondentsPage() {
           onEdit: () => (open ? closeFilterPop() : openFilters(condition.prop, anchor)),
         }
       },
-      onUpdate: (id, patch) => setData((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r))),
+      onUpdate: (id, patch) => editRespondents([id], () => patch),
       onPlay: (id, kind) => {
         setMenu(null)
         setPlaying({ id, kind })
       },
       emailTaken: (email, exceptId) => (emailOwners.get(email.trim().toLowerCase()) ?? []).some((id) => id !== exceptId),
+      heldOrder,
       trailingIds: trailing,
       onAddRespondent: (draft) => {
         const [added] = createRespondents([draft], data)
@@ -610,7 +627,7 @@ function RespondentsPage() {
   const panelWidth = toolOpen ? clampFilterWidth(filterWidth, taken) : clampDetailWidth(detailWidth, taken)
 
   // Previous / next follow the table's current order (sorting and filters).
-  const order = withTrailing(table.getRowModel().rows, trailing).map((row) => row.id)
+  const order = withTrailing(inHeldOrder(table.getRowModel().rows, heldOrder), trailing).map((row) => row.id)
   const at = selectedId ? order.indexOf(selectedId) : -1
   const prevId = at > 0 ? order[at - 1] : null
   const nextId = at >= 0 && at < order.length - 1 ? order[at + 1] : null
@@ -1045,7 +1062,7 @@ function RespondentsPage() {
               onToggleExpand={() => setDetailExpanded(!detailExpanded)}
               onClose={closeDetail}
               onRemove={() => askRemove([selected.id])}
-              onUpdate={(patch) => setData((prev) => prev.map((r) => (r.id === selected.id ? { ...r, ...patch } : r)))}
+              onUpdate={(patch) => editRespondents([selected.id], () => patch)}
             />
           )}
         </div>

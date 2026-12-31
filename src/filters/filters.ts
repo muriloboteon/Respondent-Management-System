@@ -147,6 +147,11 @@ export function matchesFilters(r: Respondent, f: Filters): boolean {
   return matchesConditions(r, f.conditions)
 }
 
+/** What the filters and search look for, to tell when they really change: a filter still without a value doesn't count. */
+export function filtersKey(f: Filters): string {
+  return JSON.stringify([searchTerms(f.query), activeConditions(f.conditions)])
+}
+
 /* ---------- Labels (chips) ---------- */
 
 export interface ChipSummary {

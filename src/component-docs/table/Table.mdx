@@ -1,0 +1,205 @@
+import { Meta, Canvas } from '@storybook/addon-docs/blocks'
+import * as TableStories from './Table.stories'
+
+<Meta of={TableStories} />
+
+# Table
+
+Rows of respondents that people read, sort and edit in place, as in a spreadsheet.
+
+<Canvas of={TableStories.Default} />
+
+To see the font, colors and spacing of any part, turn on **Inspect** in the toolbar and point at it.
+
+To build it, see the sizes, colors, columns and rules in [Specs](?path=/docs/components-table--specs).
+
+## When to use
+
+- To compare many records across the same columns.
+- To correct or fill in values one after another, without opening each record.
+
+## When not to use
+
+- **To only read a few columns.** Use the design system `Table`.
+- **To edit one record in depth.** Use a form.
+- **To choose from a short list.** Use a select or a list.
+
+## Do
+
+- Let one click select a cell, and a second step (Enter, typing or a double-click) edit it. The name is the exception: only "Rename" in its ⋮ menu edits it.
+- Save on Enter and select the cell below, so a whole column can be filled in without the mouse.
+- Keep a cell open when its value is invalid, and say how to fix it.
+- Keep the column names and the respondent in view while the table scrolls.
+- Scroll one row at a time when the keyboard goes past the last visible row.
+- Give every mouse action a keyboard way that people can find.
+
+## Don't
+
+- Don't save an invalid value.
+- Don't move or hide a row because of an edit. Wait until the sort, the filters or the search change.
+- Don't leave a blank where a value can't be shown. Write "Not shared" or "Hidden". A blank looks like something to fill in.
+- Don't make every cell a Tab stop. Tab enters the table once, and the arrows move inside it.
+- Don't make a shortcut the only way to open a menu.
+- Don't let pinned columns take more than half of the table.
+
+## Parts
+
+| Part | What it does | Role |
+|---|---|---|
+| Table | Holds everything | `grid` |
+| Column header | Names the column and sorts it. Its ⋮ menu filters, pins, moves and hides it | `columnheader`, with `aria-sort` |
+| Row number | Shows the row's position | `gridcell` |
+| Respondent | Names the row. Always first and always in view. Its ⋮ menu has the row's actions | `rowheader` |
+| Cell | Shows one value | `gridcell` |
+| Entry row | The blank last row. Typing in it adds a respondent | `row` |
+| Add column | The + after the last header. Left out in view only | `columnheader`, with a button |
+
+## Column header
+
+These are still pictures, to compare. To try them, use the examples below.
+
+### Types
+
+What a header always shows. It depends on the column and doesn't change with use.
+
+<Canvas of={TableStories.HeaderTypes} />
+
+| Type | When | How it looks |
+|---|---|---|
+| Text | Most columns | The column's name. A long name ends in "…", and the tooltip has all of it |
+| Icon | Narrow columns that show an icon or one short word: Async activities, Tech check, Consent form, Repeat Respondent and Favorite | An icon in the center, with the name in a tooltip |
+| PII | The column has data that identifies a person (personally identifiable information): Email, Phone and the columns the team marks | "PII" in gray at the right end. It moves left to make room for the ⋮ button |
+| Add column | After the last column. Not in view only | A + in the center |
+
+The headers of the row numbers and of Respondent have no ⋮ menu. The first one is blank.
+
+### States
+
+A header can be in more than one at a time, such as sorted and pinned.
+
+<Canvas of={TableStories.HeaderStates} />
+
+| State | When | How it looks |
+|---|---|---|
+| Default | Nothing is happening to it | The name |
+| Hover | The mouse is over it | The ⋮ button, a gray arrow that previews the sort, and a short line on the right edge, to resize. A tooltip says what kind of column it is |
+| Selected | The keyboard reaches it. A click sorts, and shows no ring | A purple ring, with the arrow and the ⋮ button |
+| Menu open | After a click on the ⋮ button | The button stays, with a darker background |
+| Sorted | The rows follow this column | A dark arrow next to the name: up for ascending, down for descending |
+| Filtered | A filter uses this column | A purple filter icon next to the name |
+| Pinned | The column stays in view while the table scrolls | A purple pin before the name |
+| Resizing | The right edge is being dragged | A purple line as tall as the header |
+| Moving | The header is being dragged | The header fades. A purple line shows the side it is going to, and a label follows the pointer |
+
+## Cell and row states
+
+These are still pictures too.
+
+### Cell
+
+<Canvas of={TableStories.CellStates} />
+
+| State | When | How it looks |
+|---|---|---|
+| Default | Nothing is happening to it | The value |
+| Empty | No value yet, and someone can add one | Blank |
+| Hover | The mouse is over it | The whole row changes color, and the cell shows a pencil, or a caret when it opens a menu |
+| Selected | After a click, or when the arrows reach it | A purple ring and the pencil or caret |
+| Editing | After Enter, typing or a double-click, in a cell with text | A white field that fills the cell, with a purple ring and a shadow |
+| Options open | After Enter, typing or a double-click, in a cell with a list | White, with a purple ring and a shadow, and the menu under it |
+| Error | The value can't be saved | The ring turns red, with the message under the cell |
+| View only | The person can't edit | The value, with no pencil or caret, even when selected |
+| Not available | The value can't be shown | "Not shared" or "Hidden", in gray |
+
+### Row
+
+<Canvas of={TableStories.RowStates} />
+
+| State | When | How it looks | Color token |
+|---|---|---|---|
+| Default | Nothing is happening to it | Plain background | `table-row` |
+| Hover | The mouse is over any of its cells | A stronger color, and the ⋮ button. It wins over Selected | `table-row-hover` |
+| Menu open | After a click on its ⋮ button | The button stays, with a darker background. The row is a stronger color only while the mouse is over it | `table-row` |
+| Selected | Its checkbox is checked. Not in the first release | A light color, a line on the left edge, and the checkbox in place of the number | `table-row-selected` |
+
+## Examples
+
+In the ⋮ menus, "Filter…" and "Manage columns" open other parts of the product, so here they do nothing. To try pasting, copy a few names from a spreadsheet, click the + in the last row and paste.
+
+### Editing a text cell
+
+Click an email and press Enter. Change it, then press Enter to save or Escape to cancel.
+
+<Canvas of={TableStories.EditingTextCell} />
+
+### Cell with an error
+
+Click an email, type "ana" and press Enter. The cell stays open and the message says how to fix it. Clicking elsewhere brings the old value back.
+
+<Canvas of={TableStories.CellWithError} />
+
+### Cell with an options menu
+
+Click a role and press Enter. Long lists, such as Timezone, open with a search.
+
+<Canvas of={TableStories.CellWithOptionsMenu} />
+
+### Sorted column
+
+Click a header to sort: ascending, descending, then no sort. The arrow shows the direction.
+
+<Canvas of={TableStories.SortedColumn} />
+
+### Filtered column
+
+A filter icon stays next to the column's name while the column is filtered. Hover over it to read the filter. In the product, clicking it opens the filter.
+
+<Canvas of={TableStories.FilteredColumn} />
+
+### Pinned columns
+
+Scroll sideways: ID stays in view next to the respondent, and a pin marks it. Pin and unpin columns in the ⋮ menu.
+
+<Canvas of={TableStories.PinnedColumns} />
+
+### Loading
+
+Gray bars take the place of the values. The header is already there.
+
+<Canvas of={TableStories.Loading} />
+
+### No results
+
+No row matches the search or the filters. The message says what to do next.
+
+<Canvas of={TableStories.NoResults} />
+
+### View only
+
+Every value can still be reached and read. Nothing opens for editing.
+
+<Canvas of={TableStories.ViewOnly} />
+
+## Keyboard
+
+| Where | Key | Result |
+|---|---|---|
+| Page | Tab | Enters the table, on the last cell used |
+| Any cell | ↑ ↓ ← → | Moves one cell. The row number is a cell too |
+| Any cell | Home / End | The row's number, or its last cell |
+| Any cell | Ctrl+Home / Ctrl+End | The first row's number, or the last cell of the entry row |
+| First row | ↑ | Goes to the headers |
+| Editable cell | Enter or F2 | Starts editing |
+| Editable cell | A letter or number | Starts editing. In text cells it replaces the value |
+| Editable cell | Backspace or Delete | Starts editing with an empty field. In option cells, opens the menu on "Not set", when it has one |
+| Editing text | Enter | Saves and selects the cell below |
+| Editing text | Tab / Shift+Tab | Saves and selects the next or previous cell |
+| Editing text | Escape | Cancels |
+| Options menu | ↑ ↓, then Enter | Picks an option |
+| Options menu | Escape or Tab | Closes it and goes back to the cell |
+| Respondent | Enter | Opens the ⋮ menu. "Rename" edits the name |
+| Favorite, Async activities, Tech check | Enter or Space | Presses the star or the icon |
+| Tags that don't fit | Space | Shows all of them |
+| Column header | Enter | Sorts |
+| Column header | Tab, then Enter | Goes to the ⋮ button and opens its menu |
+| Column header | Alt+← / Alt+→ | Makes the column narrower or wider. With Shift, in bigger steps |

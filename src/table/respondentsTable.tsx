@@ -100,6 +100,8 @@ export interface RespondentTableMeta {
   onPlay: (id: string, kind: RecordingKind) => void
   /** Another respondent (not `exceptId`) already has this email, compared ignoring case and spaces. */
   emailTaken: (email: string, exceptId?: string) => boolean
+  /** The order the rows keep since the first edit (see heldOrder.ts); null when they follow the sort. */
+  heldOrder?: readonly string[] | null
   /** Respondents added since the sort last changed: they stay at the end, above the entry row. */
   trailingIds: readonly string[]
   /** Adds a respondent typed in the entry row; returns its row id. */
@@ -191,9 +193,12 @@ function bySegment(def: SegmentDef): SortFn<typeof features, Respondent> {
     })
 }
 
+/** The page's filters, plus the ids of the edited rows that stay in view until the filters or the search change. */
+export type TableFilters = Filters & { kept: ReadonlySet<string> }
+
 /** Global filter: every structured filter plus the multi-term search. */
-export function respondentFilter(row: RespondentRow, _columnId: string, filters: Filters) {
-  return matchesFilters(row.original, filters)
+export function respondentFilter(row: RespondentRow, _columnId: string, filters: TableFilters) {
+  return filters.kept.has(row.id) || matchesFilters(row.original, filters)
 }
 
 /* ---------- Cells ---------- */

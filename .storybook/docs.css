@@ -1,0 +1,35 @@
+/* Reading styles for the documentation pages. The three classes only outweigh Storybook's own styles;
+   `:not(.sb-unstyled *)` leaves the examples and Storybook's controls as they are. No colors here:
+   Storybook sets them, for a light or a dark page. */
+
+/* Titles: the design system's heading font, with more room above a section than below its title */
+.sbdocs.sbdocs-wrapper .sbdocs-content :where(h1, h2, h3):not(.sb-unstyled *) {
+  font-family: var(--sys-font-family-display); font-weight: 600; letter-spacing: -0.01em;
+}
+.sbdocs.sbdocs-wrapper .sbdocs-content h1:not(.sb-unstyled *) { margin: 0 0 12px; font-size: 40px; line-height: 48px; }
+.sbdocs.sbdocs-wrapper .sbdocs-content h2:not(.sb-unstyled *) { margin: 64px 0 16px; padding: 0; border: 0; font-size: 28px; line-height: 36px; }
+.sbdocs.sbdocs-wrapper .sbdocs-content h3:not(.sb-unstyled *) { margin: 48px 0 8px; font-size: 20px; line-height: 28px; }
+/* A title right under another one stays close to it */
+.sbdocs.sbdocs-wrapper .sbdocs-content h2:not(.sb-unstyled *) + h3 { margin-top: 24px; }
+
+/* Text: the product's font, 16px, in lines short enough to follow */
+.sbdocs.sbdocs-wrapper .sbdocs-content :where(p, li, a, table):not(.sb-unstyled *) { font-family: var(--sys-font-family-sans); }
+.sbdocs.sbdocs-wrapper .sbdocs-content :where(p, ul, ol):not(.sb-unstyled *) { max-width: 68ch; margin: 0 0 16px; }
+.sbdocs.sbdocs-wrapper .sbdocs-content :where(p, li):not(.sb-unstyled *) { font-size: 16px; line-height: 26px; }
+.sbdocs.sbdocs-wrapper .sbdocs-content :where(ul, ol):not(.sb-unstyled *) { padding-left: 24px; }
+.sbdocs.sbdocs-wrapper .sbdocs-content li:not(.sb-unstyled *) + li { margin-top: 10px; }
+/* The sentence under the page's title */
+.sbdocs.sbdocs-wrapper .sbdocs-content h1:not(.sb-unstyled *) + p { margin-bottom: 32px; font-size: 18px; line-height: 28px; }
+
+/* Tables: lines between rows only, and room around the text */
+.sbdocs.sbdocs-wrapper .sbdocs-content table:not(.sb-unstyled *) { width: 100%; margin: 24px 0 32px; font-size: 14px; line-height: 22px; }
+.sbdocs.sbdocs-wrapper .sbdocs-content tr:not(.sb-unstyled *) { border: 0; background: none; }
+.sbdocs.sbdocs-wrapper .sbdocs-content :where(th, td):not(.sb-unstyled *) {
+  padding: 12px 16px 12px 0; border-width: 0 0 1px; text-align: left; vertical-align: top;
+}
+.sbdocs.sbdocs-wrapper .sbdocs-content th:not(.sb-unstyled *) { padding-block: 8px; font-size: 13px; line-height: 20px; font-weight: 600; }
+/* What each row is about */
+.sbdocs.sbdocs-wrapper .sbdocs-content td:first-child:not(.sb-unstyled *) { min-width: 120px; font-weight: 500; }
+
+/* Examples */
+.sbdocs.sbdocs-wrapper .sbdocs-content .sbdocs-preview { margin: 24px 0 32px; }

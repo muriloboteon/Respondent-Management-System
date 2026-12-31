@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent,
 import type { Respondent } from '@data/respondents'
 import type { OrderColumn } from '../table/columnOrder'
 import { FEATURES } from '../features'
+import { inHeldOrder } from '../table/heldOrder'
 import { withTrailing, type ColumnFilterMark, type features } from '../table/respondentsTable'
 import { Checkbox } from './Checkbox'
 import { CellsReadOnly } from './EditableCell'
@@ -544,7 +545,7 @@ export function RespondentsTable({
     '--body-cols': bodyCols,
     minWidth: `${table.getTotalSize() + numberWidth + addWidth}px`,
   } as CSSProperties
-  const rows = loading ? [] : withTrailing(table.getRowModel().rows, meta.trailingIds)
+  const rows = loading ? [] : withTrailing(inHeldOrder(table.getRowModel().rows, meta.heldOrder), meta.trailingIds)
   const fitRows = bodyHeight ? Math.max(1, Math.ceil(bodyHeight / SKELETON_ROW_H)) : SKELETON_ROWS_FALLBACK
   const skeletonRows = loadingCount === undefined ? fitRows : Math.max(1, Math.min(loadingCount, fitRows))
   const emptyOverlay = !loading && rows.length === 0 && emptyState ? emptyState : null

@@ -1,0 +1,41 @@
+.states { display: grid; gap: var(--sp-6); padding: var(--sp-4); background: var(--surface-background); }
+.states-cells { grid-template-columns: repeat(auto-fill, 240px); align-items: start; }
+.state { margin: 0; min-width: 0; }
+.state > figcaption { margin-bottom: var(--sp-2); font-size: var(--fs-xs); line-height: 16px; font-weight: 500; color: var(--foreground-secondary-muted); }
+
+/* One cell or one row, cut out of the table: the frame closes the sides that have no line of their own */
+.state .tbl { width: max-content; border: solid var(--foreground-border); border-width: 1px 0 0 1px; }
+.state .tbl .tbody::after { content: none; }
+.state .td { min-height: calc(32px + 2 * var(--sp-2)); }
+.state-cell { --grid-cols: 239px; }
+.state-row { --grid-cols: 48px 220px 240px; }
+
+/* In the table, the line and the label that follow the pointer are placed on the page: here, on the header */
+.state-header { position: relative; }
+.state-header .col-drop-line { position: absolute; display: block; top: 0; bottom: 0; right: -1px; }
+.state-header .col-drag-ghost { position: absolute; top: 26px; left: 96px; }
+
+/* Under its cell, as in the table, but in the flow of the page */
+.state .cell-hint { position: static; width: max-content; max-width: 240px; margin-top: var(--sp-1); }
+
+/* The looks that app.css gives on :hover and on :focus-within. Keep them the same. */
+.th.is-shown-hover .th-sort-icon { width: auto; opacity: 1; }
+.th.is-shown-hover .th-menu { width: 28px; opacity: 1; }
+.th.is-shown-hover .resize-handle:not(.is-resizing)::after { background: var(--foreground-input-muted); }
+.thead .th.is-shown-selected { outline: 2px solid var(--cell-ring); outline-offset: -1px; }
+.tbody .tr.is-shown-hover { --row-bg: var(--sys-color-table-row-hover); }
+.tbody .tr.is-shown-hover .row-head { background: var(--row-bg); }
+.is-shown-hover .row-menu, .is-shown-hover .cell-edit-trail, .is-shown-selected .cell-edit-trail { opacity: 1; }
+.tbody .td.is-shown-selected { outline: 2px solid var(--cell-ring); outline-offset: -1px; border-right-color: transparent; z-index: 1; }
+
+/* While measuring, the mouse is over the pictures: it mustn't turn one state into another */
+.state .tbody .tr:hover:not(.is-shown-hover, .is-picked) { --row-bg: var(--sys-color-table-row); }
+.state .tbody .tr.is-picked:hover { --row-bg: var(--sys-color-table-row-selected); }
+.state .tbody .tr:hover:not(.is-shown-hover, .is-picked) .row-head { background: var(--background-secondary); }
+.state .tr:hover:not(.is-shown-hover, .is-picked) .row-menu:not([aria-expanded="true"]) { opacity: 0; }
+.state .tr:not(.is-shown-hover) > .td:hover:not(.is-shown-selected) > .cell-edit:not([data-open]) > .cell-edit-trail { opacity: 0; }
+.state .th:hover:not(.is-shown-hover) .th-menu:not([aria-expanded="true"]) { width: 0; opacity: 0; }
+.state .th:hover:not(.is-shown-hover) .resize-handle::after { background: transparent; }
+.state .th.is-shown-hover .resize-handle:hover:not(.is-resizing)::after { top: 25%; bottom: 25%; background: var(--foreground-input-muted); }
+.state .icon-btn:hover:not([aria-expanded="true"], .th-filter) { background: transparent; color: var(--foreground-secondary-muted); }
+.state .th .th-filter:hover { background: var(--orchid-200); color: var(--orchid-700); }
