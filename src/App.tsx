@@ -70,6 +70,7 @@ import { MetricStrip } from './components/MetricStrip'
 import { FEATURES } from './features'
 import { useStoredState } from './hooks/useStoredState'
 import { moveColumn, shownNeighbour } from './table/columnOrder'
+import { withScreenerAnswers } from './table/screener'
 import { DEFAULT_COLUMN_SIZING, isDefaultColumnSizing, loadColumnSizing, saveColumnSizing } from './table/columnSizingStorage'
 import { withFilteredWidths } from './table/filteredWidths'
 import {
@@ -151,7 +152,7 @@ function RespondentsPage() {
   const hasBulkActions = inRelease('bulkActions', release)
   const hasSavedViews = inRelease('savedViews', release)
   const hasExport = inRelease('exportCsv', release)
-  const [data, setData] = useState<Respondent[]>(respondents)
+  const [data, setData] = useState<Respondent[]>(() => respondents.map(withScreenerAnswers))
   /** Clipboard text for the paste dialog: null when closed, '' when opened from the button. */
   const [pasteText, setPasteText] = useState<string | null>(null)
   const [lastAdded, setLastAdded] = useState<{ ids: string[]; hidden: number } | null>(null)

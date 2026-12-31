@@ -9,7 +9,7 @@ import {
   limitPII,
   respondentConsentForms,
   respondentInterviews,
-  screenerName,
+  screenerNames,
   selfCaptures,
   sourceLabel,
   type Respondent,
@@ -31,7 +31,7 @@ interface Props {
   onOpenTechCheck: () => void
 }
 
-/** One value is plain text; tags are for lists of values and for statuses, so colour keeps its meaning. */
+/** Screeners and segments are tags, as in the table, and so are statuses; any other value is plain text. */
 const text = (value: string) => <span className="pf-text">{value}</span>
 const tags = (values: readonly string[]) => <span className="pf-tags">{values.map((v) => <Tag key={v}>{v}</Tag>)}</span>
 
@@ -55,7 +55,7 @@ function InterviewResults({ interview: i, onOpenTechCheck }: { interview: Respon
       <PanelRow label="Tech check">
         <PanelValue>
           <StatusTag status={i.tech} />
-          {i.tech === 'Completed' && <button type="button" className="pf-open" aria-label="View tech check" onClick={onOpenTechCheck}>View</button>}
+          {i.tech === 'Completed' && <button type="button" className="pf-open" aria-label={`View tech check, ${i.name}`} onClick={onOpenTechCheck}>View</button>}
         </PanelValue>
       </PanelRow>
     </>
@@ -63,7 +63,7 @@ function InterviewResults({ interview: i, onOpenTechCheck }: { interview: Respon
 }
 
 /**
- * The Details tab: everything about a respondent, each name above its value. What the table edits is
+ * The panel's content: everything about a respondent, each name above its value. What the table edits is
  * edited here too, in the same way; the rest is plain text in both.
  */
 export function RespondentFields({ r, readOnly, onUpdate, emailTaken, onOpenTechCheck }: Props) {
@@ -71,13 +71,14 @@ export function RespondentFields({ r, readOnly, onUpdate, emailTaken, onOpenTech
   const contactLocked = !canEditContact(r)
   const lockedText = r.src === 'rio' ? 'Not shared' : 'Hidden'
   const lockedNote = r.src === 'rio' ? 'Respondent.io shares no contact info for this recruit.' : 'Limit Access to PII is on for your role.'
-  const screener = screenerName(r)
+  const screeners = screenerNames(r)
   const result = qualification(r)
   const tz = r.timezone ? timezoneInfo(r.timezone) : undefined
   const session = interviewSessions(r)[0]
   const all = respondentInterviews(r)
   const upcoming = all.find((i) => i.status === 'Scheduled')
   const past = all.filter((i) => i.status === 'Completed')
+  const interviewLabel = past.length ? 'Next interview' : 'Interview'
   const activities = selfCaptures(r)
   const consentForms = respondentConsentForms(r)
 
@@ -86,12 +87,12 @@ export function RespondentFields({ r, readOnly, onUpdate, emailTaken, onOpenTech
       <Group title="Contact">
         <dl>
           <PanelRow label="Email">
-            {contactLocked ? <PanelValue muted title={lockedNote}>{lockedText}</PanelValue> : (
+            {contactLocked ? <PanelValue title={lockedNote}>{lockedText}</PanelValue> : (
               <PanelText label="Email" value={r.email ?? ''} rule={emailRule(emailTaken)} readOnly={readOnly} onCommit={(v) => onUpdate({ email: v || undefined })} />
             )}
           </PanelRow>
           <PanelRow label="Phone">
-            {contactLocked ? <PanelValue muted title={lockedNote}>{lockedText}</PanelValue> : (
+            {contactLocked ? <PanelValue title={lockedNote}>{lockedText}</PanelValue> : (
               <PanelText label="Phone" value={r.phone ?? ''} rule={PHONE_RULE} readOnly={readOnly} onCommit={(v) => onUpdate({ phone: v || undefined })} />
             )}
           </PanelRow>
@@ -120,13 +121,13 @@ export function RespondentFields({ r, readOnly, onUpdate, emailTaken, onOpenTech
             <PanelOptions
               label="Screener"
               anchorKey="panel:screener"
-              value={screener ? [screener] : []}
+              value={screeners}
               options={SCREENER_NAMES}
-              emptyLabel="Not set"
+              multi
               readOnly={readOnly}
-              onCommit={([v]) => onUpdate({ screener: v || undefined })}
+              onCommit={(next) => onUpdate({ screeners: next })}
             >
-              {screener && text(screener)}
+              {tags(screeners)}
             </PanelOptions>
           </PanelRow>
           <PanelRow label="Qualification">
@@ -162,7 +163,7 @@ export function RespondentFields({ r, readOnly, onUpdate, emailTaken, onOpenTech
                   readOnly={readOnly}
                   onCommit={(next) => onUpdate({ segments: { ...r.segments, [s.key]: next.filter(Boolean) } })}
                 >
-                  {s.multi ? tags(values) : text(values.join(', '))}
+                  {tags(values)}
                 </PanelOptions>
               </PanelRow>
             )
@@ -175,11 +176,12 @@ export function RespondentFields({ r, readOnly, onUpdate, emailTaken, onOpenTech
           <dl>
             {customColumns.map((c) => (
               <PanelRow key={c.id} label={c.label}>
-                {c.pii && limitPII ? <PanelValue muted>Hidden</PanelValue> : (
+                {c.pii && limitPII ? <PanelValue>Hidden</PanelValue> : (
                   <PanelText
                     label={c.label}
                     value={r.custom?.[c.id] ?? ''}
                     rule={{ label: c.label, max: CUSTOM_VALUE_MAX }}
+                    wraps
                     readOnly={readOnly}
                     onCommit={(v) => onUpdate({ custom: { ...r.custom, [c.id]: v } })}
                   />
@@ -192,9 +194,9 @@ export function RespondentFields({ r, readOnly, onUpdate, emailTaken, onOpenTech
 
       <Group title="Interviews">
         <dl>
-          <PanelRow label={past.length ? 'Next interview' : 'Interview'}>
+          <PanelRow label={interviewLabel}>
             <PanelOptions
-              label="Interview"
+              label={interviewLabel}
               anchorKey="panel:interview"
               value={session ? [session.name] : []}
               options={INTERVIEW_SESSIONS.map((s) => s.name)}

@@ -1,5 +1,5 @@
 import type { Respondent } from '@data/respondents'
-import { screenerResponse } from './screener'
+import { passedScreener } from './screener'
 
 export const QUALIFICATIONS = ['Qualified', 'Disqualified'] as const
 export type Qualification = (typeof QUALIFICATIONS)[number]
@@ -18,7 +18,7 @@ declare module '@data/respondents' {
 
 /** The result of the sample screener (see screener.ts), before anyone changes it by hand. */
 function screenerQualification(r: Respondent): Qualification {
-  return screenerResponse(r).qualified ? 'Qualified' : 'Disqualified'
+  return passedScreener(r) ? 'Qualified' : 'Disqualified'
 }
 
 /** Whether the respondent passed the screener, or the status someone set by hand. Blank for rows added in the table. */

@@ -42,8 +42,8 @@ export interface Respondent {
   custom?: Record<string, string>
   /** IANA ID, e.g. "America/New_York" (see data/timezones). Unset when unknown. */
   timezone?: string
-  /** Name of the screener the respondent came through (see SCREENER_NAMES). Unset when none. */
-  screener?: string
+  /** Names of the screeners the respondent took (see SCREENER_NAMES), one or more; missing or empty when none. */
+  screeners?: string[]
   /** ID of the live interview session the respondent is assigned to (see INTERVIEW_SESSIONS), one at most; missing or empty when none. */
   interviews?: number[]
   /** Role in the live interview; can be set before a session is assigned. */
@@ -359,24 +359,34 @@ function sampleTimezone(r: RawRespondent): string | undefined {
 /* ---------- Screeners (names only for now) ---------- */
 
 /** The project's Respondent.io screener: at most one per project. */
-const RIO_SCREENER = 'Respondent.io screener'
+export const RIO_SCREENER = 'Respondent.io'
 /** Screeners run elsewhere, whose responses were uploaded to the project. */
 const UPLOADED_SCREENERS = ['Craft beer fans', 'UK pub-goers'] as const
+
+/** Who took an uploaded screener as well. */
+const OTHER_SCREENERS: Record<string, string[]> = {
+  r2: ['UK pub-goers'],
+  r6: ['Craft beer fans', 'UK pub-goers'],
+  r8: ['Craft beer fans'],
+  r11: ['UK pub-goers'],
+  r13: ['Craft beer fans'],
+  r17: ['UK pub-goers'],
+}
 
 /** Every screener in the project, in the order the cell menu and the filter list them. */
 export const SCREENER_NAMES: readonly string[] = [RIO_SCREENER, ...UPLOADED_SCREENERS]
 
 /**
- * Sample screener: for now every respondent came through the same one, the Respondent.io screener;
- * the others are only there to pick in the cell. Rows added in the table have none.
+ * Sample screeners: every respondent took the Respondent.io one, and a few took others too (see
+ * OTHER_SCREENERS). Rows added in the table have none.
  */
-function sampleScreener(r: RawRespondent): string | undefined {
-  return r.noScreener ? undefined : RIO_SCREENER
+export function sampleScreeners(r: Pick<Respondent, 'id' | 'noScreener'>): string[] {
+  return r.noScreener ? [] : [RIO_SCREENER, ...(OTHER_SCREENERS[r.id] ?? [])]
 }
 
 export const respondents: Respondent[] = raw.map((r, i) =>
   enrichRespondent(
-    { ...r, segments: { ...sampleSegments(r.pid), ...r.segments }, timezone: r.timezone ?? sampleTimezone(r), screener: r.screener ?? sampleScreener(r) },
+    { ...r, segments: { ...sampleSegments(r.pid), ...r.segments }, timezone: r.timezone ?? sampleTimezone(r), screeners: r.screeners ?? sampleScreeners(r) },
     i,
   ),
 )
@@ -403,9 +413,9 @@ export function sourceLabel(r: Respondent): string {
   return SOURCE_LABELS[r.src]
 }
 
-/** The screener the respondent came through, or undefined when none is set. */
-export function screenerName(r: Respondent): string | undefined {
-  return r.screener
+/** The screeners the respondent took; empty when none is set. */
+export function screenerNames(r: Respondent): string[] {
+  return r.screeners ?? []
 }
 
 /** "America/New_York · UTC-5", or null when the timezone is unknown. */

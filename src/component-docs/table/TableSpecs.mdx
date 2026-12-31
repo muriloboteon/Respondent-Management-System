@@ -135,7 +135,7 @@ In this order. A new table shows all of them, sorted by Respondent, A to Z.
 |---|---|---|---|---|
 | Respondent | 220 | Name and ⋮ button | "Rename" in the ⋮ menu | A to Z |
 | ID | 100 | Number | Not edited | By number |
-| Screener | 200 | Tag | Menu | A to Z |
+| Screener | 200 | Tags, one for each screener the respondent took | Menu | A to Z |
 | Qualification | 150 | Tag: green for Qualified, red for Disqualified | Menu, without "Not set" | A to Z |
 | Interviews | 220 | Tag | Menu. Each option has its date and ID on a second line | A to Z |
 | Role | 120 | Tag: Main or Backup | Menu | A to Z |
@@ -152,7 +152,7 @@ In this order. A new table shows all of them, sorted by Respondent, A to Z.
 | Segments, one column each | 130 to 300, set for each segment | Tags | Menu, with search past 8 options | In the order of the segment's options |
 
 - **Icon headers.** Async activities, Tech check, Consent form, Repeat Respondent and Favorite show an icon in the header. The name is in its tooltip.
-- **Columns added by the team.** They come after the segments, 180px wide. They hold text, edited in a text field, and sort A to Z. They can be marked as PII.
+- **Columns added by the team.** They come after the segments, 180px wide. They hold text, edited in a text field, and sort A to Z. They can be marked as PII. Each question of a screener is also one of these columns, with the question as its name. Nothing marks it as a screener question.
 - **Where the options come from.** Screener, Interviews and segments list what the project has. Timezone lists the IANA time zones. Only Qualification and Role have a fixed list.
 - **Interviews.** A respondent is in one interview at most. The tag shows its name.
 - **Width limits.** 90 to 600px. Respondent goes from 160 to 560px.
@@ -182,7 +182,7 @@ In this order. A new table shows all of them, sorted by Respondent, A to Z.
 - **Which option is highlighted.** The current one when it opens with the keyboard, and none when it opens with the mouse.
 - **Search.** At the top of the menu, 40px tall, with no box and a line under it, like the search in the Filters menu. Typing on the cell goes into the search. With no match: "No results found", centered.
 - **Order of the options.** The project's own order. Timezone goes from A to Z.
-- **Several values.** Only in segments that take more than one. The menu has a design system `Checkbox` at the left of each option. Each one saves, and the menu stays open.
+- **Several values.** Only in Screener and in segments that take more than one. The menu has a design system `Checkbox` at the left of each option. Each one saves, and the menu stays open.
 
 ## Behavior
 

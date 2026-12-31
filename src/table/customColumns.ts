@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from 'react'
+import { FIRST_SCREENER_COLUMN_IDS, SCREENER_COLUMNS } from './screener'
 
 /**
  * Columns people add to the table themselves (the "+" at the end of the header): a name and
  * whether it holds personal data (PII). Cells take free text.
+ * The sample screeners' questions are here too, one column each, added on the first visit.
  * The column menu edits (name and PII) or deletes them.
  * The list is kept in localStorage, so views, widths and filters that use these columns survive a reload.
  */
@@ -19,6 +21,8 @@ export const CUSTOM_COLUMN_NAME_MAX = 1024
 export const CUSTOM_VALUE_MAX = 255
 
 const STORAGE_KEY = 'respondent-hub:drawer-2:custom-columns:v1'
+/** Ids of the sample screeners' columns already added, so one that is deleted stays deleted. */
+const SCREENER_ADDED_KEY = 'respondent-hub:drawer-2:screener-columns:v1'
 const ID_PREFIX = 'custom-'
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -39,6 +43,7 @@ function load(): CustomColumnDef[] {
 
 let current: CustomColumnDef[] = load()
 const listeners = new Set<() => void>()
+addScreenerColumns()
 
 function save() {
   try {
@@ -46,6 +51,25 @@ function save() {
   } catch {
     // Storage can be unavailable (private mode, blocked site data); the columns then last for the session only.
   }
+}
+
+function addScreenerColumns() {
+  let added: string[] = []
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(SCREENER_ADDED_KEY) ?? 'null')
+    // It was `true` while there was a single screener.
+    added = Array.isArray(stored) ? stored : stored === true ? FIRST_SCREENER_COLUMN_IDS : []
+    localStorage.setItem(SCREENER_ADDED_KEY, JSON.stringify(SCREENER_COLUMNS.map((c) => c.id)))
+  } catch {
+    // Without storage nothing is remembered, so they are added on every visit.
+  }
+  const names = current.map((c) => c.label)
+  const fresh = SCREENER_COLUMNS.filter((c) => !added.includes(c.id) && !isColumnNameTaken(c.label, names))
+  if (!fresh.length) return
+  // The screeners' columns first, in their order, then the ones people added.
+  const samples = SCREENER_COLUMNS.flatMap((c) => current.find((x) => x.id === c.id) ?? fresh.find((x) => x.id === c.id) ?? [])
+  current = [...samples, ...current.filter((c) => !samples.includes(c))]
+  save()
 }
 
 export const getCustomColumns = (): readonly CustomColumnDef[] => current

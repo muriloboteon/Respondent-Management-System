@@ -37,7 +37,7 @@ import {
   priorInterviewDate,
   selfCaptures,
   SCREENER_NAMES,
-  screenerName,
+  screenerNames,
   sourceLabel,
   type Respondent,
   type SegmentDef,
@@ -535,18 +535,17 @@ function RoleCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
   )
 }
 
-/** Screener: one of the project's screeners, picked in the cell like a single-value segment. */
+/** Screener: one or more of the project's screeners, picked in the cell like a segment that takes several values. */
 function ScreenerCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
-  const name = screenerName(r)
-  const values = name ? [name] : []
+  const values = screenerNames(r)
   return (
     <EditableOptions
       label={`Screener for ${r.name}`}
       anchorKey={`cell:${r.id}:screener`}
       value={values}
       options={SCREENER_NAMES}
-      emptyLabel="Not set"
-      onCommit={([v]) => meta.onUpdate(r.id, { screener: v || undefined })}
+      multi
+      onCommit={(next) => meta.onUpdate(r.id, { screeners: next })}
     >
       <SegmentCell values={values} />
     </EditableOptions>
@@ -607,8 +606,8 @@ export const columns = helper.columns([
     meta: { kind: 'int' },
     cell: ({ getValue }) => <TextCell value={getValue()} />,
   }),
-  // The screener the respondent came through: just its name, as a tag like segment values, picked in the cell. Blank for rows added in the table.
-  helper.accessor((r) => screenerName(r), {
+  // The screeners the respondent took: their names, as tags like segment values, picked in the cell. Blank for rows added in the table.
+  helper.accessor((r) => screenerNames(r).join(', ') || undefined, {
     id: 'screener',
     header: 'Screener',
     sortFn: byText,

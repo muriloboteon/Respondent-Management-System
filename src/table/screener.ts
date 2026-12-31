@@ -1,10 +1,11 @@
-import type { Respondent } from '@data/respondents'
+import { RIO_SCREENER, sampleScreeners, screenerNames, type Respondent } from '@data/respondents'
 
 /*
- * Sample screener for the project (a beer study), with each respondent's answers. Kept in this
- * variant rather than the shared sample data. Answers follow the respondent's segments where a
- * question asks the same thing (age, last time they drank beer, where they buy it); the rest are
- * drawn from a generator seeded by the respondent's ID, so they're the same on every load.
+ * Sample screener for the project (a beer study), with each respondent's answers. As in the product,
+ * each question is a custom column like any other (see customColumns): nothing says it came from a
+ * screener. Answers follow the respondent's segments where a question asks the same thing (age, last
+ * time they drank beer, where they buy it); the rest are drawn from a generator seeded by the
+ * respondent's ID, so they're the same on every load.
  */
 
 export type QuestionType = 'single' | 'multi' | 'open'
@@ -26,30 +27,31 @@ export const SCREENER_QUESTIONS: readonly ScreenerQuestion[] = [
   { id: 'describe', text: 'In a sentence or two, describe the last time you had a beer.', type: 'open' },
 ]
 
-export interface ScreenerAnswer {
-  question: ScreenerQuestion
-  /** One value for single and open questions, one or more for multi. */
-  values: string[]
-  /** Why this answer screened the respondent out; set only on the answer that ended the screener. */
-  screenedOut?: string
+/** The uploaded screeners' questions, with the answers to draw from. */
+const UPLOADED_QUESTIONS: Record<string, Array<{ id: string; text: string; answers: string[] }>> = {
+  'Craft beer fans': [
+    { id: 'styles', text: 'Which craft beer style do you like best?', answers: ['IPA', 'Pale ale', 'Stout', 'Sour'] },
+    { id: 'new-beers', text: 'How often do you try a beer you have never had before?', answers: ['Every week', 'Every month', 'A few times a year'] },
+  ],
+  'UK pub-goers': [
+    { id: 'pub-visits', text: 'How often do you go to a pub?', answers: ['Every week', 'Two or three times a month', 'Once a month'] },
+    { id: 'pub-company', text: 'Who do you usually go to the pub with?', answers: ['Friends', 'My partner', 'Colleagues'] },
+  ],
 }
 
-export interface ScreenerResponse {
-  /** Questions the respondent answered, in order. Stops at the answer that screened them out. */
-  answers: ScreenerAnswer[]
-  /** Questions after the screen-out, never asked. */
-  notAsked: number
-  qualified: boolean
-  /** ISO date the respondent finished (or was screened out of) the screener. */
-  completedOn: string
-}
+const columnId = (question: string) => `custom-screener-${question}`
 
-/** Sample screen-outs: the question that ended each one, the answer given and the rule it broke. */
-const SCREEN_OUTS: Record<string, { question: string; values: string[]; reason: string }> = {
-  r4: { question: 'industry', values: ['Market research or advertising'], reason: 'Works in market research or advertising' },
-  r11: { question: 'research', values: ['In the past 3 months'], reason: 'Took part in a study in the past 6 months' },
-  r20: { question: 'camera', values: ['Not comfortable at all'], reason: 'Not comfortable on a video call' },
-  r29: { question: 'describe', values: ['Not sure.'], reason: 'Answer too short to judge how well they express themselves' },
+/** The questions of every screener as custom columns. */
+export const SCREENER_COLUMNS = [...SCREENER_QUESTIONS, ...Object.values(UPLOADED_QUESTIONS).flat()].map((q) => ({ id: columnId(q.id), label: q.text, pii: false }))
+/** The ones the prototype first had, all from the same screener. */
+export const FIRST_SCREENER_COLUMN_IDS = SCREENER_QUESTIONS.map((q) => columnId(q.id))
+
+/** Sample screen-outs of the Respondent.io screener: the question that ended each one and the answer given. */
+const SCREEN_OUTS: Record<string, { question: string; values: string[] }> = {
+  r4: { question: 'industry', values: ['Market research or advertising'] },
+  r11: { question: 'research', values: ['In the past 3 months'] },
+  r20: { question: 'camera', values: ['Not comfortable at all'] },
+  r29: { question: 'describe', values: ['Not sure.'] },
 }
 
 const RECENCY_ANSWERS = ['In the past 7 days', 'In the past 4 weeks', 'In the past 3 to 12 months']
@@ -113,17 +115,29 @@ function sampleAnswers(r: Respondent): Record<string, string[]> {
   }
 }
 
-/** The respondent's screener answers, ending at the question that screened them out, if any. */
-export function screenerResponse(r: Respondent): ScreenerResponse {
+/**
+ * Whether the respondent passed at least one of the screeners in the sample. Nobody was screened out
+ * of the uploaded ones. Screeners picked by hand don't count: they say nothing about the result.
+ */
+export const passedScreener = (r: Respondent) => sampleScreeners(r).some((name) => name !== RIO_SCREENER || !(r.id in SCREEN_OUTS))
+
+/**
+ * The respondent with their answers as custom column values, up to the question that screened them
+ * out of a screener, if any. Several choices are one text. Rows added in the table never took the screener.
+ */
+export function withScreenerAnswers(r: Respondent): Respondent {
+  if (r.noScreener) return r
   const values = sampleAnswers(r)
   const out = SCREEN_OUTS[r.id]
-  const answers: ScreenerAnswer[] = []
-  for (const question of SCREENER_QUESTIONS) {
-    if (out?.question === question.id) {
-      answers.push({ question, values: out.values, screenedOut: out.reason })
-      break
-    }
-    answers.push({ question, values: values[question.id] })
+  const custom: Record<string, string> = {}
+  for (const { id } of SCREENER_QUESTIONS) {
+    const last = out?.question === id
+    custom[columnId(id)] = (last ? out.values : values[id]).join(', ')
+    if (last) break
   }
-  return { answers, notAsked: SCREENER_QUESTIONS.length - answers.length, qualified: !out, completedOn: r.addedOn }
+  const rand = seededRandom(`uploaded:${r.id}`)
+  for (const name of screenerNames(r)) {
+    for (const { id, answers } of UPLOADED_QUESTIONS[name] ?? []) custom[columnId(id)] = answers[Math.floor(rand() * answers.length)]
+  }
+  return { ...r, custom: { ...custom, ...r.custom } }
 }
