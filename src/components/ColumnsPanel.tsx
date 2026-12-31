@@ -4,6 +4,7 @@ import type { Respondent } from '@data/respondents'
 import { canMoveColumn, moveColumn, orderedColumns, sameZone, type OrderColumn } from '../table/columnOrder'
 import type { features } from '../table/respondentsTable'
 import { Checkbox } from './Checkbox'
+import { CHECKBOX } from './gridCells'
 import { Icon } from './Icon'
 import { openedByPointer } from './menuFocus'
 import { Tag } from './Tag'
@@ -11,6 +12,9 @@ import { TruncatedText } from './Tooltip'
 
 type Table = ReactTable<typeof features, Respondent>
 type Drop = { id: string; place: 'before' | 'after' }
+
+/** The "All columns" checkbox, as the list's current item. */
+const ALL = 'all-columns'
 
 /** How close to the panel's top or bottom edge a drag scrolls it, and by how much per move. */
 const EDGE = 32
@@ -52,6 +56,8 @@ function hideEmptyColumns(table: Table, onNotify: (text: string) => void) {
  * its place; "All columns" at the top shows or hides every column the search finds. The handle (on
  * hover or focus) drags a column to a new place, or moves it one place with the up and down arrows.
  * Pinned columns reorder among themselves only.
+ * From the keyboard the list is one Tab stop, as in AG Grid: the up and down arrows, Home and End move
+ * between the checkboxes, and Tab goes on to the current column's handle, then out of the list.
  */
 export function ColumnsPanel({ table, onNotify }: { table: Table; onNotify: (text: string) => void }) {
   const listRef = useRef<HTMLDivElement>(null)
@@ -59,12 +65,15 @@ export function ColumnsPanel({ table, onNotify }: { table: Table; onNotify: (tex
   const [drop, setDrop] = useState<Drop | null>(null)
   const [announce, setAnnounce] = useState('')
   const [query, setQuery] = useState('')
+  /** The column whose checkbox and handle Tab reaches; the arrow keys move between the columns. */
+  const [current, setCurrent] = useState(ALL)
   const q = query.trim().toLowerCase()
   const listed = orderedColumns(table).filter((c) => !q || nameOf(c).toLowerCase().includes(q))
   // "All columns" works on the columns listed; Respondent always stays.
   const hideable = listed.filter((c) => c.getCanHide())
   const shownCount = hideable.filter((c) => c.getIsVisible()).length
   const allShown = hideable.length > 0 && shownCount === hideable.length
+  const tabStop = hideable.some((c) => c.id === current) ? current : ALL
   const empty = q ? [] : emptyShownColumns(table)
 
   // Opened from the keyboard, it starts on its search.
@@ -72,8 +81,23 @@ export function ColumnsPanel({ table, onNotify }: { table: Table; onNotify: (tex
     if (!openedByPointer()) listRef.current?.querySelector<HTMLElement>('input[type="search"]')?.focus()
   }, [])
 
-  const focusIn = (id: string, selector: string) =>
-    requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(`[data-col="${id}"] ${selector}`)?.focus())
+  /** The list scrolls just enough to show the row; the browser's own scroll on focus would centre it. */
+  const focusRow = (id: string, selector: string) => {
+    const el = listRef.current?.querySelector<HTMLElement>(`[data-col="${id}"] ${selector}`)
+    el?.focus({ preventScroll: true })
+    el?.closest('.col-row')?.scrollIntoView({ block: 'nearest' })
+  }
+
+  /** On the checkboxes: the arrow keys, Home and End. A column that can't be hidden is passed over. */
+  const onListKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !(e.target as Element).matches(CHECKBOX)) return
+    const ids = [ALL, ...hideable.map((c) => c.id)]
+    const at = ids.indexOf(tabStop)
+    const to = { ArrowUp: at - 1, ArrowDown: at + 1, Home: 0, End: ids.length - 1 }[e.key]
+    if (to === undefined) return
+    e.preventDefault()
+    if (ids[to]) focusRow(ids[to], CHECKBOX)
+  }
 
   const toggle = (c: OrderColumn) => {
     const show = !c.getIsVisible()
@@ -130,7 +154,7 @@ export function ColumnsPanel({ table, onNotify }: { table: Table; onNotify: (tex
     moveColumn(table, column.id, target.id, up ? 'before' : 'after')
     setAnnounce(`${nameOf(column)} moved to position ${at + (up ? 0 : 2)} of ${zone.length}`)
     // The row moves in the list; keep focus on its handle.
-    focusIn(column.id, '.col-drag')
+    requestAnimationFrame(() => focusRow(column.id, '.col-drag'))
   }
 
   const hideEmpty = () => {
@@ -148,10 +172,25 @@ export function ColumnsPanel({ table, onNotify }: { table: Table; onNotify: (tex
       <li
         key={c.id}
         data-col={c.id}
+        onFocus={() => setCurrent(c.id)}
         className={['col-row', !isShown && 'is-hidden', dragId === c.id && 'is-dragged', drop?.id === c.id && `drop-${drop.place}`]
           .filter(Boolean)
           .join(' ')}
       >
+        <label className={canHide ? 'col-check' : 'col-check is-fixed'} title={canHide ? undefined : 'Always shown'}>
+          <Checkbox tabIndex={tabStop === c.id ? 0 : -1} checked={isShown} disabled={!canHide} onCheckedChange={() => toggle(c)} />
+          {/* One line; the full name shows on hover when cut off */}
+          <TruncatedText className="col-name">{name}</TruncatedText>
+          {/* Standard values and segments look alike otherwise */}
+          {c.columnDef.meta!.kind === 'seg' && <Tag>Segment</Tag>}
+          {pinned && c.getCanPin() && (
+            <span className="col-pin" title="Pinned column">
+              <Icon name="pin" small />
+              <span className="sr-only">Pinned</span>
+            </span>
+          )}
+        </label>
+        {/* After the checkbox, so that Tab reaches the main action first; it shows before it (see .col-drag) */}
         {!canMoveColumn(c) ? (
           <span className="col-drag col-locked" title="Always the first column">
             <Icon name="lock" small />
@@ -159,6 +198,7 @@ export function ColumnsPanel({ table, onNotify }: { table: Table; onNotify: (tex
         ) : !q ? (
           <button
             type="button"
+            tabIndex={tabStop === c.id ? 0 : -1}
             className="icon-btn col-drag"
             aria-label={`Move ${name}`}
             aria-description="Drag, or use the up and down arrow keys, to change where this column sits"
@@ -174,19 +214,6 @@ export function ColumnsPanel({ table, onNotify }: { table: Table; onNotify: (tex
         ) : (
           <span className="col-drag" aria-hidden="true" />
         )}
-        <label className={canHide ? 'col-check' : 'col-check is-fixed'} title={canHide ? undefined : 'Always shown'}>
-          <Checkbox checked={isShown} disabled={!canHide} onCheckedChange={() => toggle(c)} />
-          {/* One line; the full name shows on hover when cut off */}
-          <TruncatedText className="col-name">{name}</TruncatedText>
-          {/* Standard values and segments look alike otherwise */}
-          {c.columnDef.meta!.kind === 'seg' && <Tag>Segment</Tag>}
-          {pinned && c.getCanPin() && (
-            <span className="col-pin" title="Pinned column">
-              <Icon name="pin" small />
-              <span className="sr-only">Pinned</span>
-            </span>
-          )}
-        </label>
       </li>
     )
   }
@@ -196,17 +223,34 @@ export function ColumnsPanel({ table, onNotify }: { table: Table; onNotify: (tex
       <label className="field field-sm">
         <Icon name="search" />
         <span className="sr-only">Search columns</span>
-        <input type="search" placeholder="Search columns" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input
+          type="search"
+          placeholder="Search columns"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'ArrowDown' || !hideable.length) return
+            e.preventDefault()
+            focusRow(tabStop, CHECKBOX)
+          }}
+        />
       </label>
       <span className="sr-only" role="status">{announce}</span>
       {listed.length === 0 && <p className="cols-empty">No columns match “{query.trim()}”.</p>}
       {listed.length > 0 && (
-        <div className="cols-list-wrap">
+        <div
+          className="cols-list-wrap"
+          role="group"
+          aria-label="Show or hide columns"
+          aria-description="Use the up and down arrow keys to move between columns"
+          onKeyDown={onListKeyDown}
+        >
           {/* Lines up with the rows' checkboxes, after the handle */}
-          <div className="col-row cols-all">
+          <div className="col-row cols-all" data-col={ALL} onFocus={() => setCurrent(ALL)}>
             <span className="col-drag" aria-hidden="true" />
             <label className="col-check">
               <Checkbox
+                tabIndex={tabStop === ALL ? 0 : -1}
                 checked={allShown}
                 indeterminate={shownCount > 0}
                 disabled={hideable.length === 0}

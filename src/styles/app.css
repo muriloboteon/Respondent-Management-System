@@ -215,10 +215,11 @@ svg.icon-sm { width: 12px; height: 12px; }
 .col-row .tag { margin-left: 0; flex: none; }
 .col-row.is-hidden .col-name { color: var(--foreground-secondary-muted); }
 .col-row .col-drag:not(.col-locked) { opacity: 0; }
-.col-row:hover .col-drag, .col-row .col-drag:focus-visible, .col-list.is-dragging .col-drag { opacity: 1; }
+.col-row:hover .col-drag, .col-row:has(:focus-visible) .col-drag, .col-list.is-dragging .col-drag { opacity: 1; }
 @media (hover: none) { .col-row .col-drag:not(.col-locked) { opacity: 1; } }
 .col-pin { display: inline-flex; flex: none; color: var(--foreground-muted); }
-.col-drag { flex: none; width: 24px; height: 32px; cursor: grab; touch-action: none; color: var(--foreground-muted); }
+/* First in the row, though it comes after the checkbox for Tab */
+.col-drag { order: -1; flex: none; width: 24px; height: 32px; cursor: grab; touch-action: none; color: var(--foreground-muted); }
 span.col-drag { cursor: default; }
 .col-locked { display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: default; }
 .col-list.is-dragging, .col-list.is-dragging .col-drag { cursor: grabbing; user-select: none; }
@@ -1642,6 +1643,8 @@ body.is-resizing { cursor: col-resize; user-select: none; }
   min-height: 56px; padding: var(--sp-3) var(--sp-4);
   border-top: 1px solid var(--foreground-border); background: var(--surface-background);
 }
+/* The row reached with the keyboard scrolls clear of it */
+.tool-panel-body:has(.cols-tip) { scroll-padding-bottom: 72px; }
 .cols-tip-text { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-sm); line-height: 20px; color: var(--foreground-secondary-muted); }
 .cols-tip .btn { flex: none; }
 /* "Select all": the list's first row, same weight as the others; space, not a rule, sets it apart */
