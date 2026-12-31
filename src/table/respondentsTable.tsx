@@ -20,6 +20,7 @@ import {
 import { useEffect, useRef } from 'react'
 import { Checkbox } from '../components/Checkbox'
 import { EditableOptions, EditableText, useInlineEdit, type TextRule } from '../components/EditableCell'
+import { focusAfterEdit } from '../components/gridCells'
 import { Icon, type IconName } from '../components/Icon'
 import { Tag } from '../components/Tag'
 import { TagList } from '../components/TagList'
@@ -223,24 +224,27 @@ export const PHONE_RULE: TextRule = {
 }
 
 /**
- * Checkbox, name and row actions. The name opens the detail panel; "Rename" in the ⋮ menu
- * swaps it for a text field, and focus returns to the cell after. The ⋮ gets the focus only with
- * Tab from the cell (see onCellKeyDown in RespondentsTable). An empty or too long name
- * shows an error and isn't saved.
+ * Checkbox, name and row actions. The name is a link to the detail panel (V2), so only "Rename" in
+ * the ⋮ menu edits it, in both releases: no double-click, F2 or typing. The field is the other text
+ * cells' (see EditableText): it fills the cell, Enter saves and moves down, Tab sideways. The ⋮ gets
+ * the focus only with Tab from the cell (see onCellKeyDown in RespondentsTable).
+ * An empty or too long name shows an error and isn't saved.
  */
 function RespondentCell({ row, meta }: { row: RespondentRow; meta: RespondentTableMeta }) {
   const r = row.original
   const menuOpen = meta.menu?.type === 'row' && meta.menu.id === r.id
-  const menuBtn = useRef<HTMLButtonElement>(null)
+  const display = useRef<HTMLSpanElement>(null)
+  const cell = useRef<HTMLElement | null>(null)
   const { start, inputProps, hint } = useInlineEdit(
     r.name,
     (next) => next && meta.onUpdate(r.id, { name: next, initials: initialsFor(next) }),
-    () => menuBtn.current?.closest<HTMLElement>('.td')?.focus(),
+    (how) => focusAfterEdit(cell.current, how),
     NAME_RULE,
   )
   const renameRequested = meta.renamingId === r.id
   useEffect(() => {
     if (!renameRequested) return
+    cell.current = display.current?.closest<HTMLElement>('.td') ?? null
     start()
     meta.onRenameStarted()
   }, [renameRequested])
@@ -261,29 +265,30 @@ function RespondentCell({ row, meta }: { row: RespondentRow; meta: RespondentTab
           <span className="row-num" aria-hidden="true" />
         </span>
       )}
-      <span className="who">
-        {inputProps ? (
-          <>
-            <input {...inputProps} type="text" aria-label={`Name of ${r.name}`} />
-            {hint}
-          </>
-        ) : meta.onOpen ? (
-          <button
-            type="button"
-            tabIndex={-1}
-            className="who-name"
-            data-opener={r.id}
-            onClick={() => meta.onOpen?.(r.id)}
-          >
-            {r.name}
-          </button>
-        ) : (
-          <span className="who-name">{r.name}</span>
-        )}
-      </span>
-      {meta.hasRowMenu && (
+      {inputProps ? (
+        <>
+          <input {...inputProps} type="text" aria-label={`Name of ${r.name}`} />
+          {hint}
+        </>
+      ) : (
+        <span ref={display} className="who">
+          {meta.onOpen ? (
+            <button
+              type="button"
+              tabIndex={-1}
+              className="who-name"
+              data-opener={r.id}
+              onClick={() => meta.onOpen?.(r.id)}
+            >
+              {r.name}
+            </button>
+          ) : (
+            <span className="who-name">{r.name}</span>
+          )}
+        </span>
+      )}
+      {meta.hasRowMenu && !inputProps && (
         <button
-          ref={menuBtn}
           type="button"
           tabIndex={-1}
           className="icon-btn row-menu"

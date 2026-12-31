@@ -1058,11 +1058,11 @@ button.who-name:hover { color: var(--foreground-accent); text-decoration: underl
 .row-menu[aria-expanded="true"] { opacity: 1; }
 /* No hover on touch screens: the button stays */
 @media (hover: none) { .row-menu { opacity: 1; } }
-/* Renaming ("Rename" in the row menu): the field takes the name's place */
-.who > .cell-input {
-  flex: 1; min-width: 0; height: 32px; padding: 0 var(--sp-2); margin-left: calc(var(--sp-2) * -1);
-  border-radius: var(--radius-sm); font-size: var(--fs-sm); font-weight: 500;
-}
+/* Renaming ("Rename" in the row menu): the field fills the cell, like the other text cells', and
+   keeps the name's weight */
+.tr:not(.entry-row) > .td.sticky > .cell-input { font-weight: 500; }
+/* The ⋮ sets the row's height and is gone while editing: the cell keeps its room, so the row doesn't shrink */
+.td.sticky:has(> .cell-input) { min-height: calc(32px + 2 * var(--sp-2)); }
 .cell-main { font-weight: 400; color: var(--foreground); }.cell-sub { font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); }
 .cell-dash { color: var(--foreground-muted); }
 /* Entry row: an empty last row, like a spreadsheet's next free row, where respondents are typed or
@@ -1072,10 +1072,10 @@ button.who-name:hover { color: var(--foreground-accent); text-decoration: underl
 .entry-add { display: inline-flex; flex: none; color: var(--foreground-secondary-muted); }
 .entry-row .td:hover .entry-add, .entry-row .td:focus .entry-add { color: var(--foreground); }
 /* The pinned Respondent cell's field reaches the cell's end (its end padding is narrower than other
-   cells'). With the row number in the cell, the field starts after it, where the names start. */
-.entry-row .td.sticky > :is(.cell-edit, .cell-input) { margin-right: calc(var(--sp-1) * -1); }
-.entry-row .td.sticky > .row-select + .cell-edit { margin-left: 0; padding-left: 0; }
-.entry-row .td.sticky > .row-select + .cell-input { margin-left: calc(var(--sp-2) * -1); padding-left: var(--sp-2); }
+   cells'), in every row. With the row number in the cell, the field starts after it, where the names start. */
+.tbody .td.sticky > :is(.cell-edit, .cell-input) { margin-right: calc(var(--sp-1) * -1); }
+.tbody .td.sticky > .row-select + .cell-edit { margin-left: 0; padding-left: 0; }
+.tbody .td.sticky > .row-select + .cell-input { margin-left: calc(var(--sp-2) * -1); padding-left: var(--sp-2); }
 .chip-list { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 /* In table cells, text that doesn't fit ends in an ellipsis; extra chips are clipped */
 .td > .cell-main, .td > .cell-sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -1157,10 +1157,6 @@ button.who-name:hover { color: var(--foreground-accent); text-decoration: underl
 .cell-hint-msg svg.icon { flex: none; margin-top: 1px; color: var(--coral-700); }
 .cell-hint-count { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
 .cell-hint-count.is-over { color: var(--destructive-soft-fg); font-weight: 600; }
-/* The rename field in the Respondent cell has its own border */
-.who > .cell-input[aria-invalid="true"], .who > .cell-input[aria-invalid="true"]:focus {
-  border-color: var(--coral-700); box-shadow: 0 0 0 3px var(--coral-200);
-}
 .cell-menu { min-width: 160px; }
 .cell-menu label.menu-item { cursor: pointer; }
 .menu-item-label { flex: 1; min-width: 0; }
