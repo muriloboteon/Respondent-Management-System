@@ -8,6 +8,8 @@ import remarkGfm from 'remark-gfm'
 const config: StorybookConfig = {
   framework: '@storybook/react-vite',
   stories: ['../src/component-docs/**/*.mdx', '../src/component-docs/**/*.stories.tsx'],
+  // In a component: its pages, then its parts, then the rest from A to Z
+  storySorts: [{ method: 'alphabetical', includeNames: true, order: ['Components', ['*', ['Docs', 'Specs', 'Header', 'Cell', '*']]] }],
   addons: [
     {
       name: '@storybook/addon-docs',

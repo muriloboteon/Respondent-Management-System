@@ -1,5 +1,8 @@
 import { Meta, Canvas } from '@storybook/addon-docs/blocks'
 import * as TableStories from './Table.stories'
+import * as HeaderStories from './TableHeader.stories'
+import * as CellStories from './TableCell.stories'
+import * as RowStories from './TableRow.stories'
 
 <Meta of={TableStories} />
 
@@ -62,7 +65,7 @@ These are still pictures, to compare. To try them, use the examples below.
 
 What a header always shows. It depends on the column and doesn't change with use.
 
-<Canvas of={TableStories.HeaderTypes} />
+<Canvas of={HeaderStories.Types} />
 
 | Type | When | How it looks |
 |---|---|---|
@@ -77,7 +80,7 @@ The headers of the row numbers and of Respondent have no ⋮ menu. The first one
 
 A header can be in more than one at a time, such as sorted and pinned.
 
-<Canvas of={TableStories.HeaderStates} />
+<Canvas of={HeaderStories.States} />
 
 | State | When | How it looks |
 |---|---|---|
@@ -97,7 +100,7 @@ These are still pictures too.
 
 ### Cell
 
-<Canvas of={TableStories.CellStates} />
+<Canvas of={CellStories.States} />
 
 | State | When | How it looks |
 |---|---|---|
@@ -113,7 +116,7 @@ These are still pictures too.
 
 ### Row
 
-<Canvas of={TableStories.RowStates} />
+<Canvas of={RowStories.Row} />
 
 | State | When | How it looks | Color token |
 |---|---|---|---|
@@ -130,37 +133,37 @@ In the ⋮ menus, "Filter…" and "Manage columns" open other parts of the produ
 
 Click an email and press Enter. Change it, then press Enter to save or Escape to cancel.
 
-<Canvas of={TableStories.EditingTextCell} />
+<Canvas of={CellStories.EditingText} />
 
 ### Cell with an error
 
 Click an email, type "ana" and press Enter. The cell stays open and the message says how to fix it. Clicking elsewhere brings the old value back.
 
-<Canvas of={TableStories.CellWithError} />
+<Canvas of={CellStories.WithError} />
 
 ### Cell with an options menu
 
 Click a role and press Enter. Long lists, such as Timezone, open with a search.
 
-<Canvas of={TableStories.CellWithOptionsMenu} />
+<Canvas of={CellStories.WithOptionsMenu} />
 
 ### Sorted column
 
 Click a header to sort: ascending, descending, then no sort. The arrow shows the direction.
 
-<Canvas of={TableStories.SortedColumn} />
+<Canvas of={HeaderStories.Sorted} />
 
 ### Filtered column
 
 A filter icon stays next to the column's name while the column is filtered. Hover over it to read the filter. In the product, clicking it opens the filter.
 
-<Canvas of={TableStories.FilteredColumn} />
+<Canvas of={HeaderStories.Filtered} />
 
 ### Pinned columns
 
 Scroll sideways: ID stays in view next to the respondent, and a pin marks it. Pin and unpin columns in the ⋮ menu.
 
-<Canvas of={TableStories.PinnedColumns} />
+<Canvas of={HeaderStories.Pinned} />
 
 ### Loading
 

@@ -26,7 +26,7 @@ The Storybook in `src/component-docs/` documents the prototype's components for 
   - `Table.mdx` (Docs): when to use it, parts, states, examples, keyboard.
   - `TableSpecs.mdx` (Specs): sizes, colors, columns, rules, texts, behavior.
   - `TableStates.tsx` and `TableStates.css`: the pictures of the states. They copy the `:hover` and focus looks of `app.css`, so they don't follow a change there on their own.
-  - `Table.stories.tsx` and `TableExample.tsx`: the live examples.
+  - `Table.stories.tsx`, `TableHeader.stories.tsx`, `TableCell.stories.tsx`, `TableRow.stories.tsx` and `TableExample.tsx`: the live examples, one file per group in the menu.
 - End the reply with the proposal, or with one line saying that the documentation doesn't need to change.
 - If the component isn't documented yet, say so in that line. Don't create a new page unless the user asks.
 - Before a push, compare all pending changes with the documentation once more, and propose what is missing.
