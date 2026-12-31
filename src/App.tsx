@@ -1063,6 +1063,8 @@ function RespondentsPage() {
               onClose={closeDetail}
               onRemove={() => askRemove([selected.id])}
               onUpdate={(patch) => editRespondents([selected.id], () => patch)}
+              emailTaken={(email) => (emailOwners.get(email.trim().toLowerCase()) ?? []).some((id) => id !== selected.id)}
+              onOpenTechCheck={() => setPlaying({ id: selected.id, kind: 'tech' })}
             />
           )}
         </div>

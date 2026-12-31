@@ -1,0 +1,270 @@
+import type { ReactNode } from 'react'
+import {
+  INTERVIEW_ROLES,
+  INTERVIEW_SESSIONS,
+  SCREENER_NAMES,
+  SEGMENTS,
+  canEditContact,
+  interviewSessions,
+  limitPII,
+  respondentConsentForms,
+  respondentInterviews,
+  screenerName,
+  selfCaptures,
+  sourceLabel,
+  type Respondent,
+  type RespondentInterview,
+} from '@data/respondents'
+import { allTimezones, timezoneDescription, timezoneInfo, timezoneSearchText } from '@data/timezones'
+import { CUSTOM_VALUE_MAX, useCustomColumns } from '../table/customColumns'
+import { QUALIFICATIONS, qualification, type Qualification } from '../table/qualification'
+import { PHONE_RULE, SEGMENT_SEARCH_FROM, emailRule } from '../table/respondentsTable'
+import { PanelOptions, PanelRow, PanelText, PanelValue } from './PanelField'
+import { StatusTag, Tag } from './Tag'
+
+interface Props {
+  r: Respondent
+  readOnly: boolean
+  onUpdate: (patch: Partial<Respondent>) => void
+  /** Whether another respondent has this email. */
+  emailTaken: (email: string) => boolean
+  onOpenTechCheck: () => void
+}
+
+/** One value is plain text; tags are for lists of values and for statuses, so colour keeps its meaning. */
+const text = (value: string) => <span className="pf-text">{value}</span>
+const tags = (values: readonly string[]) => <span className="pf-tags">{values.map((v) => <Tag key={v}>{v}</Tag>)}</span>
+
+/** A titled group. Always open: the groups are short, and people read across them. */
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="pf-group">
+      <h3>{title}</h3>
+      {children}
+    </section>
+  )
+}
+
+/** An interview's date and tech check, which come from the product and aren't edited. */
+function InterviewResults({ interview: i, onOpenTechCheck }: { interview: RespondentInterview; onOpenTechCheck: () => void }) {
+  return (
+    <>
+      <PanelRow label="Date">
+        <PanelValue>{i.when}<StatusTag status={i.status} /></PanelValue>
+      </PanelRow>
+      <PanelRow label="Tech check">
+        <PanelValue>
+          <StatusTag status={i.tech} />
+          {i.tech === 'Completed' && <button type="button" className="pf-open" aria-label="View tech check" onClick={onOpenTechCheck}>View</button>}
+        </PanelValue>
+      </PanelRow>
+    </>
+  )
+}
+
+/**
+ * The Details tab: everything about a respondent, each name above its value. What the table edits is
+ * edited here too, in the same way; the rest is plain text in both.
+ */
+export function RespondentFields({ r, readOnly, onUpdate, emailTaken, onOpenTechCheck }: Props) {
+  const customColumns = useCustomColumns()
+  const contactLocked = !canEditContact(r)
+  const lockedText = r.src === 'rio' ? 'Not shared' : 'Hidden'
+  const lockedNote = r.src === 'rio' ? 'Respondent.io shares no contact info for this recruit.' : 'Limit Access to PII is on for your role.'
+  const screener = screenerName(r)
+  const result = qualification(r)
+  const tz = r.timezone ? timezoneInfo(r.timezone) : undefined
+  const session = interviewSessions(r)[0]
+  const all = respondentInterviews(r)
+  const upcoming = all.find((i) => i.status === 'Scheduled')
+  const past = all.filter((i) => i.status === 'Completed')
+  const activities = selfCaptures(r)
+  const consentForms = respondentConsentForms(r)
+
+  return (
+    <div className="pf">
+      <Group title="Contact">
+        <dl>
+          <PanelRow label="Email">
+            {contactLocked ? <PanelValue muted title={lockedNote}>{lockedText}</PanelValue> : (
+              <PanelText label="Email" value={r.email ?? ''} rule={emailRule(emailTaken)} readOnly={readOnly} onCommit={(v) => onUpdate({ email: v || undefined })} />
+            )}
+          </PanelRow>
+          <PanelRow label="Phone">
+            {contactLocked ? <PanelValue muted title={lockedNote}>{lockedText}</PanelValue> : (
+              <PanelText label="Phone" value={r.phone ?? ''} rule={PHONE_RULE} readOnly={readOnly} onCommit={(v) => onUpdate({ phone: v || undefined })} />
+            )}
+          </PanelRow>
+          <PanelRow label="Timezone">
+            <PanelOptions
+              label="Timezone"
+              anchorKey="panel:timezone"
+              value={tz ? [tz.id] : []}
+              options={allTimezones}
+              describe={timezoneDescription}
+              search={{ label: 'Search timezones', text: timezoneSearchText }}
+              emptyLabel="Not set"
+              readOnly={readOnly}
+              onCommit={([id]) => onUpdate({ timezone: id })}
+            >
+              {tz && <span className="pf-text">{tz.id} <span className="pf-sub">{tz.offsetLabel}</span></span>}
+            </PanelOptions>
+          </PanelRow>
+        </dl>
+      </Group>
+
+      <Group title="Recruitment">
+        <dl>
+          <PanelRow label="Source"><PanelValue>{sourceLabel(r)}</PanelValue></PanelRow>
+          <PanelRow label="Screener">
+            <PanelOptions
+              label="Screener"
+              anchorKey="panel:screener"
+              value={screener ? [screener] : []}
+              options={SCREENER_NAMES}
+              emptyLabel="Not set"
+              readOnly={readOnly}
+              onCommit={([v]) => onUpdate({ screener: v || undefined })}
+            >
+              {screener && text(screener)}
+            </PanelOptions>
+          </PanelRow>
+          <PanelRow label="Qualification">
+            <PanelOptions
+              label="Qualification"
+              anchorKey="panel:qualification"
+              value={result ? [result] : []}
+              options={QUALIFICATIONS}
+              readOnly={readOnly}
+              onCommit={([v]) => v && onUpdate({ qualification: v as Qualification })}
+            >
+              {result && <span className="pf-tags"><Tag variant={result === 'Qualified' ? 'ok' : 'danger'}>{result}</Tag></span>}
+            </PanelOptions>
+          </PanelRow>
+          <PanelRow label="Prior participation"><PanelValue>{r.prior}</PanelValue></PanelRow>
+        </dl>
+      </Group>
+
+      <Group title="Segments">
+        <dl>
+          {SEGMENTS.map((s) => {
+            const values = r.segments[s.key] ?? []
+            return (
+              <PanelRow key={s.key} label={s.label}>
+                <PanelOptions
+                  label={s.label}
+                  anchorKey={`panel:segment-${s.key}`}
+                  value={values}
+                  options={s.options}
+                  search={s.options.length > SEGMENT_SEARCH_FROM ? { label: `Search ${s.label}` } : undefined}
+                  multi={s.multi}
+                  emptyLabel={s.multi ? undefined : 'Not set'}
+                  readOnly={readOnly}
+                  onCommit={(next) => onUpdate({ segments: { ...r.segments, [s.key]: next.filter(Boolean) } })}
+                >
+                  {s.multi ? tags(values) : text(values.join(', '))}
+                </PanelOptions>
+              </PanelRow>
+            )
+          })}
+        </dl>
+      </Group>
+
+      {customColumns.length > 0 && (
+        <Group title="Custom columns">
+          <dl>
+            {customColumns.map((c) => (
+              <PanelRow key={c.id} label={c.label}>
+                {c.pii && limitPII ? <PanelValue muted>Hidden</PanelValue> : (
+                  <PanelText
+                    label={c.label}
+                    value={r.custom?.[c.id] ?? ''}
+                    rule={{ label: c.label, max: CUSTOM_VALUE_MAX }}
+                    readOnly={readOnly}
+                    onCommit={(v) => onUpdate({ custom: { ...r.custom, [c.id]: v } })}
+                  />
+                )}
+              </PanelRow>
+            ))}
+          </dl>
+        </Group>
+      )}
+
+      <Group title="Interviews">
+        <dl>
+          <PanelRow label={past.length ? 'Next interview' : 'Interview'}>
+            <PanelOptions
+              label="Interview"
+              anchorKey="panel:interview"
+              value={session ? [session.name] : []}
+              options={INTERVIEW_SESSIONS.map((s) => s.name)}
+              describe={(name) => {
+                const s = INTERVIEW_SESSIONS.find((x) => x.name === name)
+                return s ? `${s.when} · ID ${s.id}` : ''
+              }}
+              fitOptions
+              emptyLabel="Not set"
+              readOnly={readOnly}
+              onCommit={([next]) => onUpdate({ interviews: INTERVIEW_SESSIONS.filter((s) => s.name === next).map((s) => s.id) })}
+            >
+              {session && text(session.name)}
+            </PanelOptions>
+          </PanelRow>
+          <PanelRow label="Role">
+            <PanelOptions
+              label="Role"
+              anchorKey="panel:role"
+              value={r.role ? [r.role] : []}
+              options={INTERVIEW_ROLES}
+              emptyLabel="Not set"
+              readOnly={readOnly}
+              onCommit={([v]) => onUpdate({ role: v as Respondent['role'] })}
+            >
+              {r.role && text(r.role)}
+            </PanelOptions>
+          </PanelRow>
+          {upcoming && <InterviewResults interview={upcoming} onOpenTechCheck={onOpenTechCheck} />}
+        </dl>
+        {past.map((i) => (
+          <dl key={i.id} className="pf-past">
+            <PanelRow label="Past interview"><PanelValue>{i.name}</PanelValue></PanelRow>
+            <InterviewResults interview={i} onOpenTechCheck={onOpenTechCheck} />
+          </dl>
+        ))}
+      </Group>
+
+      <Group title="Async Activities">
+        {activities.length > 0 ? (
+          <dl>
+            {activities.map((a) => (
+              <PanelRow key={a.activity} label={a.activity}>
+                <PanelValue>{a.completedOn}<StatusTag status="Completed" /></PanelValue>
+              </PanelRow>
+            ))}
+          </dl>
+        ) : (
+          <p className="pf-none">No activities completed</p>
+        )}
+      </Group>
+
+      {/* A group of its own: a form can be for the whole project, one interview or one activity */}
+      <Group title="Consent Forms">
+        {consentForms.length > 0 ? (
+          <dl>
+            {consentForms.map((f) => (
+              <PanelRow key={f.id} label={`${f.name} (${f.appliesTo})`}>
+                <PanelValue>
+                  {f.signedOn}
+                  <StatusTag status={f.signedOn ? 'Signed' : 'Not signed'} />
+                  {f.signedOn && <a className="pf-open" href="#consent-form" aria-label={`View ${f.name}, ${f.appliesTo}`}>View</a>}
+                </PanelValue>
+              </PanelRow>
+            ))}
+          </dl>
+        ) : (
+          <p className="pf-none">None assigned</p>
+        )}
+      </Group>
+    </div>
+  )
+}

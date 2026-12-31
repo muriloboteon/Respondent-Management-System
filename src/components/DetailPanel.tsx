@@ -1,21 +1,17 @@
-import { useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
+import { useId, useState, type KeyboardEvent, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@discuss-ds/ui'
-import {
-  SEGMENTS,
-  limitPII,
-  sourceLabel,
-  timezoneLabel,
-  type MethodStatus,
-  type Respondent,
-} from '@data/respondents'
 import { Dropdown } from './Dropdown'
+import { initialsFor, type Respondent } from '@data/respondents'
 import { FloatingMenu } from './FloatingMenu'
 import { Icon } from './Icon'
+import { PanelText } from './PanelField'
 import { PanelResize } from './PanelResize'
-import { StatusTag, Tag } from './Tag'
+import { RespondentFields } from './RespondentFields'
+import { Tag } from './Tag'
 import { ASSIGN_ITEMS, withInterviewSessions } from './respondentActions'
 import { QUALIFICATIONS, qualification, type Qualification } from '../table/qualification'
+import { NAME_RULE } from '../table/respondentsTable'
 import { screenerResponse, type ScreenerAnswer } from '../table/screener'
 
 type TabId = 'details' | 'screener'
@@ -30,128 +26,6 @@ export const DETAIL_MAX_W = 720
 
 function shortDate(iso: string) {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-}
-
-function techResult(tech: string) {
-  if (tech === 'Completed') return '15-second video recorded. MOS score, camera, mic and device ready to review.'
-  if (tech === 'Attempted') return 'Attempted, not completed yet.'
-  if (tech === 'Not sent') return 'Request not sent yet.'
-  return 'No live session, so no tech check.'
-}
-
-function addedNote(r: Respondent) {
-  if (r.src === 'member') return `Added ${shortDate(r.addedOn)} by [teammate]`
-  return `Added ${shortDate(r.addedOn)} through ${sourceLabel(r)}`
-}
-
-interface Field {
-  label: string
-  /** Full name shown on hover when the label is shortened or may be clamped. */
-  title?: string
-  value: ReactNode
-}
-
-function segmentFields(r: Respondent): Field[] {
-  const tags = (values: readonly string[]) =>
-    values.length ? <span className="chip-list">{values.map((v) => <Tag key={v}>{v}</Tag>)}</span> : <span className="cell-dash">Not set</span>
-  // Short name when the segment has one; long names are clamped to two lines, so the
-  // full name is the tooltip either way.
-  return SEGMENTS.map((s) => ({
-    label: s.shortLabel ?? s.label,
-    title: s.shortLabel || s.label.length > 30 ? s.label : undefined,
-    value: tags(r.segments[s.key] ?? []),
-  }))
-}
-
-function detailFields(r: Respondent, hideContact: boolean): { shown: Field[]; empty: string[] } {
-  const shown: Field[] = []
-  const empty: string[] = []
-  const add = (label: string, value: ReactNode | null) => (value === null ? empty.push(label) : shown.push({ label, value }))
-
-  if (hideContact) {
-    add(
-      'Contact',
-      <span className="field-note">
-        <Icon name="lock" small />
-        {r.src === 'rio' ? 'Respondent.io shares no contact info for this recruit.' : 'Hidden: Limit Access to PII is on for your role.'}
-      </span>,
-    )
-  } else {
-    add('Email', r.email ?? null)
-    add('Phone', r.phone ?? null)
-  }
-  add('Timezone', timezoneLabel(r))
-  add('Source', sourceLabel(r))
-  add('Prior participation', r.prior)
-  return { shown, empty }
-}
-
-/** A label / value row; editable rows show a pencil on hover. */
-function FieldRow({ label, title, editable = false, children }: { label: string; title?: string; editable?: boolean; children: ReactNode }) {
-  return (
-    <div className={editable ? 'field-row editable' : 'field-row'}>
-      <dt title={title}>{label}</dt>
-      <dd>
-        {children}
-        {editable && (
-          <button type="button" className="icon-btn field-edit" aria-label={`Edit ${label}`}>
-            <Icon name="pencil" />
-          </button>
-        )}
-      </dd>
-    </div>
-  )
-}
-
-/** A collapsible section with a chevron, open by default (Jira's "▾ Description"). */
-function Fold({ title, aside, boxed = false, open = true, className = '', children }: {
-  title: string
-  aside?: ReactNode
-  boxed?: boolean
-  open?: boolean
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <details className={['fold', boxed && 'fold-box', className].filter(Boolean).join(' ')} open={open}>
-      <summary>
-        <Icon name="caretDown" />
-        <h3>{title}</h3>
-        {aside && <span className="fold-aside">{aside}</span>}
-      </summary>
-      <div className="fold-body">{children}</div>
-    </details>
-  )
-}
-
-/** A closed one-line panel that expands for detail (Jira's app "glances"). */
-function Glance({ title, summary, children }: { title: string; summary: ReactNode; children: ReactNode }) {
-  return (
-    <details className="glance">
-      <summary>
-        <Icon name="caretDown" />
-        <span className="glance-title">{title}</span>
-        <span className="glance-summary">{summary}</span>
-      </summary>
-      <div className="glance-body">{children}</div>
-    </details>
-  )
-}
-
-function WorkItem({ label, m, readOnly }: { label: string; m: MethodStatus; readOnly: boolean }) {
-  const canSchedule = !readOnly && (m.s === 'Not assigned' || m.s === 'Not scheduled')
-  return (
-    <li className="work-item">
-      <span className="work-main">
-        <span className="work-title">{label}</span>
-        <span className="work-sub">
-          <StatusTag status={m.s} />
-          {m.sub && <span>{m.sub}</span>}
-        </span>
-      </span>
-      {canSchedule && <button type="button" className="btn btn-sm btn-outline">Schedule</button>}
-    </li>
-  )
 }
 
 /** Plain text for every question type; a multi-select answer lists its options on one line. */
@@ -255,17 +129,24 @@ interface Props {
   onRemove: () => void
   /** Saves a change to this respondent (the same update the table's editable cells make). */
   onUpdate: (patch: Partial<Respondent>) => void
+  /** Whether another respondent has this email. */
+  emailTaken: (email: string) => boolean
+  /** Opens the respondent's recorded tech check. */
+  onOpenTechCheck: () => void
 }
 
 export function DetailPanel({
-  r, readOnly = false, asDialog, resizable, width, closeRef, prevId, nextId, onNavigate, onWidthChange, expanded, onToggleExpand, onClose, onRemove, onUpdate,
+  r, readOnly = false, asDialog, resizable, width, closeRef, prevId, nextId, onNavigate, onWidthChange, expanded, onToggleExpand, onClose, onRemove, onUpdate, emailTaken, onOpenTechCheck,
 }: Props) {
   const [assignOpen, setAssignOpen] = useState(false)
   // Kept while moving to the previous or next respondent, so screener answers can be read in a row
   const [tab, setTab] = useState<TabId>('details')
   const ids = useId()
-  const hideContact = r.src === 'rio' || limitPII
-  const { shown, empty } = detailFields(r, hideContact)
+  const assignItems = withInterviewSessions(
+    ASSIGN_ITEMS,
+    (session) => onUpdate({ interviews: r.interviews?.includes(session.id) ? [] : [session.id] }),
+    r.interviews ?? [],
+  )
 
   const onTabKey = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
@@ -287,7 +168,7 @@ export function DetailPanel({
       )}
 
       <div className="detail-bar">
-        <span className="detail-kind">
+        <span className="detail-kind is-quiet">
           <Icon name="user" />
           Respondent
         </span>
@@ -317,7 +198,20 @@ export function DetailPanel({
 
       <div className="detail-scroll">
         <header className="detail-head">
-          <h2 id="detail-h">{r.name}</h2>
+          <h2 id="detail-h">
+            {readOnly ? r.name : (
+              <PanelText
+                key={r.id}
+                label="Name"
+                className="detail-name"
+                textClassName="detail-name-text"
+                value={r.name}
+                rule={NAME_RULE}
+                readOnly={false}
+                onCommit={(name) => onUpdate({ name, initials: initialsFor(name) })}
+              />
+            )}
+          </h2>
           {/* Same actions as the bulk actions and the row menu; Export and Remove are
               icon-only here. */}
           <span className="detail-actions">
@@ -364,59 +258,11 @@ export function DetailPanel({
           ))}
         </div>
 
-        {/* Details: who they are (details), how they're grouped (segments), then what they're
-            doing (sessions and activities), followed by the checks and dates. */}
         <div id={`${ids}-panel`} role="tabpanel" aria-labelledby={`${ids}-tab-${tab}`} className="detail-body">
           {tab === 'screener' ? (
             <ScreenerTab r={r} readOnly={readOnly} onQualificationChange={(next) => onUpdate({ qualification: next })} />
           ) : (
-            <>
-              <Fold title="Details" boxed>
-                <dl className="field-grid">
-                  {shown.map((f) => <FieldRow key={f.label} label={f.label}>{f.value}</FieldRow>)}
-                </dl>
-              </Fold>
-    
-              {empty.length > 0 && (
-                <Fold title="More fields" boxed open={false} aside={empty.join(', ')}>
-                  <dl className="field-grid">
-                    {empty.map((label) => (
-                      <FieldRow key={label} label={label} editable={!readOnly}>
-                        <span className="cell-dash">None</span>
-                      </FieldRow>
-                    ))}
-                  </dl>
-                </Fold>
-              )}
-
-              <Fold title="Segments" boxed>
-                <dl className="field-grid">
-                  {/* Read-only here: segments aren't edited or added from the respondent panel */}
-                  {segmentFields(r).map((f) => <FieldRow key={f.label} label={f.label} title={f.title}>{f.value}</FieldRow>)}
-                </dl>
-              </Fold>
-    
-              <Fold title="Sessions and activities" boxed>
-                <ul className="work-list">
-                  <WorkItem label="Live IDI" m={r.live} readOnly={readOnly} />
-                </ul>
-              </Fold>
-    
-              <div className="glance-group">
-                <Glance title="Tech check" summary={<StatusTag status={r.tech === '—' ? 'Not needed' : r.tech} />}>
-                  <p>{techResult(r.tech)}</p>
-                </Glance>
-                <Glance title="Consent form" summary={<StatusTag status={r.consent} />}>
-                  <p>{r.consent === 'Signed' ? 'Signed Oct 3' : 'Not signed yet'}</p>
-                  {r.consent === 'Signed' && <a href="#consent-form">View submitted form</a>}
-                </Glance>
-              </div>
-    
-              <div className="detail-dates">
-                <span>{addedNote(r)}</span>
-                {r.lastActivity && <span>Last activity {shortDate(r.lastActivity)}</span>}
-              </div>
-            </>
+            <RespondentFields key={r.id} r={r} readOnly={readOnly} onUpdate={onUpdate} emailTaken={emailTaken} onOpenTechCheck={onOpenTechCheck} />
           )}
         </div>
       </div>
@@ -429,11 +275,7 @@ export function DetailPanel({
             label={`Assign ${r.name}`}
             align="start"
             width={200}
-            items={withInterviewSessions(
-              ASSIGN_ITEMS,
-              (session) => onUpdate({ interviews: r.interviews?.includes(session.id) ? [] : [session.id] }),
-              r.interviews ?? [],
-            )}
+            items={assignItems}
             onClose={() => setAssignOpen(false)}
           />,
           document.body,

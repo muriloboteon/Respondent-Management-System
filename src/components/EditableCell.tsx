@@ -37,7 +37,7 @@ const COUNTER_FROM = 0.8
  * Over the limit shows while typing; an empty or badly formatted value only once saving was
  * tried, so the message doesn't appear before the user is done.
  */
-function ruleError(rule: TextRule, value: string, tried: boolean) {
+export function ruleError(rule: TextRule, value: string, tried: boolean) {
   if (value.length > rule.max) return `${rule.label} can't be longer than ${rule.max} characters.`
   if (!tried) return null
   if (!value) return rule.required ? `${rule.label} can't be empty.` : null
@@ -262,7 +262,7 @@ export interface OptionSearch {
   text?: (option: string) => string
 }
 
-interface OptionsProps {
+export interface OptionsProps {
   label: string
   /** Unique per cell, e.g. "cell:r4:segAge". */
   anchorKey: string
@@ -281,7 +281,7 @@ interface OptionsProps {
 }
 
 /** How the menu opened: a typed key starts the search; Backspace or Delete focus the clearing option. */
-interface MenuStart {
+export interface MenuStart {
   query: string
   toClear: boolean
 }
@@ -332,7 +332,8 @@ export function EditableOptions({ children, ...props }: OptionsProps & { childre
   )
 }
 
-function OptionsMenu({
+/** The menu itself; `wholeTrigger`: all of its anchor opens and closes it, not only the caret (see PanelField). */
+export function OptionsMenu({
   label,
   anchorKey,
   value,
@@ -342,10 +343,11 @@ function OptionsMenu({
   describe,
   search,
   fitOptions = false,
+  wholeTrigger = false,
   onCommit,
   start,
   onClose,
-}: OptionsProps & { start: MenuStart; onClose: (restoreFocus: boolean) => void }) {
+}: OptionsProps & { wholeTrigger?: boolean; start: MenuStart; onClose: (restoreFocus: boolean) => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -355,9 +357,12 @@ function OptionsMenu({
   const [options] = useState(() => (typeof optionsProp === 'function' ? optionsProp() : optionsProp))
 
   // The caret toggles the menu itself, so a press on it isn't an outside press.
-  useDismiss(true, `.cell-menu, [data-menu-anchor="${anchorKey}"] .cell-edit-trail`, (reason) => onClose(reason === 'escape'))
+  useDismiss(true, `.cell-menu, [data-menu-anchor="${anchorKey}"]${wholeTrigger ? '' : ' .cell-edit-trail'}`, (reason) => onClose(reason === 'escape'))
   useAnchoredPosition(ref, anchorKey, 'start', fitOptions ? 'atLeast' : true)
   useLayoutEffect(() => {
+    // Opened above the field, a searched list keeps its height, so the search stays put while typing.
+    const field = anchorFor(anchorKey)
+    if (field && ref.current!.getBoundingClientRect().top < field.getBoundingClientRect().top) ref.current!.dataset.above = ''
     const clear = start.toClear && ref.current!.querySelector<HTMLElement>('[data-clear]')
     if (clear) {
       clear.focus({ preventScroll: true })
@@ -414,14 +419,15 @@ function OptionsMenu({
     else moveMenuFocus(focusables(), e.key === 'ArrowDown' ? 1 : -1)
   }
 
+  // The same field as the Filters menu's (see Command)
   const searchField = search && (
-    <label className="field field-sm">
+    <label className="cmd-search">
       <Icon name="search" />
       <span className="sr-only">{search.label}</span>
-      <input ref={input} type="search" placeholder={search.label} value={query} onChange={(e) => setQuery(e.target.value)} />
+      <input ref={input} type="text" placeholder={search.label} value={query} onChange={(e) => setQuery(e.target.value)} />
     </label>
   )
-  const noMatches = <p className="menu-empty">No matches for “{query.trim()}”</p>
+  const noMatches = <p className="cmd-empty">No results found</p>
   // Long options get a wider menu, room around each one and at most two lines (the tooltip has the rest).
   const long = options.some((o) => o.length > LONG_OPTION)
   const menuClass = ['menu', 'cell-menu', search && 'cell-menu-search', long && 'has-long-options'].filter(Boolean).join(' ')

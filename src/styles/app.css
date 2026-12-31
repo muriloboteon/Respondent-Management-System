@@ -1179,7 +1179,11 @@ button.who-name:hover { color: var(--foreground-accent); text-decoration: underl
 /* Searchable cell menu: a fixed-height list scrolls between the search field and the clearing option */
 .cell-menu-search { min-width: 300px; }
 .cell-menu-search > .field { flex: none; margin-bottom: var(--sp-1); }
+/* Across the whole menu, over its padding */
+.cell-menu-search > .cmd-search { margin: calc(var(--sp-1) * -1) calc(var(--sp-1) * -1) var(--sp-1); }
 .cell-menu-list { position: relative; height: min(320px, 50vh); overflow-y: auto; }
+/* With the Filters menu's search, the list shrinks to its matches as there, unless it opened above its field */
+.cell-menu:not([data-above]) > .cmd-search + .cell-menu-list { height: auto; max-height: min(320px, 50vh); }
 .menu-empty { margin: 0; padding: var(--sp-3) var(--sp-2-5); font-size: var(--fs-sm); color: var(--foreground-secondary-muted); }
 .menu-check { display: inline-flex; width: 16px; flex: none; margin-left: auto; padding-left: var(--sp-2); box-sizing: content-box; color: var(--foreground-accent); }
 .menu-item.has-desc > .menu-check { margin-top: 2px; }
@@ -1281,12 +1285,14 @@ body.is-resizing { cursor: col-resize; user-select: none; }
   border-bottom: 1px solid var(--foreground-border);
 }
 .detail-kind { display: inline-flex; align-items: center; gap: var(--sp-2); font-weight: 600; color: var(--foreground); }
+/* The respondent's name is the title there, so "Respondent" steps back */
+.detail-kind.is-quiet { font-weight: 500; color: var(--foreground-secondary-muted); }
 .detail-bar-actions { display: inline-flex; align-items: center; gap: var(--sp-0-5); }
 .bar-sep { width: 1px; height: 20px; margin: 0 var(--sp-1); background: var(--foreground-border); }
 
 .detail-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .detail-head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-4) var(--sp-5) 0; }
-.detail h2 { margin: 0; font-size: var(--fs-2xl); line-height: 32px; font-weight: 600; color: var(--foreground-primary); letter-spacing: -0.3px; overflow-wrap: anywhere; }
+.detail h2 { margin: 0; font-size: var(--fs-xl); line-height: 28px; font-weight: 600; color: var(--foreground-primary); letter-spacing: -0.3px; overflow-wrap: anywhere; }
 .detail-head > .tag { white-space: normal; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding-top: var(--sp-1); }
 /* Expanded into the modal: the actions move to the right, level with the name */
@@ -1296,34 +1302,13 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 .is-detail-modal .detail-head > * { grid-column: 1; justify-self: start; }
 .is-detail-modal .detail-head > .detail-actions { grid-column: 2; grid-row: 1; align-self: center; flex-wrap: nowrap; padding-top: 0; }
 
-/* One column of boxed sections: Details, Segments, Sessions and activities, then the checks */
+/* The open tab */
 .detail-body { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5); min-width: 0; }
 
-/* Collapsible sections */
-.fold > summary {
-  display: flex; align-items: center; gap: var(--sp-1-5); min-height: 32px;
-  margin-left: calc(var(--sp-1) * -1); padding: 0 var(--sp-1); border-radius: var(--radius-sm);
-  list-style: none; cursor: pointer; color: var(--foreground);
-}
-.fold > summary::-webkit-details-marker { display: none; }
-.fold > summary:hover { background: var(--background-secondary); }
-.fold > summary .icon { color: var(--foreground-secondary-muted); transition: transform .12s ease; }
-.fold:not([open]) > summary .icon { transform: rotate(-90deg); }
-.fold h3 { margin: 0; font-size: var(--fs-base); line-height: 24px; font-weight: 600; color: var(--foreground); }
-.fold-aside { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--foreground-secondary-muted); }
-.fold-body { padding-top: var(--sp-2); }
-.fold-box { border: 1px solid var(--foreground-border); border-radius: var(--radius-md); }
-.fold-box > summary { margin: 0; padding: var(--sp-2) var(--sp-3); min-height: 44px; border-radius: var(--radius-md); }
-.fold-box[open] > summary { border-radius: var(--radius-md) var(--radius-md) 0 0; }
-.fold-box > .fold-body { padding: 0 var(--sp-3) var(--sp-3); }
-
-/* Sessions and activities: one list, rows split by dividers */
+/* Async activities dialog: one list, rows split by dividers */
 .work-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--foreground-border); border-radius: var(--radius-md); }
 .work-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-2-5) var(--sp-3); }
 .work-item + .work-item { border-top: 1px solid var(--foreground-border); }
-/* Inside a boxed section the box is the border; items keep only their dividers */
-.fold-box .work-list { border: 0; }
-.fold-box .work-item { padding-inline: 0; }
 .work-main { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
 .work-title { font-weight: 500; color: var(--foreground); }
 .work-sub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1-5); font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); }
@@ -1335,42 +1320,50 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 .field-row dt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--foreground-secondary-muted); }
 .field-row dd { position: relative; display: flex; align-items: center; gap: var(--sp-1); min-width: 0; min-height: 32px; margin: 0 0 0 calc(var(--sp-1-5) * -1); padding: 0 36px 0 var(--sp-1-5); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
 /* Only editable rows keep room on the right for the pencil */
-.field-row:not(.editable) dd { padding-right: 0; }
+.field-row dd { padding-right: 0; }
 /* Long tag values wrap inside the row instead of running past its edge */
 .field-row dd > .chip-list { min-width: 0; }
 .field-row .tag { white-space: normal; overflow-wrap: anywhere; }
-.field-row.editable dd:hover { background: var(--background-secondary); }
-.field-edit { position: absolute; right: 2px; top: 50%; width: 28px; height: 28px; transform: translateY(-50%); opacity: 0; }
-.field-row.editable dd:hover .field-edit, .field-edit:focus-visible { opacity: 1; }
-/* Respondent panel: the label sits above its value (at any panel width), same size as the value.
-   Expanded into the modal, the label goes beside its value. */
-.detail-body .field-row { display: flex; flex-direction: column; align-items: stretch; gap: 0; min-height: 0; padding: var(--sp-1) 0; }
-.detail-body .field-row dt { line-height: 20px; }
-.detail-body .field-row dd { min-height: 28px; }
-.is-detail-modal .detail-body .field-row { display: grid; align-items: center; gap: var(--sp-3); min-height: 36px; padding: 0; }
-.is-detail-modal .detail-body .field-row dd { min-height: 32px; }
 .field-note { display: inline-flex; align-items: flex-start; gap: var(--sp-1-5); font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); }
 .field-note .icon { margin-top: 2px; }
-.btn-add { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 32px; margin-top: var(--sp-1); margin-left: calc(var(--sp-1-5) * -1); padding: 0 var(--sp-1-5); border: 0; border-radius: var(--radius-sm); background: none; color: var(--foreground-accent); font-weight: 500; }
-.btn-add:hover { background: var(--background-accent-soft); }
 
-/* Glances: one-line panels that expand */
-.glance-group { border: 1px solid var(--foreground-border); border-radius: var(--radius-md); }
-.glance + .glance { border-top: 1px solid var(--foreground-border); }
-.glance > summary { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding: var(--sp-2) var(--sp-3); list-style: none; cursor: pointer; }
-.glance > summary::-webkit-details-marker { display: none; }
-.glance > summary:hover { background: var(--background-secondary); }
-.glance:first-child > summary { border-radius: var(--radius-md) var(--radius-md) 0 0; }
-.glance:last-child:not([open]) > summary { border-radius: 0 0 var(--radius-md) var(--radius-md); }
-.glance:only-child:not([open]) > summary { border-radius: var(--radius-md); }
-.glance > summary .icon { color: var(--foreground-secondary-muted); transform: rotate(-90deg); transition: transform .12s ease; }
-.glance[open] > summary .icon { transform: none; }
-.glance-title { font-weight: 500; color: var(--foreground); }
-.glance-summary { margin-left: auto; font-size: var(--fs-xs); color: var(--foreground-secondary-muted); }
-.glance-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding: 0 var(--sp-3) var(--sp-3) calc(var(--sp-3) + 24px); color: var(--foreground); }
-.glance-body p { margin: 0; }
-
-.detail-dates { display: flex; flex-direction: column; gap: var(--sp-0-5); padding: var(--sp-1) var(--sp-1) 0; font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-muted); }
+/* The panel's groups, split by a line across the panel. Four text styles in the whole panel: the
+   respondent's name, group titles, values and field names (above their value). A value is a button:
+   text is the design system's InlineEdit, and lists (.pf-value) follow its padding, corners and hover.
+   The text lines up with its name, so the box around it reaches a little past the column on both sides. */
+.pf { --pf-inset: calc(var(--sp-3) + 1px); --pf-pad: var(--sp-5); display: flex; flex-direction: column; }
+.pf dl, .pf h3, .pf p { margin: 0; }
+.pf dl { display: flex; flex-direction: column; gap: var(--sp-2); }
+.pf-group + .pf-group { margin: var(--sp-4) calc(var(--pf-pad) * -1) 0; padding: var(--sp-5) var(--pf-pad) 0; border-top: 1px solid var(--foreground-border); }
+.pf h3 { margin-bottom: var(--sp-3); font-size: var(--fs-sm); line-height: 20px; font-weight: 600; color: var(--foreground-primary); }
+.pf-row dt { margin-bottom: 2px; font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); overflow-wrap: anywhere; }
+.pf-row dd { display: flex; min-width: 0; margin: 0 calc(var(--pf-inset) * -1); }
+.pf-value, .pf-static {
+  display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 30px; padding: 3px var(--sp-3);
+  border: 1px solid transparent; border-radius: var(--radius-md); background: none;
+  color: var(--foreground); font: inherit; line-height: 20px; text-align: left; overflow-wrap: anywhere;
+}
+.pf-value { cursor: pointer; }
+.pf-value > .icon { flex: none; margin-left: auto; color: var(--foreground-secondary-muted); opacity: 0; }
+.pf-value:hover { background: var(--background-secondary); }
+.pf-value:hover > .icon, .pf-value:focus-visible > .icon, .pf-value[data-open] > .icon { opacity: 1; }
+.pf-value:focus-visible { outline-offset: -1px; }
+.pf-value[data-open] { background: var(--surface-background); border-color: var(--foreground-input-accent); box-shadow: var(--focus-ring); }
+/* No hover on touch screens: the icon is always there */
+@media (hover: none) { .pf-value > .icon { opacity: 1; } }
+.pf-text { min-width: 0; }
+.pf-text.is-empty, .pf-static.is-empty { color: var(--foreground-secondary-muted); }
+.pf-sub { color: var(--foreground-secondary-muted); white-space: nowrap; }
+.pf-tags { display: flex; flex-wrap: wrap; gap: var(--sp-1); min-width: 0; }
+.pf-tags .tag { white-space: normal; }
+.pf-open { padding: 0 var(--sp-1); border: 0; background: none; color: var(--foreground-accent); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; }
+.pf-open:hover { text-decoration: underline; text-underline-offset: 2px; }
+.pf .pf-past { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--foreground-border); }
+.pf-none { color: var(--foreground-secondary-muted); }
+/* The name in the header: the same field, in the title's text style */
+.detail h2 { display: flex; width: 100%; min-width: 0; }
+.detail-name { flex: none; width: calc(100% + 2 * (var(--sp-3) + 1px)); max-width: none; margin-left: calc((var(--sp-3) + 1px) * -1); }
+.detail-name-text { font: inherit; letter-spacing: inherit; color: inherit; }
 
 /* Details / Screener tabs: they stay at the top while the panel scrolls. The first label lines up
    with the name above it. */
@@ -1392,6 +1385,7 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 .dropdown-placeholder { color: var(--foreground-muted); }
 /* Options shown as tags keep the tag's own width, in the field and in the list */
 .dropdown-value > .tag, .dropdown-menu .menu-item-label > .tag { width: fit-content; }
+
 .screener-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--foreground-border); border-radius: var(--radius-md); }
 .screener-item { display: flex; gap: var(--sp-2-5); padding: var(--sp-3); }
 .screener-list > li + li { border-top: 1px solid var(--foreground-border); }
@@ -1444,6 +1438,7 @@ body.is-resizing { cursor: col-resize; user-select: none; }
   .detail-bar { padding-left: var(--sp-4); }
   .detail-head, .detail-body { padding-left: var(--sp-4); padding-right: var(--sp-4); }
   .detail-tabs { padding-inline: calc(var(--sp-4) - var(--sp-3)); }
+  .pf { --pf-pad: var(--sp-4); }
 }
 .scrim-sheet { display: none; }
 
@@ -1460,7 +1455,7 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .detail, .fold > summary .icon, .glance > summary .icon { transition: none; }
+  .detail { transition: none; }
   /* Metric strip: no glide and no resizing motion; the cards' text crossfades instead (two
      keyframe names, so the fade replays in both directions) */
   .metrics, .list-card, .metric-hint, .metrics-condensed .metric-hint { transition: none; }

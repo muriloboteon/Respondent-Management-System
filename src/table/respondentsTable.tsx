@@ -381,7 +381,7 @@ function ConsentCell({ r }: { r: Respondent }) {
 const helper = createColumnHelper<typeof features, Respondent>()
 
 /** Segments with more values than this get a search field in the cell menu, over a scrolling list. */
-const SEGMENT_SEARCH_FROM = 8
+export const SEGMENT_SEARCH_FROM = 8
 
 /** One column per segment, e.g. "segAge"; values are edited in the cell. */
 function segmentColumn(def: SegmentDef) {

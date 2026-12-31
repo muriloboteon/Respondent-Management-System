@@ -246,6 +246,67 @@ export function initialsFor(name: string) {
   return name.split(' ').map((w) => w.charAt(0)).join('').replace('.', '').slice(0, 2).toUpperCase()
 }
 
+/** An interview the respondent is in or took part in, with its tech check. */
+export interface RespondentInterview {
+  id: string
+  name: string
+  when: string
+  status: 'Scheduled' | 'Completed'
+  tech: string
+}
+
+/**
+ * The respondent's interviews, the upcoming one first. Sample data: a completed interview has no
+ * session on record (the table's Interviews column stays blank), so its name comes from the region,
+ * as in selfCaptures; a new session after it starts with no tech check sent.
+ */
+export function respondentInterviews(r: Respondent): RespondentInterview[] {
+  const done = r.live.s === 'Completed'
+  const upcoming = interviewSessions(r).map((s): RespondentInterview => ({
+    id: String(s.id),
+    name: s.name,
+    when: s.when,
+    status: 'Scheduled',
+    tech: done || r.tech === '—' ? 'Not sent' : r.tech,
+  }))
+  if (!done) return upcoming
+  const name = r.phone?.startsWith('+44') ? 'UK shoppers · Pilot' : 'US shoppers · Pilot'
+  return [...upcoming, { id: 'completed', name, when: r.live.sub, status: 'Completed', tech: r.tech }]
+}
+
+/** A consent form the respondent was given. */
+export interface RespondentConsentForm {
+  id: string
+  name: string
+  /** Where it applies, in words: everything in the project, one interview or one activity. */
+  appliesTo: string
+  /** Display date; unset while it isn't signed. */
+  signedOn?: string
+}
+
+/**
+ * The respondent's consent forms. As in the product, a form is given to the respondent for the whole
+ * project (signed once), to one interview (signed for each) or to one async activity. The table's
+ * Consent form column shows the first kind. Sample data: the US interviews and the UK activity have a
+ * form of their own; respondents not assigned to anything yet have none.
+ */
+export function respondentConsentForms(r: Respondent): RespondentConsentForm[] {
+  const signed = r.consent === 'Signed'
+  const invited = r.ai.s !== 'Not assigned' || r.live.s !== 'Not assigned'
+  const forms: RespondentConsentForm[] = []
+  if (signed || invited) {
+    forms.push({ id: 'general', name: 'General consent', appliesTo: 'all interviews and activities', signedOn: signed ? r.live.sub : undefined })
+  }
+  for (const i of respondentInterviews(r)) {
+    if (!i.name.startsWith('US')) continue
+    forms.push({ id: `interview-${i.id}`, name: 'Recording consent', appliesTo: i.name, signedOn: i.status === 'Completed' ? i.when : undefined })
+  }
+  for (const a of selfCaptures(r)) {
+    if (a.activity.startsWith('UK')) forms.push({ id: 'activity', name: 'Video use consent', appliesTo: a.activity, signedOn: a.completedOn })
+  }
+  return forms
+}
+
 export interface SelfCapture {
   activity: string
   /** Display date, in the same form as the method statuses. */
