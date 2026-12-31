@@ -218,7 +218,7 @@ svg.icon-sm { width: 12px; height: 12px; }
 .col-row:hover .col-drag, .col-row:has(:focus-visible) .col-drag, .col-list.is-dragging .col-drag { opacity: 1; }
 @media (hover: none) { .col-row .col-drag:not(.col-locked) { opacity: 1; } }
 .col-pin { display: inline-flex; flex: none; color: var(--foreground-muted); }
-/* First in the row, though it comes after the checkbox for Tab */
+/* First in the row, though it comes after the checkbox in the page */
 .col-drag { order: -1; flex: none; width: 24px; height: 32px; cursor: grab; touch-action: none; color: var(--foreground-muted); }
 span.col-drag { cursor: default; }
 .col-locked { display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: default; }
