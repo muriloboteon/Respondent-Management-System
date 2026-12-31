@@ -2,3 +2,5 @@ node_modules
 dist
 *.local
 docs
+table-usability-report.md
+table-usability-evidence
