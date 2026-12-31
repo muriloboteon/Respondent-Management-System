@@ -9,6 +9,7 @@ import { PanelText } from './PanelField'
 import { PanelResize } from './PanelResize'
 import { RespondentFields } from './RespondentFields'
 import { ASSIGN_ITEMS, withInterviewSessions } from './respondentActions'
+import type { CustomColumnDef } from '../table/customColumns'
 import { NAME_RULE } from '../table/respondentsTable'
 
 /** Width limits for the docked side panel. */
@@ -17,6 +18,10 @@ export const DETAIL_MAX_W = 720
 
 interface Props {
   r: Respondent
+  /** Whether the project has segments: without them, their group is left out. */
+  hasSegments: boolean
+  /** The project's custom columns, the same as in the table. */
+  customColumns: readonly CustomColumnDef[]
   /** View only: the respondent's information without anything that changes it (Assign, Remove, edits). */
   readOnly?: boolean
   /** True when the detail is expanded into a centered modal. */
@@ -44,7 +49,7 @@ interface Props {
 }
 
 export function DetailPanel({
-  r, readOnly = false, asDialog, resizable, width, closeRef, prevId, nextId, onNavigate, onWidthChange, expanded, onToggleExpand, onClose, onRemove, onUpdate, emailTaken, onOpenTechCheck,
+  r, hasSegments, customColumns, readOnly = false, asDialog, resizable, width, closeRef, prevId, nextId, onNavigate, onWidthChange, expanded, onToggleExpand, onClose, onRemove, onUpdate, emailTaken, onOpenTechCheck,
 }: Props) {
   const [assignOpen, setAssignOpen] = useState(false)
   // Previous and Next keep the focus on their button, so the new name is announced
@@ -148,7 +153,7 @@ export function DetailPanel({
         </header>
 
         <div className="detail-body">
-          <RespondentFields key={r.id} r={r} readOnly={readOnly} onUpdate={onUpdate} emailTaken={emailTaken} onOpenTechCheck={onOpenTechCheck} />
+          <RespondentFields key={r.id} r={r} hasSegments={hasSegments} customColumns={customColumns} readOnly={readOnly} onUpdate={onUpdate} emailTaken={emailTaken} onOpenTechCheck={onOpenTechCheck} />
         </div>
       </div>
 

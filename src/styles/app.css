@@ -1302,8 +1302,7 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 .is-detail-modal .detail-head > * { grid-column: 1; justify-self: start; }
 .is-detail-modal .detail-head > .detail-actions { grid-column: 2; grid-row: 1; align-self: center; flex-wrap: nowrap; padding-top: 0; }
 
-/* Under the name and actions, after the same line that splits the groups */
-.detail-body { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; margin-top: var(--sp-4); padding: var(--sp-5); border-top: 1px solid var(--foreground-border); }
+.detail-body { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; padding: var(--sp-5); }
 
 /* Async activities dialog: one list, rows split by dividers */
 .work-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--foreground-border); border-radius: var(--radius-md); }
@@ -1327,31 +1326,33 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 .field-note { display: inline-flex; align-items: flex-start; gap: var(--sp-1-5); font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); }
 .field-note .icon { margin-top: 2px; }
 
-/* The panel's groups, split by a line across the panel. Four text styles in the whole panel: the
+/* The panel's groups, each in the design system's Card. Four text styles in the whole panel: the
    respondent's name, group titles, values and field names (above their value). A value is a button:
    text is the design system's InlineEdit, and lists (.pf-value) follow its padding, corners and hover.
-   The text lines up with its name, so the box around it reaches a little past the column on both sides. */
-.pf { --pf-inset: calc(var(--sp-3) + 1px); --pf-pad: var(--sp-5); display: flex; flex-direction: column; }
+   The group title, name and text share one edge, so the box reaches past them on both sides, into the
+   card's padding: the card's large one leaves room between the box and the card's border.
+   Every space is a step of the spacing scale. A field's border takes no space of its own: the same width
+   is taken off around it, as in Figma, where a border doesn't add to the layout. */
+.pf { --field-border: 1px; display: flex; flex-direction: column; gap: var(--sp-4); }
 .pf dl, .pf h3, .pf p { margin: 0; }
-.pf dl { display: flex; flex-direction: column; gap: var(--sp-3); }
-.pf-group + .pf-group { margin: var(--sp-4) calc(var(--pf-pad) * -1) 0; padding: var(--sp-5) var(--pf-pad) 0; border-top: 1px solid var(--foreground-border); }
-.pf h3 { margin-bottom: var(--sp-3); font-size: var(--fs-base); line-height: 24px; font-weight: 600; color: var(--foreground-primary); }
-/* The names lead and the values step back: people look for the field first */
-.pf-row dt { margin-bottom: 2px; font-size: var(--fs-sm); line-height: 20px; font-weight: 500; color: var(--foreground); overflow-wrap: anywhere; }
-.pf-row dd { display: flex; min-width: 0; margin: 0 calc(var(--pf-inset) * -1); }
+.pf dl { display: flex; flex-direction: column; gap: var(--sp-4); }
+.pf h3 { font-size: var(--fs-base); line-height: 24px; font-weight: 600; color: var(--foreground); }
+/* The values lead: dark and medium, under a gray, regular name. 4px, and the 4px
+   inside the value's box, add up to the design system's 8px between a label and its value. */
+.pf-row dt { margin-bottom: var(--sp-1); font-size: var(--fs-sm); line-height: 20px; font-weight: 400; color: var(--foreground-secondary-muted); overflow-wrap: anywhere; }
+.pf-row dd { display: flex; min-width: 0; margin: calc(var(--field-border) * -1) calc((var(--sp-3) + var(--field-border)) * -1); }
 .pf-value, .pf-static {
-  display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 30px; padding: 3px var(--sp-3);
-  border: 1px solid transparent; border-radius: var(--radius-md); background: none;
-  color: var(--foreground-secondary-muted); font: inherit; line-height: 20px; text-align: left; overflow-wrap: anywhere;
+  display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: var(--sp-1) var(--sp-3);
+  border: var(--field-border) solid transparent; border-radius: var(--radius-md); background: none;
+  color: var(--foreground); font: inherit; font-weight: 500; line-height: 20px; text-align: left; overflow-wrap: anywhere;
 }
-/* InlineEdit's value; the text being typed keeps the field's own color */
-button.pf-answer { color: var(--foreground-secondary-muted); }
+/* InlineEdit's value, also while it is edited */
+.pf-answer { font-weight: 500; color: var(--foreground); }
+/* No value is said in words ("Not set"), but doesn't stand out as an answer does */
+:is(.pf-text, .pf-static, button.pf-answer).is-empty { font-weight: 400; color: var(--foreground-secondary-muted); }
 .pf-value { cursor: pointer; }
 .pf-value > .icon { flex: none; margin-left: auto; color: var(--foreground-secondary-muted); opacity: 0; }
 .pf-value:hover { background: var(--background-secondary); }
-/* A tag has that same colour, so its field shows a border instead */
-.pf-value:has(> .pf-tags):hover { border-color: var(--foreground-input-muted); background: none; }
-.pf-value[data-open]:has(> .pf-tags) { border-color: var(--foreground-input-accent); }
 .pf-value:hover > .icon, .pf-value:focus-visible > .icon, .pf-value[data-open] > .icon { opacity: 1; }
 .pf-value:focus-visible { outline-offset: -1px; }
 .pf-value[data-open] { background: var(--surface-background); border-color: var(--foreground-input-accent); box-shadow: var(--focus-ring); }
@@ -1361,9 +1362,9 @@ button.pf-answer { color: var(--foreground-secondary-muted); }
 .pf-sub { white-space: nowrap; }
 .pf-tags { display: flex; flex-wrap: wrap; gap: var(--sp-1); min-width: 0; }
 .pf-tags .tag { white-space: normal; }
-.pf-open { padding: 0 var(--sp-1); border: 0; background: none; color: var(--foreground-accent); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; }
+.pf-open { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--sp-1); border: 0; background: none; color: var(--foreground-accent); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; }
 .pf-open:hover { text-decoration: underline; text-underline-offset: 2px; }
-.pf .pf-past { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--foreground-border); }
+.pf .pf-past { padding-top: var(--sp-4); border-top: 1px solid var(--foreground-border); }
 .pf-none { color: var(--foreground-secondary-muted); }
 /* The name in the header: the same field, in the title's text style */
 .detail h2 { display: flex; width: 100%; min-width: 0; }
@@ -1409,7 +1410,6 @@ button.pf-answer { color: var(--foreground-secondary-muted); }
   .panel-open .scrim-sheet { display: block; position: fixed; inset: 0; z-index: 55; background: var(--overlay); }
   .detail-bar { padding-left: var(--sp-4); }
   .detail-head, .detail-body { padding-left: var(--sp-4); padding-right: var(--sp-4); }
-  .pf { --pf-pad: var(--sp-4); }
 }
 .scrim-sheet { display: none; }
 

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Card } from '@discuss-ds/ui'
 import {
   INTERVIEW_ROLES,
   INTERVIEW_SESSIONS,
@@ -16,7 +17,7 @@ import {
   type RespondentInterview,
 } from '@data/respondents'
 import { allTimezones, timezoneDescription, timezoneInfo, timezoneSearchText } from '@data/timezones'
-import { CUSTOM_VALUE_MAX, useCustomColumns } from '../table/customColumns'
+import { CUSTOM_VALUE_MAX, type CustomColumnDef } from '../table/customColumns'
 import { QUALIFICATIONS, qualification, type Qualification } from '../table/qualification'
 import { PHONE_RULE, SEGMENT_SEARCH_FROM, emailRule } from '../table/respondentsTable'
 import { PanelOptions, PanelRow, PanelText, PanelValue } from './PanelField'
@@ -24,6 +25,8 @@ import { StatusTag, Tag } from './Tag'
 
 interface Props {
   r: Respondent
+  hasSegments: boolean
+  customColumns: readonly CustomColumnDef[]
   readOnly: boolean
   onUpdate: (patch: Partial<Respondent>) => void
   /** Whether another respondent has this email. */
@@ -35,12 +38,14 @@ interface Props {
 const text = (value: string) => <span className="pf-text">{value}</span>
 const tags = (values: readonly string[]) => <span className="pf-tags">{values.map((v) => <Tag key={v}>{v}</Tag>)}</span>
 
-/** A titled group. Always open: the groups are short, and people read across them. */
+/** A titled group, in a card. Always open: the groups are short, and people read across them. */
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="pf-group">
-      <h3>{title}</h3>
-      {children}
+    <section>
+      <Card padding="lg">
+        <h3>{title}</h3>
+        {children}
+      </Card>
     </section>
   )
 }
@@ -66,8 +71,7 @@ function InterviewResults({ interview: i, onOpenTechCheck }: { interview: Respon
  * The panel's content: everything about a respondent, each name above its value. What the table edits is
  * edited here too, in the same way; the rest is plain text in both.
  */
-export function RespondentFields({ r, readOnly, onUpdate, emailTaken, onOpenTechCheck }: Props) {
-  const customColumns = useCustomColumns()
+export function RespondentFields({ r, hasSegments, customColumns, readOnly, onUpdate, emailTaken, onOpenTechCheck }: Props) {
   const contactLocked = !canEditContact(r)
   const lockedText = r.src === 'rio' ? 'Not shared' : 'Hidden'
   const lockedNote = r.src === 'rio' ? 'Respondent.io shares no contact info for this recruit.' : 'Limit Access to PII is on for your role.'
@@ -87,12 +91,12 @@ export function RespondentFields({ r, readOnly, onUpdate, emailTaken, onOpenTech
       <Group title="Contact">
         <dl>
           <PanelRow label="Email">
-            {contactLocked ? <PanelValue title={lockedNote}>{lockedText}</PanelValue> : (
+            {contactLocked ? <PanelValue empty title={lockedNote}>{lockedText}</PanelValue> : (
               <PanelText label="Email" value={r.email ?? ''} rule={emailRule(emailTaken)} readOnly={readOnly} onCommit={(v) => onUpdate({ email: v || undefined })} />
             )}
           </PanelRow>
           <PanelRow label="Phone">
-            {contactLocked ? <PanelValue title={lockedNote}>{lockedText}</PanelValue> : (
+            {contactLocked ? <PanelValue empty title={lockedNote}>{lockedText}</PanelValue> : (
               <PanelText label="Phone" value={r.phone ?? ''} rule={PHONE_RULE} readOnly={readOnly} onCommit={(v) => onUpdate({ phone: v || undefined })} />
             )}
           </PanelRow>
@@ -146,37 +150,39 @@ export function RespondentFields({ r, readOnly, onUpdate, emailTaken, onOpenTech
         </dl>
       </Group>
 
-      <Group title="Segments">
-        <dl>
-          {SEGMENTS.map((s) => {
-            const values = r.segments[s.key] ?? []
-            return (
-              <PanelRow key={s.key} label={s.label}>
-                <PanelOptions
-                  label={s.label}
-                  anchorKey={`panel:segment-${s.key}`}
-                  value={values}
-                  options={s.options}
-                  search={s.options.length > SEGMENT_SEARCH_FROM ? { label: `Search ${s.label}` } : undefined}
-                  multi={s.multi}
-                  emptyLabel={s.multi ? undefined : 'Not set'}
-                  readOnly={readOnly}
-                  onCommit={(next) => onUpdate({ segments: { ...r.segments, [s.key]: next.filter(Boolean) } })}
-                >
-                  {tags(values)}
-                </PanelOptions>
-              </PanelRow>
-            )
-          })}
-        </dl>
-      </Group>
+      {hasSegments && (
+        <Group title="Segments">
+          <dl>
+            {SEGMENTS.map((s) => {
+              const values = r.segments[s.key] ?? []
+              return (
+                <PanelRow key={s.key} label={s.label}>
+                  <PanelOptions
+                    label={s.label}
+                    anchorKey={`panel:segment-${s.key}`}
+                    value={values}
+                    options={s.options}
+                    search={s.options.length > SEGMENT_SEARCH_FROM ? { label: `Search ${s.label}` } : undefined}
+                    multi={s.multi}
+                    emptyLabel={s.multi ? undefined : 'Not set'}
+                    readOnly={readOnly}
+                    onCommit={(next) => onUpdate({ segments: { ...r.segments, [s.key]: next.filter(Boolean) } })}
+                  >
+                    {tags(values)}
+                  </PanelOptions>
+                </PanelRow>
+              )
+            })}
+          </dl>
+        </Group>
+      )}
 
       {customColumns.length > 0 && (
         <Group title="Custom columns">
           <dl>
             {customColumns.map((c) => (
               <PanelRow key={c.id} label={c.label}>
-                {c.pii && limitPII ? <PanelValue>Hidden</PanelValue> : (
+                {c.pii && limitPII ? <PanelValue empty>Hidden</PanelValue> : (
                   <PanelText
                     label={c.label}
                     value={r.custom?.[c.id] ?? ''}

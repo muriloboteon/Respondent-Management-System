@@ -19,9 +19,9 @@ export function PanelRow({ label, children }: { label: string; children: ReactNo
   )
 }
 
-/** A value that isn't edited. */
-export function PanelValue({ title, children }: { title?: string; children: ReactNode }) {
-  return <span className="pf-static" title={title}>{children}</span>
+/** A value that isn't edited. `empty`: said in words because there is no value ("Not set", "Not shared"). */
+export function PanelValue({ empty = false, title, children }: { empty?: boolean; title?: string; children: ReactNode }) {
+  return <span className={empty ? 'pf-static is-empty' : 'pf-static'} title={title}>{children}</span>
 }
 
 /**
@@ -40,13 +40,13 @@ export function PanelText({ label, value, rule, readOnly, wraps = false, classNa
   textClassName?: string
   onCommit: (next: string) => void
 }) {
-  if (readOnly) return <PanelValue>{value || 'Not set'}</PanelValue>
+  if (readOnly) return <PanelValue empty={!value}>{value || 'Not set'}</PanelValue>
   const clean = (draft: string) => draft.replace(/\s*\n\s*/g, ' ').trim()
   return (
     <InlineEdit
       aria-label={label}
       className={`w-full ${className}`}
-      textClassName={textClassName}
+      textClassName={value ? textClassName : `${textClassName} is-empty`}
       multiline={wraps}
       submitOnEnter={wraps}
       // On one line, a long value is cut off at the panel's edge
@@ -71,7 +71,7 @@ export function PanelOptions({ readOnly, children, ...props }: OptionsProps & { 
   const [open, setOpen] = useState<MenuStart | null>(null)
   const empty = props.value.length === 0
 
-  if (readOnly) return <PanelValue>{empty ? 'Not set' : children}</PanelValue>
+  if (readOnly) return <PanelValue empty={empty}>{empty ? 'Not set' : children}</PanelValue>
   return (
     <>
       <button
@@ -90,7 +90,7 @@ export function PanelOptions({ readOnly, children, ...props }: OptionsProps & { 
           setOpen({ query: '', toClear: false })
         }}
       >
-        {empty ? <span className="pf-text">Not set</span> : children}
+        {empty ? <span className="pf-text is-empty">Not set</span> : children}
         <Icon name="caretDown" />
       </button>
       {open &&

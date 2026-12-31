@@ -70,7 +70,7 @@ import { MetricStrip } from './components/MetricStrip'
 import { FEATURES } from './features'
 import { useStoredState } from './hooks/useStoredState'
 import { moveColumn, shownNeighbour } from './table/columnOrder'
-import { withScreenerAnswers } from './table/screener'
+import { SCREENER_COLUMNS, withScreenerAnswers } from './table/screener'
 import { DEFAULT_COLUMN_SIZING, isDefaultColumnSizing, loadColumnSizing, saveColumnSizing } from './table/columnSizingStorage'
 import { withFilteredWidths } from './table/filteredWidths'
 import {
@@ -118,6 +118,7 @@ const EMPTY_VIEW_LIST = [EMPTY_VIEW]
 const NO_MATCH_QUERY = 'Zara Whitfield'
 /** "No segments": the table with only its standard columns (no segments). */
 const isSegmentColumn = (id: string) => columns.some((c) => c.id === id && c.meta?.kind === 'seg')
+const SCREENER_COLUMN_IDS = new Set(SCREENER_COLUMNS.map((c) => c.id))
 const STANDARD_COLUMNS = columns.filter((c) => !isSegmentColumn(c.id!))
 /** "Loading, then loaded": how long the skeleton rows stay. */
 const LOADING_MS = 2500
@@ -375,8 +376,16 @@ function RespondentsPage() {
   const noSegments = scenario.id === 'no-segments' || scenario.id === 'empty-no-segments'
   /** "View only": the user can see respondents but not change them, so nothing to edit is offered. */
   const readOnly = scenario.id === 'view-only'
-  const customColumns = useCustomColumns()
-  const tableColumns = useMemo(() => withCustomColumns(noSegments ? STANDARD_COLUMNS : columns, customColumns), [noSegments, customColumns])
+  const allCustomColumns = useCustomColumns()
+  // A project without segments has no screener yet either.
+  const customColumns = useMemo(
+    () => (noSegments ? allCustomColumns.filter((c) => !SCREENER_COLUMN_IDS.has(c.id)) : allCustomColumns),
+    [noSegments, allCustomColumns],
+  )
+  const tableColumns = useMemo(
+    () => withCustomColumns(noSegments ? STANDARD_COLUMNS : columns, customColumns),
+    [noSegments, customColumns],
+  )
   const shownSizing = useMemo(() => {
     const filtered = new Set(activeConditions(filters.conditions).flatMap((c) => getProperty(c.prop).column ?? []))
     return withFilteredWidths(columnSizing, tableColumns, filtered, columnPinning.start ?? [])
@@ -1047,6 +1056,8 @@ function RespondentsPage() {
           {selected && hasDetails && !filterPanel && !tool && (
             <DetailPanel
               r={selected}
+              hasSegments={!noSegments}
+              customColumns={customColumns}
               readOnly={readOnly}
               asDialog={modalOpen}
               resizable={docked}
