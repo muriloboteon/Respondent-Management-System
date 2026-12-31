@@ -18,6 +18,7 @@ import { Checkbox } from './Checkbox'
 import { anchorFor, useAnchoredPosition } from './FloatingMenu'
 import { CELL_START, focusAfterEdit, type EditEnd } from './gridCells'
 import { Icon } from './Icon'
+import { focusMenuItem, focusOnOpen, moveMenuFocus } from './menuFocus'
 
 /** Limits on a text cell's value (trimmed, as it is saved). */
 export interface TextRule {
@@ -371,7 +372,7 @@ function OptionsMenu({
     }
     const items = focusables()
     const current = ref.current!.querySelector<HTMLElement>('[aria-checked="true"], input:checked')
-    ;(current ?? items[0])?.focus({ preventScroll: true })
+    focusOnOpen(ref.current!, current ?? items[0])
   }, [])
 
   const q = query.trim().toLowerCase()
@@ -386,6 +387,12 @@ function OptionsMenu({
     onCommit(value.includes(opt) ? value.filter((v) => v !== opt) : options.filter((o) => o === opt || value.includes(o)))
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    // Tab closes the menu and goes back to the cell, as Escape does; the arrows reach every option and the search.
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      onClose(true)
+      return
+    }
     const inSearch = e.target === input.current
     // Typing on an option goes to the search field.
     if (search && !inSearch && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -401,9 +408,10 @@ function OptionsMenu({
     }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     e.preventDefault()
-    const items = focusables()
-    const i = items.indexOf(document.activeElement as HTMLElement)
-    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus()
+    // From an empty search, ↓ goes to the current choice, which the list opened on, not back to the top.
+    const current = inSearch && !q && e.key === 'ArrowDown' && list.current!.querySelector<HTMLElement>('[aria-checked="true"]')
+    if (current) focusMenuItem(current)
+    else moveMenuFocus(focusables(), e.key === 'ArrowDown' ? 1 : -1)
   }
 
   const searchField = search && (

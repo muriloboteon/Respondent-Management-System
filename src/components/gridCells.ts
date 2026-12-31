@@ -28,14 +28,34 @@ export const GRID_CELL = '.th[data-row], .td[data-row], .row-head[data-row]'
 const cellsOf = (row: Element) => Array.from(row.children).filter((c): c is HTMLElement => c.matches(GRID_CELL))
 
 /**
+ * Scrolls the table only as far as it takes to show a cell: one row down moves it one row. The browser's
+ * own scroll on focus centres the cell instead, which jumps several rows and loses the reader's place.
+ */
+export function revealCell(el: HTMLElement) {
+  const cell = el.closest<HTMLElement>(GRID_CELL) ?? el
+  const scroller = cell.closest<HTMLElement>('.table-scroll')
+  const top = scroller?.scrollTop ?? 0
+  const left = scroller?.scrollLeft ?? 0
+  cell.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  if (!scroller) return
+  // The header and the pinned columns are always in view, so reaching them doesn't scroll that way.
+  if (cell.closest('.thead-group')) scroller.scrollTop = top
+  if (cell.matches('.sticky, .pinned, .row-head')) scroller.scrollLeft = left
+}
+
+/**
  * Focuses a cell. A row number cell holds one control, its checkbox, which gets the focus itself
  * (as the WAI-ARIA grid pattern does for a cell with a single widget), so screen readers say its state.
  */
 export function focusCell(cell: HTMLElement | null) {
   if (!cell) return
   const target = cell.classList.contains('row-head') ? (cell.querySelector<HTMLElement>(CHECKBOX) ?? cell) : cell
-  target.focus()
+  target.focus({ preventScroll: true })
+  revealCell(cell)
 }
+
+/** The respondents grid's one Tab stop: the last cell used, or the first one when that cell is gone. */
+export const gridTabStop = () => document.querySelector<HTMLElement>('.tbl [tabindex="0"]')
 
 /** The cell a move lands on, or null at the grid's edge. */
 export function cellFrom(td: Element, move: CellMove): HTMLElement | null {

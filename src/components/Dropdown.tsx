@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useDismiss } from '../hooks/useDismiss'
 import { anchorFor, useAnchoredPosition } from './FloatingMenu'
 import { Icon } from './Icon'
+import { focusOnOpen, moveMenuFocus } from './menuFocus'
 
 /**
  * A labelled single-choice field: a trigger shaped like a text field opens the app's own option
@@ -80,7 +81,7 @@ function DropdownMenu<T extends string>({ label, anchorKey, value, options, rend
   useAnchoredPosition(ref, anchorKey, 'start', true)
   useLayoutEffect(() => {
     const current = ref.current!.querySelector<HTMLElement>('[aria-checked="true"]') ?? ref.current!.querySelector<HTMLElement>('.menu-item')
-    current?.focus({ preventScroll: true })
+    focusOnOpen(ref.current!, current)
   }, [])
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -90,9 +91,7 @@ function DropdownMenu<T extends string>({ label, anchorKey, value, options, rend
     }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     e.preventDefault()
-    const items = Array.from(ref.current!.querySelectorAll<HTMLButtonElement>('.menu-item'))
-    const i = items.indexOf(document.activeElement as HTMLButtonElement)
-    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus()
+    moveMenuFocus(Array.from(ref.current!.querySelectorAll<HTMLElement>('.menu-item')), e.key === 'ArrowDown' ? 1 : -1)
   }
 
   return (

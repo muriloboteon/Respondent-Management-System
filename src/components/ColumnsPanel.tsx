@@ -1,10 +1,11 @@
 import type { ReactTable } from '@tanstack/react-table'
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Respondent } from '@data/respondents'
 import { canMoveColumn, moveColumn, orderedColumns, sameZone, type OrderColumn } from '../table/columnOrder'
 import type { features } from '../table/respondentsTable'
 import { Checkbox } from './Checkbox'
 import { Icon } from './Icon'
+import { openedByPointer } from './menuFocus'
 import { Tag } from './Tag'
 import { TruncatedText } from './Tooltip'
 
@@ -66,6 +67,11 @@ export function ColumnsPanel({ table, onNotify }: { table: Table; onNotify: (tex
   const allShown = hideable.length > 0 && shownCount === hideable.length
   const empty = q ? [] : emptyShownColumns(table)
 
+  // Opened from the keyboard, it starts on its search.
+  useEffect(() => {
+    if (!openedByPointer()) listRef.current?.querySelector<HTMLElement>('input[type="search"]')?.focus()
+  }, [])
+
   const focusIn = (id: string, selector: string) =>
     requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(`[data-col="${id}"] ${selector}`)?.focus())
 
@@ -125,6 +131,12 @@ export function ColumnsPanel({ table, onNotify }: { table: Table; onNotify: (tex
     setAnnounce(`${nameOf(column)} moved to position ${at + (up ? 0 : 2)} of ${zone.length}`)
     // The row moves in the list; keep focus on its handle.
     focusIn(column.id, '.col-drag')
+  }
+
+  const hideEmpty = () => {
+    hideEmptyColumns(table, onNotify)
+    // The button goes away with the empty columns, so focus moves to the search at the panel's top.
+    listRef.current?.querySelector<HTMLElement>('input[type="search"]')?.focus()
   }
 
   const row = (c: OrderColumn) => {
@@ -216,7 +228,7 @@ export function ColumnsPanel({ table, onNotify }: { table: Table; onNotify: (tex
       {empty.length > 0 && (
         <div className="cols-tip">
           <p className="cols-tip-text">{empty.length === 1 ? '1 column has no values' : `${empty.length} columns have no values`}</p>
-          <button type="button" className="btn btn-sm btn-outline" onClick={() => hideEmptyColumns(table, onNotify)}>
+          <button type="button" className="btn btn-sm btn-outline" onClick={hideEmpty}>
             {empty.length === 1 ? 'Hide' : 'Hide all'}
           </button>
         </div>

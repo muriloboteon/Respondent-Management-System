@@ -4,6 +4,7 @@ import { useDismiss } from '../hooks/useDismiss'
 import { CUSTOM_COLUMN_NAME_MAX, customColumnNameError } from '../table/customColumns'
 import { Checkbox } from './Checkbox'
 import { anchorFor, useAnchoredPosition } from './FloatingMenu'
+import { keepTabInside } from './keepTabInside'
 
 /** The "+" at the end of the table's header, which the popover opens under. */
 export const ADD_COLUMN_ANCHOR = 'add-column'
@@ -62,7 +63,7 @@ export function NewColumnPopover({
   }
 
   return (
-    <form ref={ref} className="new-column-pop" role="dialog" aria-label={editing ? 'Edit column' : 'New column'} onSubmit={submit} noValidate>
+    <form ref={ref} className="new-column-pop" role="dialog" aria-label={editing ? 'Edit column' : 'New column'} onSubmit={submit} onKeyDown={keepTabInside} noValidate>
       <Input
         id="new-column-name"
         label="Column name"

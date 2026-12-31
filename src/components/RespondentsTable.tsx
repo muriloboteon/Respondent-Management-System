@@ -10,6 +10,7 @@ import { ENTRY_ROW_ID, EntryRow } from './EntryRow'
 import { CELL_PEEK, CELL_START, CHECKBOX, GRID_CELL, HEADER_ROW_ID, SELECT_COL_ID, cellFrom, cellMove, focusCell, startsEdit } from './gridCells'
 import { filterMarkAnchor } from './FilterPopover'
 import { Icon } from './Icon'
+import { openedByPointer } from './menuFocus'
 import { ADD_COLUMN_ANCHOR } from './NewColumnPopover'
 import { IconLabel, TIP_HIDE, TruncatedText, useHoverTooltip } from './Tooltip'
 import { isHeaderDragClick, useHeaderDrag } from './useHeaderDrag'
@@ -263,7 +264,7 @@ function HeaderCell({ table, header, sticky, dragged, tabIndex, onDragStart }: {
   const name = String(column.columnDef.header)
   const hasMenu = !isRowHeader
   const descId = `th-desc-${column.id}`
-  const keys = [canSort && 'Enter to sort', hasMenu && 'Alt+Down for column options', column.getCanResize() && 'Alt+Left or Alt+Right to resize'].filter(Boolean).join(', ')
+  const keys = [canSort && 'Enter to sort', hasMenu && 'Tab or Alt+Down for column options', column.getCanResize() && 'Alt+Left or Alt+Right to resize'].filter(Boolean).join(', ')
   const filter = meta.columnFilter(column.id)
   const description = [columnHint(colMeta.kind), filter && `Filtered: ${filter.text}`, keys].filter(Boolean).map((s) => `${s}.`).join(' ')
   const filterMark = filter && <FilterMark columnId={column.id} name={name} filter={filter} />
@@ -285,7 +286,10 @@ function HeaderCell({ table, header, sticky, dragged, tabIndex, onDragStart }: {
     // A click on the title, the filter mark or the ⋮ button, or the focus coming back from the column menu, leaves the
     // focus on the cell itself, as with the arrow keys. Without scrolling: a header cut off at the table's
     // edge would jump to the middle under its open menu.
+    // Tab from the cell is what puts the focus on the ⋮ button, where it also comes back from the menu it opened.
     onFocus: (e: FocusEvent<HTMLElement>) => {
+      const from = e.relatedTarget as Element | null
+      if ((e.target as Element).matches('.th-menu') && !openedByPointer() && (from === e.currentTarget || from?.closest('.menu'))) return
       if ((e.target as Element).matches('.th-label, .th-filter, .th-menu')) e.currentTarget.focus({ preventScroll: true })
     },
     ...stickyProps(base, sticky, isRowHeader),
@@ -378,7 +382,7 @@ function HeaderCell({ table, header, sticky, dragged, tabIndex, onDragStart }: {
  * don't all fit. On other cells Enter and Space press the cell's button; in the Respondent cell Enter, Shift+F10
  * or the menu key opens the row actions ("Open details" is one of them, in a release with the details drawer),
  * and Tab moves into the cell, onto the button that opens them. Rows are picked only in the row number column, with Space on its checkbox.
- * On a header cell (like AG Grid and MUI X): Enter sorts, Alt+↓, Ctrl+Enter or Shift+F10 opens the
+ * On a header cell (like AG Grid and MUI X): Enter sorts, Tab moves onto the ⋮ button, Alt+↓, Ctrl+Enter or Shift+F10 opens the
  * column menu, Alt+← and Alt+→ resize the column (see HeaderCell), and Escape hides the hover tooltip. The checkboxes in the row
  * number column get the focus themselves, so Space works on them as usual.
  */
@@ -408,6 +412,13 @@ function onCellKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     e.preventDefault()
     td.querySelector<HTMLElement>(selector)?.click()
   }
+  /** Tab goes into the cell, onto its ⋮ button; from there Tab leaves the grid and Shift+Tab comes back to the cell. */
+  const focusMenuButton = (selector: string) => {
+    const button = td.querySelector<HTMLElement>(selector)
+    if (!button) return
+    e.preventDefault()
+    button.focus({ preventScroll: true })
+  }
   if (td.dataset.row === HEADER_ROW_ID) {
     if (e.key === 'Escape') hideHeaderTip(td)
     else if (e.key === ' ' && td.querySelector(CHECKBOX)) press(CHECKBOX)
@@ -424,7 +435,7 @@ function onCellKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     } else if (e.key === 'Enter' && td.classList.contains('th-sortable')) {
       e.preventDefault()
       td.click()
-    }
+    } else if (e.key === 'Tab' && !e.shiftKey) focusMenuButton('.th-menu')
     return
   }
   const tags = td.querySelector<HTMLElement>('.chip-list[data-overflow]')
@@ -432,13 +443,7 @@ function onCellKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === ' ') press(CHECKBOX)
   } else if (td.classList.contains('sticky')) {
     if (e.key === 'Enter' || e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) press('.row-menu')
-    else if (e.key === 'Tab' && !e.shiftKey) {
-      // Into the cell, onto its ⋮ button; from there Tab leaves the grid and Shift+Tab comes back to the cell.
-      const menuBtn = td.querySelector<HTMLElement>('.row-menu')
-      if (!menuBtn) return
-      e.preventDefault()
-      menuBtn.focus()
-    }
+    else if (e.key === 'Tab' && !e.shiftKey) focusMenuButton('.row-menu')
   } else if (e.key === ' ' && tags) {
     // Tags that don't all fit: Space shows every one, like the MUI X Data Grid's multi-select cells.
     e.preventDefault()
@@ -503,17 +508,23 @@ export function RespondentsTable({
   const [viewWidth, setViewWidth] = useState<number | null>(null)
   /** Visible height of the body, under the header: how many skeleton rows fill it. */
   const [bodyHeight, setBodyHeight] = useState<number | null>(null)
+  /** Height of the sticky header: rows reached with the keyboard scroll clear of it. */
+  const [headHeight, setHeadHeight] = useState(0)
   useLayoutEffect(() => {
     const el = scrollRef.current
     if (!el) return
+    const head = el.querySelector<HTMLElement>('.thead-group')
     const observer = new ResizeObserver(() => {
+      const headH = head?.offsetHeight ?? 0
+      setHeadHeight(headH)
       setViewWidth(el.clientWidth)
       // Capped by the window: on short screens the table isn't boxed, and its height follows its rows.
       const visible = Math.min(el.clientHeight, window.innerHeight - Math.max(0, el.getBoundingClientRect().top))
-      setBodyHeight(visible - (el.querySelector<HTMLElement>('.thead-group')?.offsetHeight ?? 0))
+      setBodyHeight(visible - headH)
       onWidthChange?.(el.clientWidth)
     })
     observer.observe(el)
+    if (head) observer.observe(head)
     return () => observer.disconnect()
   }, [onWidthChange])
 
@@ -572,7 +583,7 @@ export function RespondentsTable({
   }))
 
   return (
-    <div ref={scrollRef} className="table-scroll" style={{ scrollPaddingLeft: pinnedWidth }} onScroll={onScroll}>
+    <div ref={scrollRef} className="table-scroll" style={{ scrollPaddingTop: headHeight, scrollPaddingLeft: pinnedWidth }} onScroll={onScroll}>
       {overlay}
       <div
         role="grid"

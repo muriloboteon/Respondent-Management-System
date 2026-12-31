@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, 
 import { useDismiss } from '../hooks/useDismiss'
 import { GRID_CELL } from './gridCells'
 import { Icon, type IconName } from './Icon'
+import { focusOnOpen, moveMenuFocus } from './menuFocus'
 
 export interface MenuItem {
   label: string
@@ -132,7 +133,7 @@ export function FloatingMenu({
 
   useAnchoredPosition(ref, anchorKey, align)
   useLayoutEffect(() => {
-    ref.current?.querySelector<HTMLButtonElement>('.menu-item:not(:disabled)')?.focus({ preventScroll: true })
+    focusOnOpen(ref.current!, ref.current!.querySelector<HTMLElement>('.menu-item:not(:disabled)'))
   }, [anchorKey])
 
   const openSubmenu = (label: string, focus: boolean) => {
@@ -141,6 +142,12 @@ export function FloatingMenu({
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    // Tab leaves the menu: it closes, submenu included, and the focus goes back to where it opened from.
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      close(true)
+      return
+    }
     const current = document.activeElement as HTMLButtonElement
     if (e.key === 'ArrowRight' && current.dataset.sub) {
       e.preventDefault()
@@ -196,6 +203,7 @@ export function FloatingMenu({
           item={subItem}
           focus={subFocus}
           onBack={closeSub}
+          onLeave={() => close(true)}
           onPick={(picked) => {
             picked.onSelect?.()
             close(true)
@@ -208,9 +216,7 @@ export function FloatingMenu({
 
 /** Moves focus to the next (1) or previous (-1) enabled item of a menu, wrapping around. */
 function moveFocus(menu: HTMLElement, step: 1 | -1) {
-  const enabled = Array.from(menu.querySelectorAll<HTMLButtonElement>('.menu-item:not(:disabled)'))
-  const i = enabled.indexOf(document.activeElement as HTMLButtonElement)
-  enabled[(i + step + enabled.length) % enabled.length]?.focus()
+  moveMenuFocus(Array.from(menu.querySelectorAll<HTMLElement>('.menu-item:not(:disabled)')), step)
 }
 
 function ItemContent({ item }: { item: MenuItem }) {
@@ -248,12 +254,15 @@ function Submenu({
   item,
   focus,
   onBack,
+  onLeave,
   onPick,
 }: {
   parent: RefObject<HTMLDivElement | null>
   item: MenuItem
   focus: boolean
   onBack: () => void
+  /** Tab: closes the whole menu. */
+  onLeave: () => void
   onPick: (item: MenuItem) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -290,13 +299,16 @@ function Submenu({
   }, [parent, item.label])
 
   useLayoutEffect(() => {
-    if (focus) ref.current?.querySelector<HTMLButtonElement>('.menu-item:not(:disabled)')?.focus({ preventScroll: true })
+    if (focus) focusOnOpen(ref.current!, ref.current!.querySelector<HTMLElement>('.menu-item:not(:disabled)'))
   }, [focus])
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'ArrowLeft') {
       e.preventDefault()
       onBack()
+    } else if (e.key === 'Tab') {
+      e.preventDefault()
+      onLeave()
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       moveFocus(ref.current!, e.key === 'ArrowDown' ? 1 : -1)

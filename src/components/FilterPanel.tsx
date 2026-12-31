@@ -27,7 +27,9 @@ import {
 import { draftOf, useFacet, type FacetProps } from '../filters/useFacet'
 import { CATEGORY_LABELS, allProperties, getProperty, hasProperty, type PropCategory, type PropertyDef } from '../filters/properties'
 import { Checkbox } from './Checkbox'
+import { closeOnEscape } from './closeOnEscape'
 import { Icon } from './Icon'
+import { openedByPointer } from './menuFocus'
 import { PanelResize } from './PanelResize'
 
 /** The filters drawer takes the detail panel's place; its own width, within these limits. */
@@ -162,7 +164,20 @@ function Facet(props: FacetProps) {
     <>
       {operator}
       {order.length > SEARCH_FROM && (
-        <SearchBar className="search-bar-sm" size="sm" aria-label={`Search ${prop.label} values`} placeholder="Search…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <SearchBar
+          className="search-bar-sm"
+          size="sm"
+          aria-label={`Search ${prop.label} values`}
+          placeholder="Search…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          // Escape clears the search first, then closes the panel.
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape' || !query) return
+            e.stopPropagation()
+            setQuery('')
+          }}
+        />
       )}
       <div className="fpanel-values" role="group" aria-label={`${prop.label} values`}>
         {shown.map(([v, text]) => {
@@ -252,9 +267,11 @@ export function FilterPanel({ filters, data, toProject, resizable, width, onWidt
       head?.focus({ preventScroll: true })
     })
   }
-  // Opened on a property (a chip, or a column's "Filter…"): it shows at the top, open.
+  // Opened on a property (a chip, or a column's "Filter…"): it shows at the top, open. Opened from the
+  // Filters button with the keyboard, it starts on "Add a filter".
   useEffect(() => {
     if (focus.prop) addProperty(focus.prop)
+    else if (!openedByPointer()) input.current?.focus()
   }, [focus.seq])
 
   const toggle = (id: string) =>
@@ -351,6 +368,7 @@ export function FilterPanel({ filters, data, toProject, resizable, width, onWidt
       id="filter-panel"
       className="detail filter-panel"
       aria-labelledby="filters-h"
+      onKeyDown={closeOnEscape(onClose)}
     >
       {resizable && (
         <PanelResize label="Resize filters panel" width={width} min={FILTER_MIN_W} max={FILTER_MAX_W} onWidthChange={onWidthChange} />

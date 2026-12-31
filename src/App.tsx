@@ -43,6 +43,8 @@ import { ADD_COLUMN_ANCHOR, NewColumnPopover } from './components/NewColumnPopov
 import { addCustomColumn, editCustomColumn, removeCustomColumn, useCustomColumns } from './table/customColumns'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { anchorFor } from './components/FloatingMenu'
+import { ENTRY_ROW_ID } from './components/EntryRow'
+import { focusCell, gridTabStop } from './components/gridCells'
 import { ViewOnlyBadge } from './components/ViewOnlyBadge'
 import { RemoveConfirm } from './components/RemoveConfirm'
 import { BulkActions } from './components/BulkActions'
@@ -560,7 +562,28 @@ function RespondentsPage() {
     setRowSelection((sel) => Object.fromEntries(Object.entries(sel).filter(([id]) => !ids.has(id))))
     if (selectedId && ids.has(selectedId)) setSelectedId(null)
     setLastAdded(null)
+    // Back to the entry row, where the rows were added from: its last used cell, or the name.
+    requestAnimationFrame(() => {
+      const used = document.querySelector<HTMLElement>('.entry-row .td[tabindex="0"]')
+      if (used) focusCell(used)
+      else focusRespondent()
+    })
   }
+  /** Closes the "respondents added" notice; the focus goes back to the last cell used. */
+  const dismissAdded = () => {
+    setLastAdded(null)
+    requestAnimationFrame(() => focusCell(gridTabStop()))
+  }
+  /**
+   * Focuses a respondent's name cell once the table has rendered. Without one, the entry row's; when
+   * the filters leave no row at all, the empty state's button.
+   */
+  const focusRespondent = (id?: string) =>
+    requestAnimationFrame(() => {
+      const cell = (row: string) => document.querySelector<HTMLElement>(`.td[data-row="${CSS.escape(row)}"][data-col="respondent"]`)
+      const target = (id && cell(id)) || cell(ENTRY_ROW_ID) || document.querySelector<HTMLElement>('.empty-state button')
+      focusCell(target)
+    })
   /** Opens the remove confirmation; the bulk actions, row menu and detail panel all use it. */
   const askRemove = (ids: string[]) => {
     setMenu(null)
@@ -591,6 +614,11 @@ function RespondentsPage() {
   const at = selectedId ? order.indexOf(selectedId) : -1
   const prevId = at > 0 ? order[at - 1] : null
   const nextId = at >= 0 && at < order.length - 1 ? order[at + 1] : null
+  /** The row left closest to the ones removed: the one after the last of them, else the one before. */
+  const neighbourOf = (ids: string[]) => {
+    const last = Math.max(...ids.map((id) => order.indexOf(id)))
+    return order[last + 1] ?? order.slice(0, last).reverse().find((id) => !ids.includes(id))
+  }
 
   // Expanded detail (modal): lock page scroll, move focus in, close on Escape.
   useEffect(() => {
@@ -651,7 +679,7 @@ function RespondentsPage() {
   }
 
   const focusColumnHeader = (id: string) =>
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.thead .th[data-col="${CSS.escape(id)}"]`)?.focus())
+    requestAnimationFrame(() => focusCell(document.querySelector<HTMLElement>(`.thead .th[data-col="${CSS.escape(id)}"]`)))
   const editingCustom = customColumns.find((c) => c.id === editingColumn)
   const deletingCustom = customColumns.find((c) => c.id === deletingColumn)
   /** Deletes a custom column with its values, and takes it out of the filters, the sort and the column setup. */
@@ -713,7 +741,21 @@ function RespondentsPage() {
       if (right) position.push({ label: 'Move right', icon: 'arrowRight', onSelect: () => moveColumn(table, column.id, right.id, 'after') })
       if (position.length) groups.push(position)
       groups.push([
-        ...(column.getCanHide() ? [{ label: 'Hide column', icon: 'eyeSlash', onSelect: () => column.toggleVisibility(false) } as const] : []),
+        ...(column.getCanHide()
+          ? [
+              {
+                label: 'Hide column',
+                icon: 'eyeSlash',
+                onSelect: () => {
+                  // Its header goes away with the focus on it: move to the next header, else the previous one.
+                  const shown = table.getHeaderGroups()[0].headers.map((h) => h.column.id)
+                  const at = shown.indexOf(column.id)
+                  column.toggleVisibility(false)
+                  focusColumnHeader(shown[at + 1] ?? shown[at - 1])
+                },
+              } as const,
+            ]
+          : []),
         // Opens the Columns side panel (the Columns button in the list header does the same).
         {
           label: 'Manage columns',
@@ -913,7 +955,7 @@ function RespondentsPage() {
                       </button>
                     )}
                     <button type="button" className="btn-link" onClick={undoAdd}>Undo</button>
-                    <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setLastAdded(null)}>
+                    <button type="button" className="icon-btn" aria-label="Dismiss" onClick={dismissAdded}>
                       <Icon name="x" />
                     </button>
                   </div>
@@ -1068,11 +1110,11 @@ function RespondentsPage() {
           names={removing.map((id) => data.find((r) => r.id === id)?.name ?? id)}
           onCancel={() => setRemoving(null)}
           onConfirm={() => {
+            // The removed rows (and their buttons) are gone once the modal closes.
+            const neighbour = neighbourOf(removing)
             removeRespondents(new Set(removing))
             setRemoving(null)
-            // The removed rows (and their buttons) are gone; wait for the modal to close, then
-            // move focus to the select-all checkbox.
-            requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-label="Select all shown respondents"]')?.focus())
+            focusRespondent(neighbour)
           }}
         />
       )}

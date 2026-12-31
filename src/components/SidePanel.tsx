@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from 'react'
 import { Button } from '@discuss-ds/ui'
 import { FILTER_MAX_W, FILTER_MIN_W } from './FilterPanel'
+import { closeOnEscape } from './closeOnEscape'
 import { Icon, type IconName } from './Icon'
 import { PanelResize } from './PanelResize'
 
@@ -24,7 +25,7 @@ interface Props {
  */
 export function SidePanel({ id, title, icon, resizable, width, onWidthChange, closeRef, onClose, children }: Props) {
   return (
-    <aside id={id} className="detail tool-panel" aria-labelledby={`${id}-h`}>
+    <aside id={id} className="detail tool-panel" aria-labelledby={`${id}-h`} onKeyDown={closeOnEscape(onClose)}>
       {resizable && (
         <PanelResize label={`Resize ${title.toLowerCase()} panel`} width={width} min={FILTER_MIN_W} max={FILTER_MAX_W} onWidthChange={onWidthChange} />
       )}

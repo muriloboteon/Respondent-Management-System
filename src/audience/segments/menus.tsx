@@ -4,6 +4,7 @@ import type { SegmentKey } from '@data/respondents'
 import { Checkbox } from '../../components/Checkbox'
 import { anchorFor, useAnchoredPosition } from '../../components/FloatingMenu'
 import { Icon } from '../../components/Icon'
+import { focusOnOpen, moveMenuFocus } from '../../components/menuFocus'
 import { optionsOf, segmentName, valueLabel } from './shared'
 
 /** When a menu last closed on Escape, so the modal around it doesn't close on the same key. */
@@ -54,9 +55,7 @@ export function MenuLayer({ anchorKey, label, className, onClose, children }: {
     }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     e.preventDefault()
-    const items = Array.from(ref.current!.querySelectorAll<HTMLElement>('.menu-item'))
-    const i = items.indexOf(document.activeElement as HTMLElement)
-    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus()
+    moveMenuFocus(Array.from(ref.current!.querySelectorAll<HTMLElement>('.menu-item')), e.key === 'ArrowDown' ? 1 : -1)
   }
 
   const host = document.getElementById('audience-editor') ?? document.body
@@ -68,11 +67,14 @@ export function MenuLayer({ anchorKey, label, className, onClose, children }: {
   )
 }
 
-/** Puts focus on the first item (or the search box) when a menu opens. */
+/** Puts focus on the first item (or the search box) when a menu opens; opened with the mouse, no item is highlighted. */
 export function useFocusFirst(selector = '.menu-item') {
   const ref = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
-    ref.current?.parentElement?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true })
+    const menu = ref.current!.parentElement!
+    const start = menu.querySelector<HTMLElement>(selector)
+    if (start?.matches('input')) start.focus({ preventScroll: true })
+    else focusOnOpen(menu, start)
   }, [selector])
   return <span ref={ref} hidden />
 }

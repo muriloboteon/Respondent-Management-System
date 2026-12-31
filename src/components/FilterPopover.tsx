@@ -9,6 +9,7 @@ import { Command } from './Command'
 import { FacetOperator, OPERATOR_MENU, SEARCH_FROM } from './FilterPanel'
 import { anchorFor } from './FloatingMenu'
 import { Icon } from './Icon'
+import { keepTabInside } from './keepTabInside'
 
 /** `data-menu-anchor` of the Filters button, of each applied filter's chip and of the filter mark in a column header. */
 export const FILTERS_ANCHOR = 'filters-button'
@@ -93,7 +94,7 @@ export function FilterPopover({ target, filters, data, toProject, onConditionsCh
   }, [prop])
 
   return (
-    <div ref={ref} id="filter-popover" className="filter-pop" tabIndex={-1} role="dialog" aria-label={property ? `Filter by ${property.label}` : 'Add a filter'}>
+    <div ref={ref} id="filter-popover" className="filter-pop" tabIndex={-1} role="dialog" aria-label={property ? `Filter by ${property.label}` : 'Add a filter'} onKeyDown={keepTabInside}>
       {property ? (
         <>
           {!fromChip && (

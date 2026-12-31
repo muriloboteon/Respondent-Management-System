@@ -361,6 +361,7 @@ span.col-drag { cursor: default; }
 .sheet-handle { display: none; }
 
 .menu {
+  scroll-padding-block: var(--sp-1);
   /* Above the side panel, the modal and the bottom sheet (50–60), so their menus show over them */
   position: fixed; z-index: 65; min-width: 200px; max-width: calc(100vw - 32px);
   padding: var(--sp-1); display: flex; flex-direction: column;
@@ -372,7 +373,15 @@ span.col-drag { cursor: default; }
   min-height: 36px; padding: 0 var(--sp-2-5); border: 0; border-radius: var(--radius-sm);
   background: none; text-align: left; font-size: var(--fs-sm); color: var(--foreground);
 }
-.menu-item:hover, .menu-item:focus-visible { background: var(--background-accent-soft); outline: none; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--background-accent-soft); }
+/* Opened with the mouse, the menu itself has the focus: no item is highlighted yet (menuFocus.ts) */
+.menu:focus { outline: none; }
+/* Reached with the keyboard: the DS DropdownMenu's ring, inside the item (about 3.5:1 on its
+   background, which alone is 1.07:1 on white). The mouse shows only the background. */
+.menu-item:focus-visible {
+  outline: var(--sys-focus-ring-width) solid var(--sys-focus-ring-color);
+  outline-offset: calc(var(--sys-focus-ring-width) * -1);
+}
 /* The item whose submenu is open stays highlighted while the pointer is in the submenu */
 .menu-item.is-open { background: var(--background-accent-soft); }
 .menu-item.is-open .menu-item-trail { color: var(--foreground-accent); }
@@ -392,7 +401,7 @@ span.col-drag { cursor: default; }
 .ds-menu-trail { position: absolute; right: var(--sp-2); top: 50%; transform: translateY(-50%); color: var(--foreground-secondary-muted); }
 .ds-menu-item-trail[data-highlighted] .ds-menu-trail { color: var(--foreground-accent); }
 .menu-item.danger { color: var(--coral-700); }
-.menu-item.danger:hover { background: var(--destructive-soft); }
+.menu-item.danger:hover, .menu-item.danger:focus-visible { background: var(--destructive-soft); }
 .menu-sep { height: 1px; margin: var(--sp-1) 0; background: var(--foreground-border); }
 .menu-heading { padding: var(--sp-1-5) var(--sp-2-5) var(--sp-1); font-size: var(--fs-xs); line-height: 16px; font-weight: 600; color: var(--foreground-secondary-muted); }
 
@@ -821,7 +830,7 @@ span.col-drag { cursor: default; }
 .bulk-btn.bulk-danger { border-color: transparent; color: var(--coral-200); }
 .bulk-btn.bulk-danger .icon { color: inherit; }
 .bulk-btn.bulk-danger:hover:not(:disabled) { background: rgba(242, 105, 90, 0.18); border-color: transparent; color: var(--coral-100); }
-.list-card:has(.bulk-bar) .table-scroll { padding-bottom: 72px; }
+.list-card:has(.bulk-bar) .table-scroll { padding-bottom: 72px; scroll-padding-bottom: 72px; }
 @media (prefers-reduced-motion: reduce) {
   .bulk-bar, .bulk-bar[data-state="open"] { transform: translate(-50%, 0); transition: opacity .15s ease; }
 }
@@ -846,8 +855,6 @@ span.col-drag { cursor: default; }
   }
   .table-scroll {
     flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain;
-    /* Keep keyboard-focused rows clear of the sticky header */
-    scroll-padding-top: 96px;
   }
 }
 .tbl { font-size: var(--fs-sm); }
@@ -929,12 +936,12 @@ button.th-label { padding: 0; border: 0; background: none; font: inherit; color:
 .th-sort-icon { display: inline-flex; flex: none; width: 0; overflow: hidden; opacity: 0; color: var(--foreground-secondary-muted); transition: opacity .15s ease; }
 /* The preview shows on hover and on keyboard focus; a mouse click leaves the header focused,
    which mustn't keep the preview once the pointer has left */
-.th-sortable:hover .th-sort-icon, .th-sortable:has(:focus-visible) .th-sort-icon { width: auto; opacity: 1; }
+.th-sortable:hover .th-sort-icon, .th-sortable:is(:focus-visible, :has(:focus-visible)) .th-sort-icon { width: auto; opacity: 1; }
 .th-sortable[data-unsorted]:not(.th-sorted) .th-sort-icon { width: 0; opacity: 0; }
 .th-sorted .th-sort-icon { width: auto; opacity: 1; color: var(--foreground); }
 .th .th-menu { flex: none; width: 0; overflow: hidden; opacity: 0; transition: opacity .15s ease; }
 /* Keyboard focus only: a click on the header (to sort) leaves it focused, which mustn't keep the ⋮ */
-.th:hover .th-menu, .th:has(:focus-visible) .th-menu, .th .th-menu[aria-expanded="true"] { width: 28px; opacity: 1; }
+.th:hover .th-menu, .th:is(:focus-visible, :has(:focus-visible)) .th-menu, .th .th-menu[aria-expanded="true"] { width: 28px; opacity: 1; }
 /* No hover on touch screens: the button stays */
 @media (hover: none) { .th .th-menu { width: 28px; opacity: 1; } }
 /* A filtered column's mark, 4px after the title (the auto margin keeps it there), on a lilac fill like
