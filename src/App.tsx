@@ -19,6 +19,7 @@ import { useScenario, type ScenarioId } from './prototype/scenarios'
 import { LONG_LIST_PROP, filterStateOf } from './prototype/filterStates'
 import { STUDIES_RESPONDENT, studiesStateOf } from './prototype/studiesStates'
 import { useFilterVersion } from './prototype/filterVersion'
+import { useViewsVersion } from './prototype/viewsVersion'
 import { inRelease, useRelease } from './prototype/release'
 import { TEST_MODE } from './prototype/testMode'
 import { PROTOTYPE_DRAWER_W, PrototypeStatesDrawer } from './prototype/PrototypeStates'
@@ -32,10 +33,9 @@ import { checkRows, createRespondents, fieldForColumn, readEntryPaste, type Mapp
 import { FloatingMenu, type MenuItem } from './components/FloatingMenu'
 import { FILTER_DEFAULT_W, FILTER_MAX_W, FILTER_MIN_W, FilterPanel } from './components/FilterPanel'
 import { chipText } from './components/FilterChips'
-import { FILTERS_ANCHOR, FilterPopover, filterChipAnchor, filterMarkAnchor, type FilterPopoverTarget } from './components/FilterPopover'
+import { ADD_FILTER_ANCHOR, FILTERS_ANCHOR, FilterPopover, filterChipAnchor, filterMarkAnchor, type FilterPopoverTarget } from './components/FilterPopover'
 import { ListHeader, type Tool } from './components/ListHeader'
 import { ColumnsPanel } from './components/ColumnsPanel'
-import { ViewsPanel } from './components/SavedViews'
 import { SidePanel } from './components/SidePanel'
 import { OrgRail } from './components/OrgRail'
 import { ProjectSidebar } from './components/ProjectSidebar'
@@ -57,13 +57,13 @@ import { TOTAL_RESPONDENTS, projectCount, respondents, type InterviewSession, ty
 import {
   EMPTY_FILTERS,
   activeMetric,
-  matchesConditions,
   activeConditions,
   filtersKey,
   matchesFilters,
   metricConditions,
   newCondition,
   type Filters,
+  searchTerms,
 } from './filters/filters'
 import { getProperty, propertyForColumn } from './filters/properties'
 import { applyInterpretation, changesSomething, interpret, interpretationNotes, type AiNote } from './filters/aiFilters'
@@ -112,10 +112,22 @@ const clampFilterWidth = (w: number, taken: number) => clampPanelWidth(w, FILTER
 const EMPTY_VIEW: SavedView = {
   id: 'prototype-empty-view',
   name: 'Repeat respondents, backup',
-  owner: 'Prototype',
   state: { ...DEFAULT_VIEW_STATE, conditions: [newCondition('prior', ['true']), newCondition('role', ['Backup'])] },
 }
 const EMPTY_VIEW_LIST = [EMPTY_VIEW]
+/** "Many views": enough that they don't fit as tabs, one of them with a long name. */
+const MANY_VIEWS: SavedView[] = [
+  { name: 'Female participants', conditions: [newCondition('gender', ['Female'])] },
+  { name: 'Male participants', conditions: [newCondition('gender', ['Male'])] },
+  { name: 'Consent signed', conditions: [newCondition('consent', ['Signed'])] },
+  { name: 'Brazil and United Kingdom', conditions: [newCondition('country', ['Brazil', 'United Kingdom'])] },
+  { name: 'Backup respondents', conditions: [newCondition('role', ['Backup'])] },
+  { name: 'Tech check attempted', conditions: [newCondition('tech', ['Attempted'])] },
+  { name: 'Repeat respondents', conditions: [newCondition('prior', ['true'])] },
+  { name: 'Added in the last year, panel recruit, consent signed', conditions: [newCondition('addedOn', ['365']), newCondition('source', ['Panel Recruit']), newCondition('consent', ['Signed'])] },
+  { name: 'Aged 55 or older', conditions: [newCondition('age', ['55+'])] },
+].map(({ name, conditions }, i) => ({ id: `prototype-view-${i}`, name, state: { ...DEFAULT_VIEW_STATE, conditions } }))
+const EXTRA_VIEWS: Partial<Record<ScenarioId, SavedView[]>> = { 'empty-view': EMPTY_VIEW_LIST, 'views-many': MANY_VIEWS }
 /** "No results": a search that matches no one. */
 const NO_MATCH_QUERY = 'Zara Whitfield'
 /** "No segments": the table with only its standard columns (no segments). */
@@ -155,7 +167,6 @@ function RespondentsPage() {
   const release = useRelease()
   const hasDetails = inRelease('respondentDetails', release)
   const hasBulkActions = inRelease('bulkActions', release)
-  const hasSavedViews = inRelease('savedViews', release)
   const hasExport = inRelease('exportCsv', release)
   const [data, setData] = useState<Respondent[]>(() => respondents.map(withScreenerAnswers))
   /** Clipboard text for the paste dialog: null when closed, '' when opened from the button. */
@@ -174,7 +185,7 @@ function RespondentsPage() {
     }
     return owners
   }, [data])
-  /** The view open when the page was left, or "All respondents" as the user last left it. */
+  /** The view open when the page was left, or the table without a view as the user last left it. */
   const [initialSetup] = useState(loadInitialSetup)
   const [filters, setFilters] = useState<Filters>({ query: '', conditions: initialSetup.state.conditions })
   /**
@@ -202,7 +213,7 @@ function RespondentsPage() {
   /** The table is scrolled away from its top, so the metric strip condenses. */
   const [tableScrolled, setTableScrolled] = useState(false)
   // Filters, sorting, visible columns, order and pinning make up a view (see views/views.ts);
-  // column widths are remembered on their own and never need a Save.
+  // column widths are remembered on their own and are never part of it.
   const [sorting, setSorting] = useState<SortingState>(initialSetup.state.sorting)
   const [heldOrder, holdOrder] = useHeldOrder(JSON.stringify([filterKey, sorting]))
   const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>(initialSetup.state.columnVisibility)
@@ -212,7 +223,7 @@ function RespondentsPage() {
   /** Empty keeps the definition order; ids no longer in the table are skipped and new columns go last. */
   const [columnOrder, setColumnOrder] = useState<ColumnOrderState>(initialSetup.state.columnOrder)
   const [toast, setToast] = useState<ToastMessage | null>(null)
-  const notify = (text: string, action?: ToastMessage['action']) => setToast({ id: Date.now(), text, action })
+  const notify = (text: string, action?: ToastMessage['action'], plain?: boolean) => setToast({ id: Date.now(), text, action, plain })
   /**
    * A pick in the Interviews submenu. Respondents are in one session at most: one respondent already
    * in the session is taken out of it; otherwise it replaces the session of everyone picked.
@@ -264,13 +275,11 @@ function RespondentsPage() {
       setColumnOrder(s.columnOrder)
       setColumnPinning(s.columnPinning)
     },
-    // Respondents in the whole project a setup's filters show (the search is not part of a view).
-    count: (s) => projectCount(data.filter((r) => matchesConditions(r, s.conditions)).length, data.length, total),
     notify,
     // Kept until the stash is put back, so the open view never goes missing on the way out.
-    extraViews: scenario.id === 'empty-view' || stash.current?.id === 'empty-view' ? EMPTY_VIEW_LIST : undefined,
-    // The filters and columns of a "Filters" state never replace the user's own, not even after a reload.
-    paused: filterStateOf(scenario.id) !== undefined || (stash.current !== null && filterStateOf(stash.current.id) !== undefined),
+    extraViews: EXTRA_VIEWS[stash.current?.id ?? scenario.id] ?? EXTRA_VIEWS[scenario.id],
+    // The filters and columns of a "Filters" or "Many views" state never replace the user's own, not even after a reload.
+    paused: scenario.id === 'views-many' || filterStateOf(scenario.id) !== undefined || (stash.current !== null && filterStateOf(stash.current.id) !== undefined),
   })
   /** Visible width of the table's scroll area; caps how much of it pinned columns may take. */
   const [tableWidth, setTableWidth] = useState(0)
@@ -297,6 +306,7 @@ function RespondentsPage() {
   const [filterPanel, setFilterPanel] = useState<{ prop: string | null; seq: number } | null>(null)
   /** Prototype-only: which take on the filters is on view (see prototype/filterVersion). */
   const filterVersion = useFilterVersion()
+  const viewsVersion = useViewsVersion()
   /** The popover version of the filters, in place of the drawer (null when closed). */
   const [filterPop, setFilterPop] = useState<FilterPopoverTarget | null>(null)
   /** The Views or Columns side panel, also in the detail panel's place (null when closed). */
@@ -384,15 +394,14 @@ function RespondentsPage() {
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-tool="${was}"]`)?.focus())
   }
   const closeSidePanel = () => (filterPanel ? closeFilters() : tool ? closeTool() : closeDetail())
-  // Switching to a release without them closes the details drawer and the Views panel, and unpicks the rows.
+  // Switching to a release without them closes the details drawer and unpicks the rows.
   useEffect(() => {
     if (!hasDetails) {
       setSelectedId(null)
       setDetailExpanded(false)
     }
-    if (!hasSavedViews) setTool((cur) => (cur === 'views' ? null : cur))
     if (!hasBulkActions) setRowSelection({})
-  }, [hasDetails, hasSavedViews, hasBulkActions])
+  }, [hasDetails, hasBulkActions])
 
   const noSegments = scenario.id === 'no-segments' || scenario.id === 'empty-no-segments'
   /** "View only": the user can see respondents but not change them, so nothing to edit is offered. */
@@ -526,7 +535,10 @@ function RespondentsPage() {
       setFilters((f) => ({ ...f, query: NO_MATCH_QUERY }))
     } else if (scenario.id === 'empty-view') {
       stash.current.view = ownView
-      views.open(EMPTY_VIEW.id)
+      views.restore(EMPTY_VIEW.id, EMPTY_VIEW.state)
+    } else if (scenario.id === 'views-many') {
+      // The table stays as it is; what was open comes back if one of these views is open when leaving
+      stash.current.view = ownView
     } else if (filterState) {
       stash.current.view = ownView
       stash.current.query = prev?.query ?? filters.query
@@ -711,9 +723,22 @@ function RespondentsPage() {
     // The button goes away with the message, so focus moves to the Filters button, as with the chips' "Clear".
     document.querySelector<HTMLElement>('[data-filters-toggle]')?.focus()
   }
+  /** Leaves the open view, without its filters, and keeps the search. */
+  const searchAllRespondents = () => {
+    const { query } = filters
+    views.open(null)
+    setFilters((prev) => ({ ...prev, query }))
+    setAiNotes([])
+    document.querySelector<HTMLElement>('.search-ai input')?.focus()
+  }
   // No row left: the search, the filters or a saved view leave no one (one message for all of them).
   // An empty project shows no message: just the blank table with its entry row, to type in the first respondents.
-  const emptyState = data.length === 0 ? null : <NoResultsOverlay onClear={clearFilters} />
+  // Twenty version of the views: a search inside a view says so, and can go on in the whole project.
+  const searchedView =
+    inRelease('savedViews', release) && viewsVersion === 'twenty' && views.activeView && searchTerms(filters.query).length > 0
+      ? { name: views.activeView.name, onSearchAll: searchAllRespondents }
+      : undefined
+  const emptyState = data.length === 0 ? null : <NoResultsOverlay onClear={clearFilters} searchedView={searchedView} />
 
   /** Opens the new column popover, under the "+" after the last column header. */
   const openAddColumn = () => {
@@ -985,11 +1010,14 @@ function RespondentsPage() {
         <div className="layout">
           <section className="card list-card" aria-labelledby="list-h">
             <ListHeader
+              // The releases and the versions of the views lay the toolbar out differently, and it is measured when it mounts
+              key={`${release}-${viewsVersion}`}
               table={table}
               total={total}
               filters={filters}
               onFiltersChange={(patch) => setFilters((prev) => ({ ...prev, ...patch }))}
               views={views}
+              canManageViews={!readOnly}
               tool={tool}
               onToggleTool={(next) => (tool === next ? closeTool() : openTool(next))}
               filtersOpen={filtersOpen || filterPop?.anchorKey === FILTERS_ANCHOR}
@@ -998,6 +1026,12 @@ function RespondentsPage() {
                 if (filtersOpen) closeFilters()
                 else if (filterPop?.anchorKey === FILTERS_ANCHOR) closeFilterPop()
                 else openFilters(null)
+              }}
+              onAddFilter={() => {
+                if (filterVersion !== 'popover') {
+                  if (!filtersOpen) openFilters(null)
+                } else if (filterPop?.anchorKey === ADD_FILTER_ANCHOR) closeFilterPop()
+                else openFilters(null, ADD_FILTER_ANCHOR)
               }}
               onEditFilter={(prop, open) => (!open && filterPop?.anchorKey === filterChipAnchor(prop) ? closeFilterPop() : openFilters(prop, filterChipAnchor(prop)))}
               onAskAi={askAi}
@@ -1081,16 +1115,16 @@ function RespondentsPage() {
           )}
           {tool && (
             <SidePanel
-              id={tool === 'views' ? 'views-panel' : 'columns-panel'}
-              title={tool === 'views' ? 'Views' : 'Columns'}
-              icon={tool === 'views' ? 'stack' : 'columns'}
+              id="columns-panel"
+              title="Columns"
+              icon="columns"
               resizable={docked}
               width={panelWidth}
               onWidthChange={(w) => setFilterWidth(clampFilterWidth(w, taken))}
               closeRef={closeBtn}
               onClose={closeTool}
             >
-              {tool === 'views' ? <ViewsPanel views={views} /> : <ColumnsPanel table={table} onNotify={notify} />}
+              <ColumnsPanel table={table} onNotify={notify} />
             </SidePanel>
           )}
           {selected && hasDetails && !filterPanel && !tool && (

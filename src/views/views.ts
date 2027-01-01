@@ -22,16 +22,16 @@ export interface ViewState {
 export interface SavedView {
   id: string
   name: string
+  /** What the view is for, shown under its name in the list. */
+  description?: string
   state: ViewState
-  /** Shared with the team: read-only, owned by someone else. */
-  owner?: string
 }
 
 /** Respondent is always pinned first; people can pin more columns after it. */
 export const DEFAULT_COLUMN_PINNING: ColumnPinningState = { start: ['respondent'], end: [] }
 export const DEFAULT_SORTING: SortingState = [{ id: 'respondent', desc: false }]
 
-/** The table as it first opens: the starting point of "All respondents". */
+/** The table as it first opens: the starting point without a view. */
 export const DEFAULT_VIEW_STATE: ViewState = {
   conditions: [],
   columnVisibility: {},
@@ -40,10 +40,10 @@ export const DEFAULT_VIEW_STATE: ViewState = {
   sorting: DEFAULT_SORTING,
 }
 
-/** "All respondents": always there, can't be renamed or deleted; it remembers its own changes. */
-export const DEFAULT_VIEW_NAME = 'All respondents'
-
 export const VIEW_NAME_MAX = 60
+export const VIEW_DESCRIPTION_MAX = 200
+/** The table without a view: always everyone, and the first in the list of views. */
+export const NO_VIEW_NAME = 'All respondents'
 
 /* ---------- Comparing setups ---------- */
 
@@ -76,14 +76,13 @@ function withAddedColumns(order: string[]) {
 }
 
 /**
- * What the setup looks like, so two states that draw the same table compare equal: filters without
- * ids or value order, hidden columns as a set, the order of the unpinned columns (pinned ones follow
- * the pinning), and the sort.
+ * What the columns look like, so two states that draw the same table compare equal: hidden ones as a
+ * set, the order of the unpinned columns (pinned ones follow the pinning), and the sort.
  */
-function viewKey(s: ViewState) {
-  const pinned = s.columnPinning.start
+function columnsKey(s: ViewState) {
+  // Without columns deleted since, which the view may still list
+  const pinned = s.columnPinning.start.filter(isKnownColumn)
   return JSON.stringify([
-    conditionsKey(s.conditions),
     columnIds().filter((id) => s.columnVisibility[id] === false),
     fullOrder(s.columnOrder).filter((id) => !pinned.includes(id)),
     pinned,
@@ -91,30 +90,28 @@ function viewKey(s: ViewState) {
   ])
 }
 
-export const sameViewState = (a: ViewState, b: ViewState) => viewKey(a) === viewKey(b)
+/**
+ * Which parts of two setups differ: the filters (compared without ids or value order), and the columns
+ * with their sort. Each has its own button in the toolbar, which marks its changes.
+ */
+export const viewChanges = (a: ViewState, b: ViewState) => ({
+  filters: conditionsKey(a.conditions) !== conditionsKey(b.conditions),
+  columns: columnsKey(a) !== columnsKey(b),
+})
 
-/* ---------- Describing setups (the Manage views modal) ---------- */
+/* ---------- Describing setups (the form that creates a view) ---------- */
 
 const COLUMN_LABELS = new Map(
   (columns as readonly { id?: string; header?: unknown }[]).flatMap((c) => (c.id ? [[c.id, String(c.header ?? c.id)] as const] : [])),
 )
-export const columnLabel = (id: string) => COLUMN_LABELS.get(id) ?? getCustomColumns().find((c) => c.id === id)?.label ?? id
-export const columnCount = () => columnIds().length
+const columnLabel = (id: string) => COLUMN_LABELS.get(id) ?? getCustomColumns().find((c) => c.id === id)?.label ?? id
 
-const hiddenIds = (s: ViewState) => columnIds().filter((id) => s.columnVisibility[id] === false)
-
-/** What a view shows, in words: filters stay as conditions (shown as chips), the rest as text. */
-export function describeState(s: ViewState) {
-  const hidden = hiddenIds(s)
-  const sort = s.sorting[0]
-  return {
-    conditions: activeConditions(s.conditions),
-    shown: columnCount() - hidden.length,
-    hidden: hidden.map(columnLabel),
-    pinned: s.columnPinning.start.filter((id) => id !== 'respondent').map(columnLabel),
-    orderChanged: fullOrder(s.columnOrder).join() !== columnIds().join(),
-    sort: sort ? `${columnLabel(sort.id)}, ${sort.desc ? 'descending' : 'ascending'}` : 'None',
-  }
+/** The columns a setup shows, in the order they are drawn: the pinned ones first. */
+export function shownColumns(s: ViewState) {
+  const pinned = s.columnPinning.start.filter(isKnownColumn)
+  return [...pinned, ...fullOrder(s.columnOrder).filter((id) => !pinned.includes(id))]
+    .filter((id) => s.columnVisibility[id] !== false)
+    .map((id) => ({ id, label: columnLabel(id) }))
 }
 
 /** A copy to store: only filters that do something, nothing shared with the live table state. */
@@ -179,30 +176,21 @@ export function parseViewState(v: unknown): ViewState | null {
 export function parseSavedView(v: unknown): SavedView | null {
   if (!isObject(v) || typeof v.id !== 'string' || typeof v.name !== 'string') return null
   const state = parseViewState(v.state)
-  return state ? { id: v.id, name: v.name, state } : null
+  const description = typeof v.description === 'string' && v.description ? { description: v.description } : null
+  return state ? { id: v.id, name: v.name, ...description, state } : null
 }
 
 /* ---------- Names ---------- */
 
 const nameKey = (name: string) => name.trim().toLocaleLowerCase()
 
-/** The inline error for a view name, or null when it can be used. `exceptId`: the view being renamed. */
-export function viewNameError(name: string, myViews: SavedView[], exceptId?: string): string | null {
+/** The inline error for a view name, or null when it can be used. `exceptId`: the view being edited. */
+export function viewNameError(name: string, views: SavedView[], exceptId?: string): string | null {
   const trimmed = name.trim()
   if (!trimmed) return 'Enter a name for the view.'
   if (trimmed.length > VIEW_NAME_MAX) return `Use ${VIEW_NAME_MAX} characters or fewer.`
-  if (myViews.some((v) => v.id !== exceptId && nameKey(v.name) === nameKey(trimmed))) return 'You already have a view with this name.'
+  if (nameKey(trimmed) === nameKey(NO_VIEW_NAME) || views.some((v) => v.id !== exceptId && nameKey(v.name) === nameKey(trimmed))) return 'A view with this name already exists.'
   return null
-}
-
-/** "UK pool (copy)", then "UK pool (copy 2)" and so on, kept within the name limit. */
-export function copyName(name: string, myViews: SavedView[]) {
-  const taken = new Set(myViews.map((v) => nameKey(v.name)))
-  for (let n = 1; ; n++) {
-    const suffix = n === 1 ? ' (copy)' : ` (copy ${n})`
-    const candidate = `${name.slice(0, VIEW_NAME_MAX - suffix.length).trimEnd()}${suffix}`
-    if (!taken.has(nameKey(candidate))) return candidate
-  }
 }
 
 export const newViewId = () => `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`

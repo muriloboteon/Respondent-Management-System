@@ -2,8 +2,9 @@ import { useEffect, useState, type CSSProperties, type Ref } from 'react'
 import sliders from '../assets/sidebar/sliders.svg'
 import { Button, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@discuss-ds/ui'
 import { Icon } from '../components/Icon'
-import { FILTER_VERSIONS, setFilterVersion, useFilterVersion, type FilterVersion } from './filterVersion'
+import { FILTER_VERSIONS, setFilterVersion, useFilterVersion } from './filterVersion'
 import { SCENARIO_CATEGORIES, categoryOf, scenarioLabel, setScenario, useScenario } from './scenarios'
+import { VIEWS_VERSIONS, setViewsVersion, useViewsVersion } from './viewsVersion'
 import { RELEASES, inRelease, setRelease, useRelease, type Release } from './release'
 
 /** Width of the states drawer; the page makes room for it. */
@@ -53,6 +54,7 @@ export function PrototypeStatesDrawer({ closeRef, onClose }: { closeRef?: Ref<HT
   const active = scenario.id !== 'default'
   const release = useRelease()
   const filterVersion = useFilterVersion()
+  const viewsVersion = useViewsVersion()
   // States of a feature the release doesn't have are left out, and so is a category left with none.
   const categories = SCENARIO_CATEGORIES
     .map((c) => ({ ...c, states: c.states.filter((s) => !s.feature || inRelease(s.feature, release)) }))
@@ -115,23 +117,8 @@ export function PrototypeStatesDrawer({ closeRef, onClose }: { closeRef?: Ref<HT
             </SelectContent>
           </Select>
         </div>
-        {category.id === 'filters' && (
-          <div className="proto-field">
-            <Label htmlFor="proto-filter">Version</Label>
-            <Select value={filterVersion} onValueChange={(v) => setFilterVersion(v as FilterVersion)}>
-              <SelectTrigger id="proto-filter">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent style={{ zIndex: 60, width: 'var(--radix-select-trigger-width)' }}>
-                {FILTER_VERSIONS.map((v) => (
-                  <SelectItem key={v.id} value={v.id}>
-                    {v.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
+        {category.id === 'filters' && <VersionField versions={FILTER_VERSIONS} value={filterVersion} onChange={setFilterVersion} />}
+        {category.id === 'views' && <VersionField versions={VIEWS_VERSIONS} value={viewsVersion} onChange={setViewsVersion} />}
         <p className="proto-list-head" id="proto-states-h">States</p>
         <ul className="proto-state-list" aria-labelledby="proto-states-h">
           {category.states.map((s) => (
@@ -148,5 +135,26 @@ export function PrototypeStatesDrawer({ closeRef, onClose }: { closeRef?: Ref<HT
         </ul>
       </div>
     </aside>
+  )
+}
+
+/** Picks between the takes on a feature, in the category that has them. */
+function VersionField<T extends string>({ versions, value, onChange }: { versions: Array<{ id: T; label: string }>; value: T; onChange: (version: T) => void }) {
+  return (
+    <div className="proto-field">
+      <Label htmlFor="proto-version">Version</Label>
+      <Select value={value} onValueChange={(v) => onChange(v as T)}>
+        <SelectTrigger id="proto-version">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent style={{ zIndex: 60, width: 'var(--radix-select-trigger-width)' }}>
+          {versions.map((v) => (
+            <SelectItem key={v.id} value={v.id}>
+              {v.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   )
 }

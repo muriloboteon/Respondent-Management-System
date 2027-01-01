@@ -51,9 +51,8 @@ export function chipText(condition: Condition) {
 }
 
 /**
- * A filter to read, not to change (a saved view's): the same chip without buttons. It lists its
- * values, as they can't be opened; the tooltip has what doesn't fit. It is the browser's: the views
- * window is a native modal, which would cover the design system's.
+ * A filter to read, not to change (in the form that saves a view): the same chip without buttons. It lists
+ * its values, as they can't be opened; the browser's tooltip has what doesn't fit.
  */
 export function FilterChipText({ condition }: { condition: Condition }) {
   const { prop, op, names, full } = chipText(condition)

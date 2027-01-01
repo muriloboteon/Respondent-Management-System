@@ -268,7 +268,7 @@ span.col-drag { cursor: default; }
   min-height: 36px; padding: var(--sp-2); border-radius: var(--radius-sm); font-size: var(--fs-sm); line-height: 20px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
 }
-.fpanel-option[aria-selected="true"] { background: var(--background-accent-soft); color: var(--foreground-accent-soft); }
+.fpanel-option[aria-selected="true"] { background: var(--sys-color-accent-soft); color: var(--foreground-accent-soft); }
 .fpanel-options-empty { margin: 0; padding: var(--sp-3) var(--sp-2); font-size: var(--fs-sm); color: var(--foreground-secondary-muted); }
 .fpanel-empty-state { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-8) var(--sp-6); text-align: center; font-size: var(--fs-sm); color: var(--foreground-secondary-muted); }
 .fpanel-empty-state p { margin: 0; }
@@ -374,17 +374,17 @@ span.col-drag { cursor: default; }
   min-height: 36px; padding: 0 var(--sp-2-5); border: 0; border-radius: var(--radius-sm);
   background: none; text-align: left; font-size: var(--fs-sm); color: var(--foreground);
 }
-.menu-item:hover, .menu-item:focus-visible { background: var(--background-accent-soft); }
+.menu-item:hover, .menu-item:focus-visible { background: var(--sys-color-accent-soft); }
 /* Opened with the mouse, the menu itself has the focus: no item is highlighted yet (menuFocus.ts) */
 .menu:focus { outline: none; }
-/* Reached with the keyboard: the DS DropdownMenu's ring, inside the item (about 3.5:1 on its
-   background, which alone is 1.07:1 on white). The mouse shows only the background. */
+/* Reached with the keyboard: the DS DropdownMenu's ring, inside the item (about 3.2:1 on its
+   background, which alone is 1.17:1 on white). The mouse shows only the background. */
 .menu-item:focus-visible {
   outline: var(--sys-focus-ring-width) solid var(--sys-focus-ring-color);
   outline-offset: calc(var(--sys-focus-ring-width) * -1);
 }
 /* The item whose submenu is open stays highlighted while the pointer is in the submenu */
-.menu-item.is-open { background: var(--background-accent-soft); }
+.menu-item.is-open { background: var(--sys-color-accent-soft); }
 .menu-item.is-open .menu-item-trail { color: var(--foreground-accent); }
 /* Second level beside a menu (FloatingMenu's Submenu): scrolls when the list is long */
 .menu.menu-sub { width: max-content; min-width: 240px; max-width: min(320px, calc(100vw - 32px)); max-height: min(360px, calc(100vh - 16px)); overflow-y: auto; }
@@ -767,7 +767,7 @@ span.col-drag { cursor: default; }
 .ai-action .icon { color: var(--foreground-secondary-muted); }
 .ai-action .ai-example-text { color: inherit; }
 .ai-option { cursor: pointer; }
-.ai-option[aria-selected="true"] { background: var(--background-accent-soft); }
+.ai-option[aria-selected="true"] { background: var(--sys-color-accent-soft); }
 .ai-example { min-height: 32px; }
 .ai-example-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--foreground-accent-soft); }
 .ai-kbd {
@@ -1615,18 +1615,6 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 /* ==========================================================================
    Saved views
    ========================================================================== */
-/* Filters, Views and Columns each open the side panel (in the detail panel's place), with the same
-   bar as the filters drawer. Views: switching keeps the panel open; saving (always as a new view)
-   and managing in the Manage views modal. */
-.views-body { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2); }
-/* Prototype note for parts still in discovery */
-.wip-note {
-  display: flex; align-items: flex-start; gap: var(--sp-2); margin-bottom: var(--sp-1); padding: var(--sp-2) var(--sp-2-5);
-  border: 1px solid var(--warning-soft-border); border-radius: var(--radius-md);
-  background: var(--warning-soft); color: var(--warning-soft-fg); font-size: var(--fs-xs); line-height: 16px;
-}
-.wip-note .icon { flex: none; margin-top: 1px; color: var(--dandelion-500); }
-.wip-note strong { font-weight: 600; }
 .cols-body { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 100%; padding: var(--sp-3) var(--sp-4) var(--sp-4); }
 /*
  * Columns with no values: the drawer's footer, only while there are some. It sits at the drawer's
@@ -1648,71 +1636,153 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 .cols-all { margin-bottom: var(--sp-2); }
 .cols-count { flex: none; font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); font-variant-numeric: tabular-nums; }
 .cols-empty { margin: 0; font-size: var(--fs-sm); color: var(--foreground-secondary-muted); }
-.view-section { display: flex; flex-direction: column; padding-top: var(--sp-1); border-top: 1px solid var(--foreground-border); }
-.view-heading { margin: 0; padding: var(--sp-1-5) var(--sp-2-5) var(--sp-1); font-size: var(--fs-xs); line-height: 16px; font-weight: 600; color: var(--foreground-secondary-muted); }
-.view-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.view-item, .vm-item {
-  width: 100%; min-width: 0; display: flex; align-items: center; gap: var(--sp-2);
-  min-height: 36px; padding: var(--sp-1) var(--sp-2-5); border: 0; border-radius: var(--radius-sm);
-  background: none; text-align: left; font-size: var(--fs-sm); color: var(--foreground);
+/* The Views button with a view open: the accent color on white, so it doesn't pass for one more filter chip
+   (those are filled). Sizes are the DS small button's. */
+.view-applied {
+  flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); height: 32px; padding: 0 var(--sp-2-5);
+  border: 1px solid var(--orchid-300); border-radius: var(--radius-sm); background: var(--surface-background);
+  font-size: var(--fs-sm); font-weight: 500; line-height: 20px; color: var(--foreground-accent); cursor: pointer;
 }
-.view-item:hover, .vm-item:hover { background: var(--background-accent-soft); }
-.view-item:focus-visible, .vm-item:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.view-item[aria-current="true"] .view-item-name { font-weight: 600; }
-/* The open view's check sits at the right edge; every label and action icon stays on the left */
-.view-item-check { display: inline-flex; flex: none; margin-left: auto; color: var(--foreground-accent); }
-.view-item-text { display: flex; flex-direction: column; min-width: 0; line-height: 20px; }
-.view-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.view-item-owner { font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); }
-.view-empty { margin: 0; padding: var(--sp-1) var(--sp-2-5) var(--sp-2); font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); }
-.view-foot { display: flex; flex-direction: column; padding-top: var(--sp-1); border-top: 1px solid var(--foreground-border); }
-.view-add { color: var(--foreground-accent); font-weight: 500; }
-.view-add > .icon { flex: none; }
-
-/* Manage views: the list on the left, the selected view on the right */
-.views-modal { width: min(820px, calc(100vw - 32px)); height: min(600px, calc(100vh - 32px)); }
-.views-modal .modal-head { align-items: center; padding-block: var(--sp-4); }
-.vm-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 260px minmax(0, 1fr); }
-.vm-nav { display: flex; flex-direction: column; gap: var(--sp-2); min-height: 0; padding: var(--sp-3); border-right: 1px solid var(--foreground-border); background: var(--page-background); }
-.vm-search { flex: none; }
-.vm-lists { flex: 1; min-height: 0; overflow-y: auto; margin: 0 calc(var(--sp-1) * -1); padding: 0 var(--sp-1); }
-.vm-item[aria-current="true"] { background: var(--background-accent-selected); }
-.vm-item[aria-current="true"] .view-item-name { font-weight: 600; }
-.vm-in-use { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; margin-left: auto; font-size: var(--fs-xs); color: var(--foreground-secondary-muted); }
-.vm-nav > .view-add { flex: none; border-top: 1px solid var(--foreground-border); border-radius: 0 0 var(--radius-sm) var(--radius-sm); padding-top: var(--sp-2); }
-.vm-detail { min-height: 0; overflow-y: auto; padding: var(--sp-5) var(--sp-6); }
-.vm-pane { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 100%; }
-.vm-pane-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-2) var(--sp-4); }
-.vm-title { margin: 0; min-width: 0; font-size: var(--fs-lg); line-height: 28px; font-weight: 600; color: var(--foreground-primary); overflow-wrap: anywhere; }
-.vm-count { font-size: var(--fs-sm); color: var(--foreground-secondary-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.vm-owner { margin: calc(var(--sp-2) * -1) 0 0; font-size: var(--fs-sm); color: var(--foreground-secondary-muted); }
-.vm-rename { flex: 1 1 280px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
-.vm-rename .field { flex: 1 1 200px; }
-.vm-rename .field-error { flex-basis: 100%; }
-.vm-facts-wrap { display: flex; flex-direction: column; gap: var(--sp-1); }
-.vm-facts-heading { margin: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--foreground-secondary-muted); }
-.vm-facts { margin: 0; display: flex; flex-direction: column; border-top: 1px solid var(--foreground-border); }
-.vm-facts > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-2-5) 0; border-bottom: 1px solid var(--foreground-border); font-size: var(--fs-sm); }
-.vm-facts dt { color: var(--foreground-secondary-muted); }
-.vm-facts dd { margin: 0; display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; color: var(--foreground); }
-.vm-sub { font-size: var(--fs-xs); line-height: 16px; color: var(--foreground-secondary-muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-.vm-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1-5); }
-.vm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: auto; padding-top: var(--sp-3); }
-.vm-actions-end { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-left: auto; }
-.vm-open-note { display: inline-flex; align-items: center; gap: var(--sp-1-5); font-size: var(--fs-sm); font-weight: 500; color: var(--success-soft-fg); }
-.vm-pane .form-field { margin-top: 0; }
-@media (max-width: 640px) {
-  .views-modal { height: 100dvh; }
-  .vm-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .vm-nav { max-height: 40dvh; border-right: 0; border-bottom: 1px solid var(--foreground-border); }
-  .vm-detail { padding: var(--sp-4); }
+.view-applied:hover { background: var(--sys-color-accent-soft); color: var(--sys-color-accent-soft-foreground); }
+.view-applied:focus-visible { outline: var(--sys-focus-ring-width) solid var(--sys-focus-ring-color); outline-offset: var(--sys-focus-ring-offset, 2px); }
+.view-applied > span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Discard and Save, before it while the table differs from the view */
+.view-save { flex: none; display: flex; align-items: center; gap: var(--sp-1); }
+/* With a side panel open, the search gives them room, so the toolbar stays on one line */
+@container list-head (max-width: 980px) {
+  .band-filters:has(.view-save) .search-ai { flex: 1 1 160px; max-width: 360px; }
+}
+@container list-head (max-width: 800px) {
+  .view-applied > span { max-width: 96px; }
 }
 
-/* Name fields (save, rename) */
-.form-field { display: flex; flex-direction: column; gap: var(--sp-1-5); margin-top: var(--sp-4); }
+/* The list of views, and the form that creates or edits one: with the menus, above the side panel */
+.views-pop, .view-form {
+  position: fixed; z-index: 65; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto;
+  display: flex; flex-direction: column;
+  background: var(--surface-background); border: 1px solid var(--foreground-border);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-md);
+}
+/* The list, after shadcn's combobox: a search, then names in one size, with no fills but the hover */
+.views-pop { width: 280px; overflow: hidden; }
+.views-pop:focus { outline: none; }
+/* Before the first view, in place of the list: text only, as the popover is small */
+.no-views { padding: var(--sp-4); font-size: var(--fs-sm); line-height: 20px; }
+.no-views h2 { margin: 0; font-size: var(--fs-sm); line-height: 20px; font-weight: 600; color: var(--foreground); }
+.no-views p { margin: var(--sp-1) 0 0; color: var(--foreground-secondary-muted); }
+.no-views > button { margin-top: var(--sp-3); }
+.view-list { flex: 0 1 auto; min-height: 0; max-height: min(320px, 50vh); overflow-y: auto; overscroll-behavior: contain; list-style: none; margin: 0; padding: var(--sp-1); }
+.view-create { flex: none; padding: var(--sp-1); border-top: 1px solid var(--foreground-border); }
+.view-row { position: relative; }
+.view-option { width: 100%; display: flex; align-items: center; gap: var(--sp-2); min-height: 32px; padding: var(--sp-1-5) var(--sp-2); border: 0; border-radius: var(--radius-sm); background: none; font-size: var(--fs-sm); line-height: 20px; text-align: left; color: var(--foreground); cursor: pointer; }
+.view-option > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.view-option > .icon { flex: none; color: var(--foreground-secondary-muted); }
+.view-option[aria-current="true"] { font-weight: 500; }
+.view-option[aria-current="true"] > .icon { color: var(--foreground-accent); }
+.view-row:hover > .view-option, .view-row:focus-within > .view-option, .view-option:hover, .view-option:focus-visible { background: var(--sys-color-accent-soft); }
+.view-option:focus-visible { outline: var(--sys-focus-ring-width) solid var(--sys-focus-ring-color); outline-offset: calc(var(--sys-focus-ring-width) * -1); }
+/* The ⋯ lies over the row's right edge, in the check's place, so nothing moves when it shows */
+.view-row-menu { position: absolute; top: 50%; right: var(--sp-1); transform: translateY(-50%); opacity: 0; }
+.view-row:hover > .view-row-menu, .view-row:focus-within > .view-row-menu, .view-row-menu[aria-expanded="true"] { opacity: 1; }
+.view-row:has(> .view-row-menu):is(:hover, :focus-within) > .view-option { padding-right: 36px; }
+.view-row:has(> .view-row-menu):is(:hover, :focus-within) > .view-option > .icon { display: none; }
+@media (hover: none) { .view-row-menu { opacity: 1; } .view-row:has(> .view-row-menu) > .view-option { padding-right: 36px; } }
+
+/* The form, as in Rally: header and footer with a rule, and only the middle scrolls */
+.view-form { width: 520px; overflow: hidden; }
+.view-form-head { flex: none; padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--foreground-border); }
+.view-form-head h2 { margin: 0; font-size: var(--fs-base); line-height: 24px; font-weight: 600; color: var(--foreground); }
+.view-form-head p { margin: 0; font-size: var(--fs-sm); line-height: 20px; color: var(--foreground-secondary-muted); }
+.view-form-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-5); }
+.view-form-body > * { flex: none; }
+/* Two lines to start with; the DS field grows as the text does */
+.view-form-body textarea { min-height: 64px; }
+.view-form-foot { flex: none; display: flex; justify-content: flex-end; gap: var(--sp-2); padding: var(--sp-3) var(--sp-5); border-top: 1px solid var(--foreground-border); }
+.view-part { border-radius: var(--radius-sm); font-size: var(--fs-sm); line-height: 20px; }
+.view-part:focus { outline: none; }
+.view-part:focus-visible { box-shadow: var(--focus-ring); }
+.view-part h3 { margin: 0; font-size: var(--fs-sm); line-height: 20px; font-weight: 600; color: var(--foreground); }
+.view-part p { margin: var(--sp-1) 0 0; color: var(--foreground-secondary-muted); }
+.view-part-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1-5); margin-top: var(--sp-2); }
+/* A framed list, one line per column, so the names can be scanned; the browser's tooltip has a long one in full */
+.view-part ul { list-style: none; margin: var(--sp-2) 0 0; padding: 0; border: 1px solid var(--foreground-border); border-radius: var(--radius-md); }
+.view-part li { padding: var(--sp-2) var(--sp-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--foreground); }
+.view-part li + li { border-top: 1px solid var(--foreground-border); }
+/* Filled (the DS subtle button) and as wide as its text: outlined and full width, it read as one more row of the list */
+.view-part-more { margin-top: var(--sp-3); }
+
+/* ---------- The other versions of the views (prototype/viewsVersion) ---------- */
+
+/* Save and its caret, joined */
+.view-split { flex: none; display: flex; }
+.view-split > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+/* Softer than the label, so the two halves still read as one button */
+.view-split-line { flex: none; width: 1px; background: color-mix(in srgb, var(--sys-color-label) 35%, var(--sys-color-primary)); }
+.view-split > button:focus-visible { position: relative; z-index: 1; }
+/* The DS menu at the size of the table's own menus (.menu, .menu-item): its 320px and 16px text are too big for a 24px button */
+.view-split-menu { min-width: 200px; gap: 0; }
+.view-split-menu > [role="menuitem"] { min-height: 36px; padding: 0 var(--sp-2-5); font-size: var(--fs-sm); line-height: 20px; cursor: pointer; }
+.view-split > button:last-child { padding-inline: var(--sp-2); border-top-left-radius: 0; border-bottom-left-radius: 0; }
+
+/* ClickUp: a row of tabs over the toolbar, the open one underlined on the row's own divider */
+.view-tabs { flex-wrap: nowrap; justify-content: flex-start; gap: 0; padding-block: 0; padding-inline: var(--sp-3); position: relative; overflow: hidden; }
+.view-tabs > ul { flex: none; display: flex; list-style: none; margin: 0; padding: 0; }
+.view-tabs li { flex: none; display: flex; align-items: center; border-bottom: 2px solid transparent; }
+.view-tabs li[data-active] { border-bottom-color: var(--foreground-accent); }
+.view-tabs li.is-over { position: absolute; visibility: hidden; }
+.view-tab {
+  flex: none; display: inline-flex; align-items: center; gap: var(--sp-1-5); height: 28px; margin: var(--sp-1-5) 0; padding: 0 var(--sp-2);
+  border: 0; border-radius: var(--radius-sm); background: none; font-size: var(--fs-sm); line-height: 20px; white-space: nowrap;
+  color: var(--foreground-secondary-muted); cursor: pointer;
+}
+.view-tab > span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.view-tab:hover, .view-tab[aria-expanded="true"] { background: var(--background-accent-soft); color: var(--foreground); }
+.view-tab[aria-current="true"] { font-weight: 500; color: var(--foreground); }
+.view-tab[aria-current="true"] > .icon { color: var(--foreground-accent); }
+.view-tab:focus-visible { outline: var(--sys-focus-ring-width) solid var(--sys-focus-ring-color); outline-offset: calc(var(--sys-focus-ring-width) * -1); }
+.view-tab-add { margin-left: var(--sp-1); }
+
+/* PostHog: the list of views between the search and the filters */
+.ph-views { flex: none; display: flex; align-items: center; gap: var(--sp-2); }
+.ph-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-views > button[aria-expanded="true"] { background: var(--sys-color-accent-soft); border-color: var(--sys-color-input-muted); color: var(--sys-color-accent-soft-foreground); }
+.band-filters:has(.ph-views) .search-ai { flex: 1 1 200px; max-width: 360px; }
+.band-filters:has(.ph-views):has(.chips-row:not([data-below])) .search-ai { flex: 0 1 280px; }
+/* With a side panel open, shorter names keep the toolbar on one line */
+@container list-head (max-width: 980px) {
+  .ph-name { max-width: 110px; }
+  .band-filters:has(.ph-views) .search-ai { flex-basis: 150px; }
+}
+/* The gear is always there, so the name and the check leave it its room */
+.view-row.has-gear > .view-row-menu { opacity: 1; }
+.view-row.has-gear:has(> .view-row-menu) > .view-option { padding-right: 36px; }
+.view-row.has-gear:has(> .view-row-menu) > .view-option > .icon { display: block; }
+
+/* The standard toolbar (V1, and V2 with the Twenty version of the views): one line, and the filters and what to do
+   with them on a row below */
+.toolbar-row { flex-wrap: nowrap; align-items: center; }
+.toolbar-row > .tools > .tw-picker { flex: 0 1 auto; min-width: 0; }
+.tw-name { min-width: 48px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.toolbar-row > .tools { flex: 0 1 auto; flex-wrap: nowrap; width: auto; }
+.toolbar-row .search-ai { min-width: 120px; }
+.filter-row { flex-wrap: nowrap; align-items: flex-start; padding: var(--sp-2) var(--sp-3); }
+/* Everything in this row is as small as the chips, and centered on their first line */
+.filter-row > .chips-row { align-items: center; min-height: 26px; }
+.filter-row-end { margin-left: auto; min-height: 26px; }
+/* The list, at the size of the table's own menus (.menu, .menu-item) and as wide as its names need. The check and
+   the plus share a column before the names; the ⋯ has its own after them, always there on the open view */
+.views-pop.is-grouped { width: max-content; min-width: 200px; max-width: 280px; }
+.is-grouped .view-option { min-height: 36px; }
+.view-list.is-all { flex: none; }
+.view-group { display: flex; flex-direction: column; min-height: 0; }
+.is-all + .view-group { border-top: 1px solid var(--foreground-border); }
+.view-group > .cmd-heading { padding: var(--sp-2) var(--sp-3) 0; }
+.view-option > .view-check { flex: none; display: inline-flex; width: 16px; height: 16px; color: var(--foreground-accent); }
+.is-grouped .view-row:has(> .view-row-menu) > .view-option { padding-right: 36px; }
+.is-grouped .view-row:has(> [aria-current="true"]) > .view-row-menu { opacity: 1; }
+
+/* Labels and errors of form fields */
 .form-label { font-size: var(--fs-sm); font-weight: 500; color: var(--foreground); }
-.field.is-invalid { border-color: var(--coral-700); }
-.field.is-invalid:focus-within { box-shadow: 0 0 0 3px var(--destructive-soft); }
 .field-error { display: flex; align-items: flex-start; gap: var(--sp-1-5); margin: 0; font-size: var(--fs-xs); line-height: 16px; font-weight: 500; color: var(--destructive-soft-fg); }
 .field-error .icon { flex: none; color: var(--coral-700); }
 

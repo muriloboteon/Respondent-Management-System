@@ -7,12 +7,10 @@ import { DEFAULT_VIEW_STATE, parseSavedView, parseViewState, type SavedView, typ
  * interface, so the localStorage version below can later be swapped for calls to an API.
  */
 export interface ViewStorage {
-  /** The current user's own views, in the order they were created. */
-  loadMyViews(): SavedView[]
-  saveMyViews(views: SavedView[]): void
-  /** Views other people shared with the team (read-only here). */
-  loadSharedViews(): SavedView[]
-  /** "All respondents" as the user last left it; null until they change something. */
+  /** The project's views, shared by everyone on the team, in the order they were created. */
+  loadViews(): SavedView[]
+  saveViews(views: SavedView[]): void
+  /** The table without a view, as the user last left it; null until they change something. */
   loadDefaultState(): ViewState | null
   saveDefaultState(state: ViewState): void
   /** The view open when the page was left, and its unsaved changes (null: no changes). */
@@ -21,13 +19,15 @@ export interface ViewStorage {
 }
 
 export interface ViewSession {
-  /** Null: "All respondents". */
+  /** Null: no view. */
   activeViewId: string | null
   working: ViewState | null
 }
 
 const KEYS = {
-  myViews: 'respondent-hub:drawer-2:saved-views:v1',
+  views: 'respondent-hub:drawer-2:saved-views:v2',
+  // Before every view was shared, only the user's own were kept.
+  ownViews: 'respondent-hub:drawer-2:saved-views:v1',
   defaultState: 'respondent-hub:drawer-2:default-view:v1',
   session: 'respondent-hub:drawer-2:view-session:v1',
   // Before saved views, only the column order and pinning were remembered.
@@ -51,11 +51,11 @@ function write(key: string, value: unknown) {
 }
 
 /** Sample views from teammates, standing in for what an API would return. */
-const SHARED_VIEWS: SavedView[] = [
+const SAMPLE_VIEWS: SavedView[] = [
   {
     id: 'shared-ready',
     name: 'Ready for interviews',
-    owner: 'Priya Shah',
+    description: 'Signed the consent form and passed the tech check.',
     state: {
       ...DEFAULT_VIEW_STATE,
       conditions: [newCondition('consent', ['Signed']), newCondition('tech', ['Completed'])],
@@ -64,27 +64,29 @@ const SHARED_VIEWS: SavedView[] = [
   {
     id: 'shared-consent',
     name: 'Consent follow-up',
-    owner: 'Daniel Okafor',
+    description: 'Consent forms still to be signed, with contact details.',
     state: {
       ...DEFAULT_VIEW_STATE,
       conditions: [newCondition('consent', ['Not signed'])],
       columnVisibility: { live: false, tech: false, prior: false, fav: false },
-      columnOrder: ['respondent', 'email', 'phone', 'consent'],
+      columnOrder: ['respondent', 'email', 'phone', 'consent', 'prework', 'pid', 'screener', 'qualification'],
       sorting: [{ id: 'source', desc: false }],
     },
   },
 ]
 
+const parseViews = (stored: unknown) =>
+  Array.isArray(stored) ? stored.map(parseSavedView).filter((v): v is SavedView => v !== null) : []
+
 export const localViewStorage: ViewStorage = {
-  loadMyViews() {
-    const stored = read(KEYS.myViews)
-    return Array.isArray(stored) ? stored.map(parseSavedView).filter((v): v is SavedView => v !== null) : []
+  loadViews() {
+    const stored = read(KEYS.views)
+    if (Array.isArray(stored)) return parseViews(stored)
+    // The first time, the views people saved on their own join the team's.
+    return [...SAMPLE_VIEWS, ...parseViews(read(KEYS.ownViews))]
   },
-  saveMyViews(views) {
-    write(KEYS.myViews, views)
-  },
-  loadSharedViews() {
-    return SHARED_VIEWS
+  saveViews(views) {
+    write(KEYS.views, views)
   },
   loadDefaultState() {
     const stored = parseViewState(read(KEYS.defaultState))
@@ -114,13 +116,12 @@ export const localViewStorage: ViewStorage = {
 
 /** Usability tests (?test=1): nothing is read from or left in the browser, so every load starts clean. */
 function memoryViewStorage(): ViewStorage {
-  let myViews: SavedView[] = []
+  let views: SavedView[] = SAMPLE_VIEWS
   let defaultState: ViewState | null = null
   let session: ViewSession = { activeViewId: null, working: null }
   return {
-    loadMyViews: () => myViews,
-    saveMyViews: (views) => void (myViews = views),
-    loadSharedViews: () => SHARED_VIEWS,
+    loadViews: () => views,
+    saveViews: (next) => void (views = next),
     loadDefaultState: () => defaultState,
     saveDefaultState: (state) => void (defaultState = state),
     loadSession: () => session,

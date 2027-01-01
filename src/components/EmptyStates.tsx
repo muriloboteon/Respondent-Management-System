@@ -4,16 +4,21 @@ import { Button } from '@discuss-ds/ui'
  * Shown in the grid when the search, the filters or a saved view leave no one: an illustration,
  * a title, what to do next and a "Clear filters" button (as Cloudscape and PatternFly). The button
  * clears both the search and the filters, so it always brings the respondents back.
+ * `searchedView`: the search looked only in this open view, so it says so and offers to look in all of them instead.
  */
-export function NoResultsOverlay({ onClear }: { onClear: () => void }) {
+export function NoResultsOverlay({ onClear, searchedView }: { onClear: () => void; searchedView?: { name: string; onSearchAll: () => void } }) {
   return (
     <div className="no-results">
       <NoResultsIllustration />
       <div>
         <p className="no-results-title">No respondents found</p>
-        <p className="no-results-text">Try changing your search or filters.</p>
+        <p className="no-results-text">{searchedView ? `You searched only in “${searchedView.name}”.` : 'Try changing your search or filters.'}</p>
       </div>
-      <Button variant="subtle" size="sm" onClick={onClear}>Clear filters</Button>
+      {searchedView ? (
+        <Button variant="subtle" size="sm" onClick={searchedView.onSearchAll}>Search all respondents</Button>
+      ) : (
+        <Button variant="subtle" size="sm" onClick={onClear}>Clear filters</Button>
+      )}
     </div>
   )
 }

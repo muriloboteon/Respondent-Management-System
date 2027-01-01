@@ -13,6 +13,8 @@ import { keepTabInside } from './keepTabInside'
 
 /** `data-menu-anchor` of the Filters button, of each applied filter's chip and of the filter mark in a column header. */
 export const FILTERS_ANCHOR = 'filters-button'
+/** The "Add filter" button after the chips (the standard toolbar). */
+export const ADD_FILTER_ANCHOR = 'add-filter'
 const CHIP = 'filter-chip:'
 export const filterChipAnchor = (prop: string) => `${CHIP}${prop}`
 export const filterMarkAnchor = (columnId: string) => `filter-mark:${columnId}`

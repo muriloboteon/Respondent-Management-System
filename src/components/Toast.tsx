@@ -8,6 +8,8 @@ export interface ToastMessage {
   id: number
   text: string
   action?: { label: string; onClick: () => void }
+  /** Not something that was done ("Changes weren't saved"): no check in front. */
+  plain?: boolean
 }
 
 /** How long a toast stays; one with an action (Undo) stays longer. Hovering or focusing it pauses the timer. */
@@ -16,7 +18,7 @@ const SHOW_WITH_ACTION_MS = 7000
 
 /**
  * A short confirmation at the bottom of the page. While a modal is open the page behind it is inert,
- * so the toast renders inside the topmost open modal (Undo after deleting a view in Manage views
+ * so the toast renders inside the topmost open modal (so an Undo
  * stays clickable) and moves back to the page when that modal closes.
  * After its action or Dismiss, the focus goes back to where it was when the toast appeared.
  */
@@ -83,13 +85,15 @@ export function Toast({ toast, onDismiss }: { toast: ToastMessage | null; onDism
           onFocus={() => setPaused(true)}
           onBlur={() => setPaused(false)}
         >
-          <Icon name="check" />
+          {!toast.plain && <Icon name="check" />}
           <span className="toast-text">{toast.text}</span>
           {toast.action && (
             <button
               type="button"
               className="btn-link toast-action"
               onClick={(e) => {
+                // Closed first, so a toast the action shows takes its place.
+                onDismiss()
                 toast.action!.onClick()
                 setPaused(false)
                 leave(e)
