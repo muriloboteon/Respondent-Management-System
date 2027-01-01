@@ -141,7 +141,7 @@ In this order. A new table shows all of them, sorted by Respondent, A to Z.
 | Role | 120 | Tag: Main or Backup | Menu | A to Z |
 | Async activities | 90 | Camera icon, once completed | Not edited. A click opens the recordings | Completed first |
 | Tech check | 90 | Play icon, once completed | Not edited. A click opens the recording | Completed first |
-| Consent form | 90 | "Signed", centered | Not edited | Signed first |
+| Consent form | 90 | "Signed", centered | Not edited. A click opens the respondent's signed forms. Not in the first release | Signed first |
 | Pre-work | 120 | Nothing yet | Not edited | Doesn't sort |
 | Repeat Respondent | 90 | Repeat icon, when yes | Not edited | Yes first |
 | Favorite | 90 | Star: outlined, or filled when on | One click on the star | Favorites first |
@@ -408,6 +408,7 @@ return <RespondentsTable table={table} pinLimit={width * 0.5} onWidthChange={set
 | `renamingId`, `onRenameStarted` | The row whose name is being edited after "Rename" |
 | `columnFilter` | The filter on a column: its text, and what a click on the icon opens |
 | `onUpdate` | Saves an edit |
+| `onOpen` | Opens the respondent's details, on the Consent tab when it comes from "Signed". Without it, the name and "Signed" are plain text |
 | `onPlay` | Opens the recordings or the tech check |
 | `emailTaken` | Whether someone else has that email |
 | `heldOrder` | The order the rows keep after an edit, until the next sort, filter or search |

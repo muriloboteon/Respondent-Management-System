@@ -1,0 +1,30 @@
+/* A signed consent form, on a page of its own (see ConsentFormPage.tsx) */
+.consent-page { display: flex; flex-direction: column; gap: var(--sp-4); box-sizing: border-box; width: min(768px, 100%); margin: 0 auto; padding: var(--sp-8) var(--sp-4) var(--sp-12); }
+.consent-page h1 { font-size: var(--fs-2xl); line-height: 32px; font-weight: 600; color: var(--foreground-primary); }
+.consent-page p, .consent-page li, .consent-page dd { font-size: var(--fs-sm); line-height: 22px; }
+.consent-page-actions { display: flex; justify-content: flex-end; }
+.consent-doc { gap: var(--sp-6); padding: var(--sp-12); }
+.consent-doc-project { margin-bottom: var(--sp-1); color: var(--foreground-secondary-muted); }
+.consent-doc ol { display: flex; flex-direction: column; gap: var(--sp-4); margin: 0; padding-left: var(--sp-5); list-style: decimal; }
+.consent-doc ol li::marker { font-weight: 600; }
+.consent-doc h2 { font-size: var(--fs-sm); line-height: 22px; font-weight: 600; }
+.consent-doc-agreed { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: var(--sp-6) 0 0; list-style: none; border-top: 1px solid var(--foreground-border); }
+.consent-doc-agreed li { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.consent-doc-agreed .icon { margin-top: 3px; }
+.consent-doc dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); margin: 0; }
+.consent-doc dt { font-size: var(--fs-sm); line-height: 20px; color: var(--foreground-secondary-muted); }
+.consent-doc dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  .consent-doc { padding: var(--sp-6); }
+  .consent-doc dl { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* On paper: the form alone, without the card */
+@media print {
+  body:has(.consent-page) { background: none; }
+  .consent-page { width: auto; padding: 0; }
+  .consent-page-actions { display: none; }
+  .consent-doc { padding: 0; border: 0; }
+  .consent-doc li, .consent-doc dl { break-inside: avoid; }
+}

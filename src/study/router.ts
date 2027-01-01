@@ -18,6 +18,8 @@ export type Route =
   | { name: 'interviews' }
   /** A new study in the study builder (full screen, outside the project shell). */
   | { name: 'study-new' }
+  /** A respondent's signed consent form, on a page of its own (opened in a new browser tab). */
+  | { name: 'consent'; respondent: string; form: string }
 
 export function parseHash(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean)
@@ -26,6 +28,7 @@ export function parseHash(hash: string): Route {
   if (first === 'screeners') return { name: 'screeners' }
   if (first === 'interviews') return { name: 'interviews' }
   if (first === 'studies' && second === 'new') return { name: 'study-new' }
+  if (first === 'consent' && second && third) return { name: 'consent', respondent: decodeURIComponent(second), form: decodeURIComponent(third) }
   if (first === 'audiences' && second === 'page') return { name: 'audience-page', audience: third ? decodeURIComponent(third) : 'new' }
   if (first === 'audiences') return second ? { name: 'audiences', audience: decodeURIComponent(second) } : { name: 'audiences' }
   return { name: 'respondents' }
@@ -40,6 +43,7 @@ export function routeHash(route: Route): string {
     case 'screeners': return '#/screeners'
     case 'interviews': return '#/interviews'
     case 'study-new': return '#/studies/new'
+    case 'consent': return `#/consent/${encodeURIComponent(route.respondent)}/${encodeURIComponent(route.form)}`
   }
 }
 

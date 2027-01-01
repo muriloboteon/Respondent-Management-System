@@ -122,11 +122,15 @@ function useTipHide(ref: RefObject<HTMLElement | null>, onHide: () => void) {
   })
 }
 
-/** An icon-only button: `tip` shows in a tooltip on hover, `label` names it for screen readers. */
+/**
+ * An icon-only button: `tip` shows in a tooltip on hover, `label` names it for screen readers.
+ * With a `detail`, the tip is the tooltip's title and the detail goes under it.
+ */
 export function IconButton({
   className,
   label,
   tip,
+  detail,
   onClick,
   tabIndex,
   children,
@@ -134,6 +138,7 @@ export function IconButton({
   className: string
   label: string
   tip: string
+  detail?: string
   onClick: () => void
   /** -1 inside grid cells, where the cell is the Tab stop. */
   tabIndex?: number
@@ -148,7 +153,7 @@ export function IconButton({
         className={className}
         aria-label={label}
         onClick={onClick}
-        onMouseEnter={(e) => show(e.currentTarget, tip)}
+        onMouseEnter={(e) => show(e.currentTarget, tip, detail)}
         onMouseLeave={hide}
       >
         {children}

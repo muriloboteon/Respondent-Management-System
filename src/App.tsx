@@ -22,7 +22,8 @@ import { inRelease, useRelease } from './prototype/release'
 import { TEST_MODE } from './prototype/testMode'
 import { PROTOTYPE_DRAWER_W, PrototypeStatesDrawer } from './prototype/PrototypeStates'
 import { NoResultsOverlay } from './components/EmptyStates'
-import { DETAIL_MAX_W, DETAIL_MIN_W, DetailPanel } from './components/DetailPanel'
+import { ConsentFormPage } from './components/ConsentFormPage'
+import { DETAIL_MAX_W, DETAIL_MIN_W, DetailPanel, type DetailTab } from './components/DetailPanel'
 import { Icon } from './components/Icon'
 import { PasteImportDialog } from './components/PasteImportDialog'
 import { PasteIssuesDialog } from './components/PasteIssuesDialog'
@@ -137,6 +138,8 @@ type ScenarioStash = {
  */
 export function App() {
   const route = useRoute()
+  // A document, without the app around it
+  if (route.name === 'consent') return <ConsentFormPage respondentId={route.respondent} formId={route.form} />
   return route.name === 'respondents' ? (
     <RespondentsPage />
   ) : (
@@ -267,6 +270,9 @@ function RespondentsPage() {
   const pinLimit = tableWidth * PINNED_WIDTH_SHARE
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [detailTab, setDetailTab] = useState<DetailTab>('profile')
+  /** The column of the cell that opened the details, for the focus when they close. */
+  const detailOpener = useRef<'respondent' | 'consent'>('respondent')
   /** The detail is shown as a centered modal instead of the side panel. */
   const [detailExpanded, setDetailExpanded] = useState(false)
   const [detailWidth, setDetailWidth] = useStoredState('respondent-hub:drawer-2:detail-width', 440, isNumber)
@@ -311,9 +317,12 @@ function RespondentsPage() {
   }, [])
 
   // The respondent detail, the filters, Views and Columns share the side panel: opening one closes the others.
-  const openDetail = (id: string) => {
+  /** `tab`: the tab to show. Without one, an open panel keeps its tab and a closed one starts on the first. */
+  const openDetail = (id: string, tab?: DetailTab) => {
     setFilterPanel(null)
     setTool(null)
+    setDetailTab((cur) => tab ?? (selectedId ? cur : 'profile'))
+    detailOpener.current = tab === 'consent' ? 'consent' : 'respondent'
     setSelectedId(id)
     setMenu(null)
   }
@@ -321,7 +330,12 @@ function RespondentsPage() {
     const id = selectedId
     setSelectedId(null)
     setDetailExpanded(false)
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-opener="${id}"]`)?.closest<HTMLElement>('.td')?.focus())
+    // Back to the cell that opened the panel, in the row of the respondent on view
+    requestAnimationFrame(() => {
+      const name = document.querySelector<HTMLElement>(`[data-opener="${id}"]`)?.closest<HTMLElement>('.td')
+      const from = name?.parentElement?.querySelector<HTMLElement>(`.td[data-col="${detailOpener.current}"]`)
+      ;(from ?? name)?.focus()
+    })
   }
   /** `anchorKey`: what the popover version opens under. The drawer versions don't use it. */
   const openFilters = (prop: string | null, anchorKey = FILTERS_ANCHOR) => {
@@ -1056,6 +1070,8 @@ function RespondentsPage() {
           {selected && hasDetails && !filterPanel && !tool && (
             <DetailPanel
               r={selected}
+              tab={detailTab}
+              onTabChange={setDetailTab}
               hasSegments={!noSegments}
               customColumns={customColumns}
               readOnly={readOnly}

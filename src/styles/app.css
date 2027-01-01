@@ -1206,11 +1206,15 @@ button.who-name:hover { color: var(--foreground-accent); text-decoration: underl
 /* Read-only icon in a cell (repeat respondents): grey and centered, the label in a tooltip */
 .td > .cell-icon { display: inline-flex; margin-inline: auto; color: var(--foreground-secondary-muted); }
 .cell-icon svg.icon { width: 20px; height: 20px; }
-/* Signed consent form (V1): plain text centered under the header icon; the whole cell shows the tooltip */
+/* Signed consent form: plain text centered under the header icon; the whole cell shows the tooltip */
 .td > .cell-signed {
   display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-width: 0;
   margin-inline: calc(var(--cell-px) * -1);
 }
+/* Where it opens the Consent tab it is a button, and reacts as the name does */
+button.cell-signed { align-self: stretch; padding: 0; border: 0; background: none; cursor: pointer; }
+button.cell-signed:hover .cell-main { color: var(--foreground-accent); text-decoration: underline; text-underline-offset: 2px; }
+button.cell-signed:focus-visible { outline: none; }
 /* Self capture and tech check cells: an outlined grey icon that opens the video player;
    hovered or focused, it turns filled and accent colored */
 .media-btn:hover, .media-btn:focus-visible { color: var(--accent-soft-fg); }
@@ -1303,6 +1307,18 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 .is-detail-modal .detail-head > .detail-actions { grid-column: 2; grid-row: 1; align-self: center; flex-wrap: nowrap; padding-top: 0; }
 
 .detail-body { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; padding: var(--sp-5); }
+/* The tabs not picked stay in the page, empty: without this, the flex above would show their padding */
+.detail-body[hidden] { display: none; }
+.detail-body:focus-visible { outline-offset: -2px; }
+/* The respondent's tabs scroll with the rest of the panel */
+.detail-tabs { display: flex; margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-5); }
+.detail-tabs ~ .detail-body { padding-top: var(--sp-3); }
+/* The count is smaller than the design system's 24px, which fills a 28px tab, and its fill is see-through:
+   the design system's gray is the selected tab's own, so the pill vanished on it */
+.detail-tab-count {
+  min-width: 20px; height: 20px; margin-left: 2px; padding: 0 var(--sp-2);
+  background: var(--sys-color-overlay-dark-10);
+}
 
 /* Async activities dialog: one list, rows split by dividers */
 .work-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--foreground-border); border-radius: var(--radius-md); }
@@ -1334,6 +1350,8 @@ body.is-resizing { cursor: col-resize; user-select: none; }
    Every space is a step of the spacing scale. A field's border takes no space of its own: the same width
    is taken off around it, as in Figma, where a border doesn't add to the layout. */
 .pf { --field-border: 1px; display: flex; flex-direction: column; gap: var(--sp-4); }
+/* 20px, as the panel's own sides: the design system's card has 16 or 24 */
+.pf-card { padding: var(--sp-5); }
 .pf dl, .pf h3, .pf p { margin: 0; }
 .pf dl { display: flex; flex-direction: column; gap: var(--sp-4); }
 .pf h3 { font-size: var(--fs-base); line-height: 24px; font-weight: 600; color: var(--foreground); }
@@ -1366,6 +1384,18 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 .pf-open:hover { text-decoration: underline; text-underline-offset: 2px; }
 .pf .pf-past { padding-top: var(--sp-4); border-top: 1px solid var(--foreground-border); }
 .pf-none { color: var(--foreground-secondary-muted); }
+/* Signed consent forms, split by dividers */
+.consent-list { margin: 0; padding: 0; list-style: none; }
+.consent-list li { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-4) 0; }
+.consent-list li:first-child { padding-top: 0; }
+.consent-list li:last-child { padding-bottom: 0; }
+.consent-list li + li { border-top: 1px solid var(--foreground-border); }
+.consent-main { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); min-width: 0; }
+.consent-name { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); line-height: 20px; font-weight: 500; color: var(--foreground); }
+a.consent-name { color: var(--foreground-accent); text-decoration: none; }
+a.consent-name:hover { text-decoration: underline; text-underline-offset: 2px; }
+.consent-name .icon { flex: none; }
+.consent-scope { font-size: var(--fs-sm); line-height: 20px; color: var(--foreground-secondary-muted); overflow-wrap: anywhere; }
 /* The name in the header: the same field, in the title's text style */
 .detail h2 { display: flex; width: 100%; min-width: 0; }
 .detail-name { flex: none; width: calc(100% + 2 * (var(--sp-3) + 1px)); max-width: none; margin-left: calc((var(--sp-3) + 1px) * -1); }
@@ -1410,6 +1440,7 @@ body.is-resizing { cursor: col-resize; user-select: none; }
   .panel-open .scrim-sheet { display: block; position: fixed; inset: 0; z-index: 55; background: var(--overlay); }
   .detail-bar { padding-left: var(--sp-4); }
   .detail-head, .detail-body { padding-left: var(--sp-4); padding-right: var(--sp-4); }
+  .detail-tabs { padding-left: var(--sp-4); padding-right: var(--sp-4); }
 }
 .scrim-sheet { display: none; }
 

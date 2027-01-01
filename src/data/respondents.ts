@@ -246,6 +246,9 @@ export function initialsFor(name: string) {
   return name.split(' ').map((w) => w.charAt(0)).join('').replace('.', '').slice(0, 2).toUpperCase()
 }
 
+/** A sample date with its year, before the time if it has one: "Oct 23, 2026, 15:30". The sample is all in 2026. */
+export const withYear = (when: string) => when.replace(/^([A-Z][a-z]{2} \d{1,2})/, '$1, 2026')
+
 /** An interview the respondent is in or took part in, with its tech check. */
 export interface RespondentInterview {
   id: string
@@ -274,35 +277,31 @@ export function respondentInterviews(r: Respondent): RespondentInterview[] {
   return [...upcoming, { id: 'completed', name, when: r.live.sub, status: 'Completed', tech: r.tech }]
 }
 
-/** A consent form the respondent was given. */
-export interface RespondentConsentForm {
+/** A consent form the respondent signed. */
+export interface SignedConsentForm {
   id: string
   name: string
-  /** Where it applies, in words: everything in the project, one interview or one activity. */
-  appliesTo: string
-  /** Display date; unset while it isn't signed. */
-  signedOn?: string
+  /** The interview it was signed for; unset when the signature counts for the whole project. */
+  interview?: string
+  /** Display date, always with the year: it is a record that gets read years later. */
+  signedOn: string
 }
 
 /**
- * The respondent's consent forms. As in the product, a form is given to the respondent for the whole
- * project (signed once), to one interview (signed for each) or to one async activity. The table's
- * Consent form column shows the first kind. Sample data: the US interviews and the UK activity have a
- * form of their own; respondents not assigned to anything yet have none.
+ * The consent forms the respondent signed. As in the product, a signature belongs to the respondent in
+ * the project (signed once, and it follows them) or to one interview (signed for each). A form signed in
+ * an async activity is kept on the respondent, with no record of the activity. Forms still to be signed
+ * aren't here: the table's Consent form column says it, for the respondent's own forms only.
+ * Sample data: the US interviews and the UK activity have a form of their own.
  */
-export function respondentConsentForms(r: Respondent): RespondentConsentForm[] {
-  const signed = r.consent === 'Signed'
-  const invited = r.ai.s !== 'Not assigned' || r.live.s !== 'Not assigned'
-  const forms: RespondentConsentForm[] = []
-  if (signed || invited) {
-    forms.push({ id: 'general', name: 'General consent', appliesTo: 'all interviews and activities', signedOn: signed ? r.live.sub : undefined })
-  }
+export function signedConsentForms(r: Respondent): SignedConsentForm[] {
+  const forms: SignedConsentForm[] = []
+  if (r.consent === 'Signed') forms.push({ id: 'general', name: 'General consent', signedOn: withYear(r.live.sub) })
   for (const i of respondentInterviews(r)) {
-    if (!i.name.startsWith('US')) continue
-    forms.push({ id: `interview-${i.id}`, name: 'Recording consent', appliesTo: i.name, signedOn: i.status === 'Completed' ? i.when : undefined })
+    if (i.status === 'Completed' && i.name.startsWith('US')) forms.push({ id: `interview-${i.id}`, name: 'Recording consent', interview: i.name, signedOn: withYear(i.when) })
   }
   for (const a of selfCaptures(r)) {
-    if (a.activity.startsWith('UK')) forms.push({ id: 'activity', name: 'Video use consent', appliesTo: a.activity, signedOn: a.completedOn })
+    if (a.activity.startsWith('UK')) forms.push({ id: 'activity', name: 'Video use consent', signedOn: withYear(a.completedOn) })
   }
   return forms
 }

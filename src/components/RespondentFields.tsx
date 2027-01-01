@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Card } from '@discuss-ds/ui'
+import { Button, Card } from '@discuss-ds/ui'
 import {
   INTERVIEW_ROLES,
   INTERVIEW_SESSIONS,
@@ -8,22 +8,26 @@ import {
   canEditContact,
   interviewSessions,
   limitPII,
-  respondentConsentForms,
+  signedConsentForms,
+  withYear,
   respondentInterviews,
   screenerNames,
   selfCaptures,
   sourceLabel,
   type Respondent,
+  type SignedConsentForm,
   type RespondentInterview,
 } from '@data/respondents'
 import { allTimezones, timezoneDescription, timezoneInfo, timezoneSearchText } from '@data/timezones'
 import { CUSTOM_VALUE_MAX, type CustomColumnDef } from '../table/customColumns'
 import { QUALIFICATIONS, qualification, type Qualification } from '../table/qualification'
 import { PHONE_RULE, SEGMENT_SEARCH_FROM, emailRule } from '../table/respondentsTable'
+import { routeHash } from '../study/router'
+import { Icon } from './Icon'
 import { PanelOptions, PanelRow, PanelText, PanelValue } from './PanelField'
 import { StatusTag, Tag } from './Tag'
 
-interface Props {
+interface ProfileProps {
   r: Respondent
   hasSegments: boolean
   customColumns: readonly CustomColumnDef[]
@@ -31,6 +35,12 @@ interface Props {
   onUpdate: (patch: Partial<Respondent>) => void
   /** Whether another respondent has this email. */
   emailTaken: (email: string) => boolean
+}
+
+interface StudiesProps {
+  r: Respondent
+  readOnly: boolean
+  onUpdate: (patch: Partial<Respondent>) => void
   onOpenTechCheck: () => void
 }
 
@@ -42,7 +52,7 @@ const tags = (values: readonly string[]) => <span className="pf-tags">{values.ma
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <Card padding="lg">
+      <Card padding="md" className="pf-card">
         <h3>{title}</h3>
         {children}
       </Card>
@@ -55,7 +65,7 @@ function InterviewResults({ interview: i, onOpenTechCheck }: { interview: Respon
   return (
     <>
       <PanelRow label="Date">
-        <PanelValue>{i.when}<StatusTag status={i.status} /></PanelValue>
+        <PanelValue>{withYear(i.when)}<StatusTag status={i.status} /></PanelValue>
       </PanelRow>
       <PanelRow label="Tech check">
         <PanelValue>
@@ -67,24 +77,19 @@ function InterviewResults({ interview: i, onOpenTechCheck }: { interview: Respon
   )
 }
 
-/**
- * The panel's content: everything about a respondent, each name above its value. What the table edits is
+/*
+ * The panel's content, one component per tab, each name above its value. What the table edits is
  * edited here too, in the same way; the rest is plain text in both.
  */
-export function RespondentFields({ r, hasSegments, customColumns, readOnly, onUpdate, emailTaken, onOpenTechCheck }: Props) {
+
+/** Profile tab: who the respondent is and how they were recruited. */
+export function ProfileFields({ r, hasSegments, customColumns, readOnly, onUpdate, emailTaken }: ProfileProps) {
   const contactLocked = !canEditContact(r)
   const lockedText = r.src === 'rio' ? 'Not shared' : 'Hidden'
   const lockedNote = r.src === 'rio' ? 'Respondent.io shares no contact info for this recruit.' : 'Limit Access to PII is on for your role.'
   const screeners = screenerNames(r)
   const result = qualification(r)
   const tz = r.timezone ? timezoneInfo(r.timezone) : undefined
-  const session = interviewSessions(r)[0]
-  const all = respondentInterviews(r)
-  const upcoming = all.find((i) => i.status === 'Scheduled')
-  const past = all.filter((i) => i.status === 'Completed')
-  const interviewLabel = past.length ? 'Next interview' : 'Interview'
-  const activities = selfCaptures(r)
-  const consentForms = respondentConsentForms(r)
 
   return (
     <div className="pf">
@@ -197,7 +202,21 @@ export function RespondentFields({ r, hasSegments, customColumns, readOnly, onUp
           </dl>
         </Group>
       )}
+    </div>
+  )
+}
 
+/** Studies tab: the interviews and async activities the respondent takes part in. */
+export function StudiesFields({ r, readOnly, onUpdate, onOpenTechCheck }: StudiesProps) {
+  const session = interviewSessions(r)[0]
+  const all = respondentInterviews(r)
+  const upcoming = all.find((i) => i.status === 'Scheduled')
+  const past = all.filter((i) => i.status === 'Completed')
+  const interviewLabel = past.length ? 'Next interview' : 'Interview'
+  const activities = selfCaptures(r)
+
+  return (
+    <div className="pf">
       <Group title="Interviews">
         <dl>
           <PanelRow label={interviewLabel}>
@@ -208,7 +227,7 @@ export function RespondentFields({ r, hasSegments, customColumns, readOnly, onUp
               options={INTERVIEW_SESSIONS.map((s) => s.name)}
               describe={(name) => {
                 const s = INTERVIEW_SESSIONS.find((x) => x.name === name)
-                return s ? `${s.when} · ID ${s.id}` : ''
+                return s ? `${withYear(s.when)} · ID ${s.id}` : ''
               }}
               fitOptions
               emptyLabel="Not set"
@@ -246,7 +265,7 @@ export function RespondentFields({ r, hasSegments, customColumns, readOnly, onUp
           <dl>
             {activities.map((a) => (
               <PanelRow key={a.activity} label={a.activity}>
-                <PanelValue>{a.completedOn}<StatusTag status="Completed" /></PanelValue>
+                <PanelValue>{withYear(a.completedOn)}<StatusTag status="Completed" /></PanelValue>
               </PanelRow>
             ))}
           </dl>
@@ -254,23 +273,60 @@ export function RespondentFields({ r, hasSegments, customColumns, readOnly, onUp
           <p className="pf-none">No activities completed</p>
         )}
       </Group>
+    </div>
+  )
+}
 
-      {/* A group of its own: a form can be for the whole project, one interview or one activity */}
+/** A form's name for screen readers, told apart by its interview when it has one. */
+const consentLabel = (f: SignedConsentForm) => (f.interview ? `${f.name}, ${f.interview}` : f.name)
+
+/** The form's name opens the signed form in a new browser tab. */
+function ConsentName({ respondentId, form: f }: { respondentId: string; form: SignedConsentForm }) {
+  return (
+    <a
+      className="consent-name"
+      href={routeHash({ name: 'consent', respondent: respondentId, form: f.id })}
+      target="_blank"
+      rel="noopener"
+      aria-label={`${consentLabel(f)} (opens in a new tab)`}
+    >
+      {f.name}
+      <Icon name="arrowSquareOut" small />
+    </a>
+  )
+}
+
+/** Saves the signed form as a PDF (does nothing in the prototype, as Export to CSV). */
+function ConsentDownload({ form: f }: { form: SignedConsentForm }) {
+  return (
+    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Download ${consentLabel(f)}`} title="Download PDF">
+      <Icon name="download" />
+    </Button>
+  )
+}
+
+/** Consent tab: the forms the respondent signed, for the whole project or for one interview. */
+export function ConsentFields({ r }: { r: Respondent }) {
+  const forms = signedConsentForms(r)
+
+  return (
+    <div className="pf">
       <Group title="Consent Forms">
-        {consentForms.length > 0 ? (
-          <dl>
-            {consentForms.map((f) => (
-              <PanelRow key={f.id} label={`${f.name} (${f.appliesTo})`}>
-                <PanelValue>
-                  {f.signedOn}
-                  <StatusTag status={f.signedOn ? 'Signed' : 'Not signed'} />
-                  {f.signedOn && <a className="pf-open" href="#consent-form" aria-label={`View ${f.name}, ${f.appliesTo}`}>View</a>}
-                </PanelValue>
-              </PanelRow>
+        {forms.length > 0 ? (
+          <ul className="consent-list">
+            {forms.map((f) => (
+              <li key={f.id}>
+                <div className="consent-main">
+                  <ConsentName respondentId={r.id} form={f} />
+                  {f.interview && <span className="consent-scope">Interview: {f.interview}</span>}
+                  <span className="consent-scope">Signed on {f.signedOn}</span>
+                </div>
+                <ConsentDownload form={f} />
+              </li>
             ))}
-          </dl>
+          </ul>
         ) : (
-          <p className="pf-none">None assigned</p>
+          <p className="pf-none">No signed forms</p>
         )}
       </Group>
     </div>

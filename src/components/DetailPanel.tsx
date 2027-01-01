@@ -1,13 +1,13 @@
-import { useState, type Ref } from 'react'
+import { useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { createPortal } from 'react-dom'
-import { Button } from '@discuss-ds/ui'
-import { initialsFor, type Respondent } from '@data/respondents'
+import { Badge, Button, TabItem, TabNavigation, Tabs, TabsContent } from '@discuss-ds/ui'
+import { initialsFor, signedConsentForms, type Respondent } from '@data/respondents'
 import { FloatingMenu } from './FloatingMenu'
 import { Icon } from './Icon'
 import { keepTabInside } from './keepTabInside'
 import { PanelText } from './PanelField'
 import { PanelResize } from './PanelResize'
-import { RespondentFields } from './RespondentFields'
+import { ConsentFields, ProfileFields, StudiesFields } from './RespondentFields'
 import { ASSIGN_ITEMS, withInterviewSessions } from './respondentActions'
 import type { CustomColumnDef } from '../table/customColumns'
 import { NAME_RULE } from '../table/respondentsTable'
@@ -16,8 +16,13 @@ import { NAME_RULE } from '../table/respondentsTable'
 export const DETAIL_MIN_W = 360
 export const DETAIL_MAX_W = 720
 
+export type DetailTab = 'profile' | 'studies' | 'consent'
+
 interface Props {
   r: Respondent
+  /** The tab on view. It stays from one respondent to the next, so the same tab can be read across several people. */
+  tab: DetailTab
+  onTabChange: (tab: DetailTab) => void
   /** Whether the project has segments: without them, their group is left out. */
   hasSegments: boolean
   /** The project's custom columns, the same as in the table. */
@@ -49,16 +54,24 @@ interface Props {
 }
 
 export function DetailPanel({
-  r, hasSegments, customColumns, readOnly = false, asDialog, resizable, width, closeRef, prevId, nextId, onNavigate, onWidthChange, expanded, onToggleExpand, onClose, onRemove, onUpdate, emailTaken, onOpenTechCheck,
+  r, tab, onTabChange, hasSegments, customColumns, readOnly = false, asDialog, resizable, width, closeRef, prevId, nextId, onNavigate, onWidthChange, expanded, onToggleExpand, onClose, onRemove, onUpdate, emailTaken, onOpenTechCheck,
 }: Props) {
   const [assignOpen, setAssignOpen] = useState(false)
   // Previous and Next keep the focus on their button, so the new name is announced
   const [moved, setMoved] = useState(false)
+  const headRef = useRef<HTMLElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  // A tab opened from the table, with the panel scrolled down, shows from its top
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current
+    if (scroll && headRef.current) scroll.scrollTop = Math.min(scroll.scrollTop, headRef.current.offsetHeight)
+  }, [tab])
   const move = (id: string | null) => {
     if (!id) return
     setMoved(true)
     onNavigate(id)
   }
+  const consentCount = signedConsentForms(r).length
   const assignItems = withInterviewSessions(
     ASSIGN_ITEMS,
     (session) => onUpdate({ interviews: r.interviews?.includes(session.id) ? [] : [session.id] }),
@@ -108,8 +121,8 @@ export function DetailPanel({
         </span>
       </div>
 
-      <div className="detail-scroll">
-        <header className="detail-head">
+      <Tabs ref={scrollRef} value={tab} onValueChange={(next) => onTabChange(next as DetailTab)} className="detail-scroll">
+        <header className="detail-head" ref={headRef}>
           {/* Named by the respondent alone: the field inside reads "Name: …. Edit" */}
           <h2 id="detail-h" aria-label={r.name}>
             {readOnly ? r.name : (
@@ -152,10 +165,26 @@ export function DetailPanel({
           </span>
         </header>
 
-        <div className="detail-body">
-          <RespondentFields key={r.id} r={r} hasSegments={hasSegments} customColumns={customColumns} readOnly={readOnly} onUpdate={onUpdate} emailTaken={emailTaken} onOpenTechCheck={onOpenTechCheck} />
+        <div className="detail-tabs">
+          <TabNavigation variant="filter" aria-label="Respondent information">
+            <TabItem value="profile">Profile</TabItem>
+            <TabItem value="studies">Studies</TabItem>
+            <TabItem value="consent" aria-label={consentCount > 0 ? `Consent, ${consentCount} signed ${consentCount === 1 ? 'form' : 'forms'}` : undefined}>
+              Consent
+              {consentCount > 0 && <Badge type="count" className="detail-tab-count">{consentCount}</Badge>}
+            </TabItem>
+          </TabNavigation>
         </div>
-      </div>
+        <TabsContent value="profile" className="detail-body">
+          <ProfileFields key={r.id} r={r} hasSegments={hasSegments} customColumns={customColumns} readOnly={readOnly} onUpdate={onUpdate} emailTaken={emailTaken} />
+        </TabsContent>
+        <TabsContent value="studies" className="detail-body">
+          <StudiesFields key={r.id} r={r} readOnly={readOnly} onUpdate={onUpdate} onOpenTechCheck={onOpenTechCheck} />
+        </TabsContent>
+        <TabsContent value="consent" className="detail-body">
+          <ConsentFields r={r} />
+        </TabsContent>
+      </Tabs>
 
       {/* In the page's body: the modal's transform would otherwise trap the fixed menu inside it */}
       {assignOpen && !readOnly &&

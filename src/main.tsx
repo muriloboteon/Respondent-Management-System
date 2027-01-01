@@ -7,6 +7,7 @@ import './styles/tokens.css'
 import './styles/app.css'
 import './styles/study.css'
 import './styles/audience.css'
+import './styles/consent.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -15,7 +15,7 @@ import { navigateFromSidebar, type Route } from './router'
 
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean'
 
-export type StudyRoute = Exclude<Route, { name: 'respondents' }>
+export type StudyRoute = Exclude<Route, { name: 'respondents' | 'consent' }>
 
 /**
  * The Overview, Audiences, Screener and Upcoming Interviews pages, in the same shell as the Respondents page: org rail, app header,

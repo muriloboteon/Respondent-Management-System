@@ -36,6 +36,7 @@ import {
   limitPII,
   priorInterviewDate,
   selfCaptures,
+  signedConsentForms,
   SCREENER_NAMES,
   screenerNames,
   sourceLabel,
@@ -43,9 +44,9 @@ import {
   type SegmentDef,
 } from '@data/respondents'
 import { allTimezones, timezoneDescription, timezoneInfo, timezoneSearchText } from '@data/timezones'
+import type { DetailTab } from '../components/DetailPanel'
 import { FEATURES } from '../features'
 import { matchesFilters, type Filters } from '../filters/filters'
-import { useRelease } from '../prototype/release'
 import { QUALIFICATIONS, qualification, type Qualification } from './qualification'
 import { segmentColumnId, type Draft } from '../import/spreadsheetPaste'
 import { CUSTOM_VALUE_MAX, type CustomColumnDef } from './customColumns'
@@ -90,7 +91,7 @@ export interface RespondentTableMeta {
   /** The name field opened, so the rename request is done. */
   onRenameStarted: () => void
   /** Opens a respondent's details; absent in a release without the details drawer, where the name is plain text. */
-  onOpen?: (id: string) => void
+  onOpen?: (id: string, tab?: DetailTab) => void
   onToggleMenu: (menu: NonNullable<MenuState>) => void
   /** The filter applied to a column, for the mark in its header; undefined when it has none. */
   columnFilter: (columnId: string) => ColumnFilterMark | undefined
@@ -359,19 +360,33 @@ function TechCheckCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }
   )
 }
 
-/** The sample consent form every signed respondent has. */
+/** The sample file name on hover in V1. */
 const CONSENT_FORM_FILE = 'Interview_Consent_Form_Sample_EN.pdf'
 
 /**
- * Consent form, V1 only: plain "Signed" text once the form is signed, with the file name on hover
- * as in today's product. V2 stays empty until its design is chosen.
+ * Consent form: "Signed" once the form is signed. It opens the respondent's Consent tab, and names the
+ * same forms on hover. In a release without the details drawer it is plain text, with the file name on
+ * hover, as in today's product.
  */
-function ConsentCell({ r }: { r: Respondent }) {
-  const release = useRelease()
-  if (release !== 1 || r.consent !== 'Signed') return null
+function ConsentCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
+  if (r.consent !== 'Signed') return null
+  if (meta.onOpen) {
+    return (
+      <IconButton
+        className="cell-signed"
+        tabIndex={-1}
+        label={`Signed. Open consent forms for ${r.name}`}
+        tip="Consent form"
+        detail={signedConsentForms(r).map((f) => f.name).join('\n')}
+        onClick={() => meta.onOpen?.(r.id, 'consent')}
+      >
+        <span className="cell-main">Signed</span>
+      </IconButton>
+    )
+  }
   return (
-    <IconLabel className="cell-signed" label="Consent form" detail={`Signed\n${CONSENT_FORM_FILE}`}>
-      <span className="cell-main" aria-hidden="true">Signed</span>
+    <IconLabel className="cell-signed" label="Consent form" detail={CONSENT_FORM_FILE}>
+      <span className="cell-main">Signed</span>
     </IconLabel>
   )
 }
@@ -690,7 +705,7 @@ export const columns = helper.columns([
     sortFn: byStatusRank,
     size: ICON_COLUMN_SIZE,
     meta: { kind: 'int', icon: 'formCheck' },
-    cell: ({ row }) => <ConsentCell r={row.original} />,
+    cell: ({ row, table }) => <ConsentCell r={row.original} meta={table.options.meta!} />,
   }),
   // Pre-work: header only for now. Its statuses (and so sorting and filters) aren't defined yet.
   helper.display({
