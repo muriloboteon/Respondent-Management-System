@@ -10,19 +10,22 @@ import {
   limitPII,
   signedConsentForms,
   withYear,
-  respondentInterviews,
+  pastInterviews,
+  respondentActivities,
   screenerNames,
-  selfCaptures,
   sourceLabel,
   type Respondent,
+  type RespondentActivity,
   type SignedConsentForm,
-  type RespondentInterview,
 } from '@data/respondents'
 import { allTimezones, timezoneDescription, timezoneInfo, timezoneSearchText } from '@data/timezones'
 import { CUSTOM_VALUE_MAX, type CustomColumnDef } from '../table/customColumns'
 import { QUALIFICATIONS, qualification, type Qualification } from '../table/qualification'
 import { PHONE_RULE, SEGMENT_SEARCH_FROM, emailRule } from '../table/respondentsTable'
+import { useStoredState } from '../hooks/useStoredState'
 import { routeHash } from '../study/router'
+import { PROJECTS, isProject } from './AppHeader'
+import { downloadConsentPdf } from './consentPdf'
 import { Icon } from './Icon'
 import { PanelOptions, PanelRow, PanelText, PanelValue } from './PanelField'
 import { StatusTag, Tag } from './Tag'
@@ -40,8 +43,11 @@ interface ProfileProps {
 interface StudiesProps {
   r: Respondent
   readOnly: boolean
+  /** Whether the user can open answers and recordings: in the product it's a separate permission from seeing respondents. */
+  canOpenResults: boolean
   onUpdate: (patch: Partial<Respondent>) => void
   onOpenTechCheck: () => void
+  onRemind: (activity: RespondentActivity) => void
 }
 
 /** Screeners and segments are tags, as in the table, and so are statuses; any other value is plain text. */
@@ -57,23 +63,6 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
         {children}
       </Card>
     </section>
-  )
-}
-
-/** An interview's date and tech check, which come from the product and aren't edited. */
-function InterviewResults({ interview: i, onOpenTechCheck }: { interview: RespondentInterview; onOpenTechCheck: () => void }) {
-  return (
-    <>
-      <PanelRow label="Date">
-        <PanelValue>{withYear(i.when)}<StatusTag status={i.status} /></PanelValue>
-      </PanelRow>
-      <PanelRow label="Tech check">
-        <PanelValue>
-          <StatusTag status={i.tech} />
-          {i.tech === 'Completed' && <button type="button" className="pf-open" aria-label={`View tech check, ${i.name}`} onClick={onOpenTechCheck}>View</button>}
-        </PanelValue>
-      </PanelRow>
-    </>
   )
 }
 
@@ -206,22 +195,53 @@ export function ProfileFields({ r, hasSegments, customColumns, readOnly, onUpdat
   )
 }
 
-/** Studies tab: the interviews and async activities the respondent takes part in. */
-export function StudiesFields({ r, readOnly, onUpdate, onOpenTechCheck }: StudiesProps) {
+/**
+ * An item's name. `opens`: what it opens in a new tab, when there is something to open and the user can
+ * ("answers", "recording"). Those pages aren't built in the prototype, so it does nothing here.
+ */
+function StudyName({ name, opens }: { name: string; opens?: string }) {
+  if (!opens) return <span className="pf-list-name">{name}</span>
+  return (
+    <button type="button" className="pf-list-name" aria-label={`${name}, open ${opens} (opens in a new tab)`}>
+      <span>{name}</span>
+      <Icon name="arrowSquareOut" small />
+    </button>
+  )
+}
+
+/** An activity: its name opens this respondent's answers once there are any; before that, they can be reminded. */
+function ActivityItem({ activity: a, canOpen, canRemind, onRemind }: { activity: RespondentActivity; canOpen: boolean; canRemind: boolean; onRemind: () => void }) {
+  const answered = a.status !== 'Sent' && a.progress !== 0
+  const name = a.ai ? `${a.name} (AI interview)` : a.name
+  return (
+    <li>
+      <div className="pf-list-main">
+        <StudyName name={name} opens={answered && canOpen ? 'answers' : undefined} />
+        <span className="pf-list-note pf-list-status">
+          {answered && a.status !== 'Redo requested' ? `Last answer ${withYear(a.date)}` : withYear(a.date)}
+          {a.status === 'In progress' ? <StatusTag status={`${a.progress}% done`} variant="mid" /> : <StatusTag status={a.status} />}
+          {!answered && canRemind && <button type="button" className="pf-open" aria-label={`Send reminder, ${name}`} onClick={onRemind}>Send reminder</button>}
+        </span>
+      </div>
+    </li>
+  )
+}
+
+/** Studies tab: the upcoming interview (one at most), the past ones, the tech check and the async activities. */
+export function StudiesFields({ r, readOnly, canOpenResults, onUpdate, onOpenTechCheck, onRemind }: StudiesProps) {
   const session = interviewSessions(r)[0]
-  const all = respondentInterviews(r)
-  const upcoming = all.find((i) => i.status === 'Scheduled')
-  const past = all.filter((i) => i.status === 'Completed')
-  const interviewLabel = past.length ? 'Next interview' : 'Interview'
-  const activities = selfCaptures(r)
+  const past = pastInterviews(r)
+  const activities = respondentActivities(r)
+  // "—" is a respondent who was never sent one
+  const tech = r.tech === '—' ? 'Not sent' : r.tech
 
   return (
     <div className="pf">
-      <Group title="Interviews">
+      <Group title="Upcoming Interviews">
         <dl>
-          <PanelRow label={interviewLabel}>
+          <PanelRow label="Interview">
             <PanelOptions
-              label={interviewLabel}
+              label="Interview"
               anchorKey="panel:interview"
               value={session ? [session.name] : []}
               options={INTERVIEW_SESSIONS.map((s) => s.name)}
@@ -237,40 +257,75 @@ export function StudiesFields({ r, readOnly, onUpdate, onOpenTechCheck }: Studie
               {session && text(session.name)}
             </PanelOptions>
           </PanelRow>
-          <PanelRow label="Role">
-            <PanelOptions
-              label="Role"
-              anchorKey="panel:role"
-              value={r.role ? [r.role] : []}
-              options={INTERVIEW_ROLES}
-              emptyLabel="Not set"
-              readOnly={readOnly}
-              onCommit={([v]) => onUpdate({ role: v as Respondent['role'] })}
-            >
-              {r.role && text(r.role)}
-            </PanelOptions>
-          </PanelRow>
-          {upcoming && <InterviewResults interview={upcoming} onOpenTechCheck={onOpenTechCheck} />}
+          {/* The rest is about that interview, so it only shows once there is one */}
+          {session && (
+            <>
+              <PanelRow label="Date"><PanelValue>{withYear(session.when)}</PanelValue></PanelRow>
+              <PanelRow label="Role">
+                <PanelOptions
+                  label="Role"
+                  anchorKey="panel:role"
+                  value={r.role ? [r.role] : []}
+                  options={INTERVIEW_ROLES}
+                  emptyLabel="Not set"
+                  readOnly={readOnly}
+                  onCommit={([v]) => onUpdate({ role: v as Respondent['role'] })}
+                >
+                  {r.role && text(r.role)}
+                </PanelOptions>
+              </PanelRow>
+              <PanelRow label="Invite">
+                <PanelValue>
+                  {r.invite?.status === 'Sent' && withYear(r.invite.sentOn)}
+                  <StatusTag status={r.invite?.status ?? 'Not sent'} />
+                </PanelValue>
+              </PanelRow>
+            </>
+          )}
         </dl>
-        {past.map((i) => (
-          <dl key={i.id} className="pf-past">
-            <PanelRow label="Past interview"><PanelValue>{i.name}</PanelValue></PanelRow>
-            <InterviewResults interview={i} onOpenTechCheck={onOpenTechCheck} />
-          </dl>
-        ))}
       </Group>
+
+      {/* Left out when empty: the record can miss an interview, so it can't say there was none */}
+      {past.length > 0 && (
+        <Group title="Past Interviews">
+          <ul className="pf-list">
+            {past.map((i) => (
+              <li key={i.id}>
+                <div className="pf-list-main">
+                  <StudyName name={i.name} opens={i.recording && canOpenResults ? 'recording' : undefined} />
+                  <span className="pf-list-note">{withYear(i.joinedAt)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Group>
+      )}
+
+      {/* One per respondent, not per interview: it can come from a past one or be for the upcoming one */}
+      {(session || r.tech !== '—') && (
+        <Group title="Tech Check">
+          <dl>
+            <PanelRow label="Status">
+              <PanelValue>
+                {/* A check can be from an earlier interview, so its date tells whether it's recent */}
+                {r.techOn && <span className="pf-list-note">{withYear(r.techOn)}</span>}
+                <StatusTag status={tech} />
+                {tech === 'Completed' && <button type="button" className="pf-open" aria-label="View tech check" onClick={onOpenTechCheck}>View</button>}
+              </PanelValue>
+            </PanelRow>
+          </dl>
+        </Group>
+      )}
 
       <Group title="Async Activities">
         {activities.length > 0 ? (
-          <dl>
+          <ul className="pf-list">
             {activities.map((a) => (
-              <PanelRow key={a.activity} label={a.activity}>
-                <PanelValue>{withYear(a.completedOn)}<StatusTag status="Completed" /></PanelValue>
-              </PanelRow>
+              <ActivityItem key={a.name} activity={a} canOpen={canOpenResults} canRemind={!readOnly} onRemind={() => onRemind(a)} />
             ))}
-          </dl>
+          </ul>
         ) : (
-          <p className="pf-none">No activities completed</p>
+          <p className="pf-none">No activities sent</p>
         )}
       </Group>
     </div>
@@ -284,7 +339,7 @@ const consentLabel = (f: SignedConsentForm) => (f.interview ? `${f.name}, ${f.in
 function ConsentName({ respondentId, form: f }: { respondentId: string; form: SignedConsentForm }) {
   return (
     <a
-      className="consent-name"
+      className="pf-list-name"
       href={routeHash({ name: 'consent', respondent: respondentId, form: f.id })}
       target="_blank"
       rel="noopener"
@@ -296,10 +351,18 @@ function ConsentName({ respondentId, form: f }: { respondentId: string; form: Si
   )
 }
 
-/** Saves the signed form as a PDF (does nothing in the prototype, as Export to CSV). */
-function ConsentDownload({ form: f }: { form: SignedConsentForm }) {
+/** Saves the signed form as a PDF. */
+function ConsentDownload({ r, form: f }: { r: Respondent; form: SignedConsentForm }) {
+  const [project] = useStoredState('respondent-hub:drawer-2:project', PROJECTS[0], isProject)
   return (
-    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Download ${consentLabel(f)}`} title="Download PDF">
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      aria-label={`Download ${consentLabel(f)}`}
+      title="Download PDF"
+      onClick={() => downloadConsentPdf(r, f, project)}
+    >
       <Icon name="download" />
     </Button>
   )
@@ -313,15 +376,15 @@ export function ConsentFields({ r }: { r: Respondent }) {
     <div className="pf">
       <Group title="Consent Forms">
         {forms.length > 0 ? (
-          <ul className="consent-list">
+          <ul className="pf-list">
             {forms.map((f) => (
               <li key={f.id}>
-                <div className="consent-main">
+                <div className="pf-list-main">
                   <ConsentName respondentId={r.id} form={f} />
-                  {f.interview && <span className="consent-scope">Interview: {f.interview}</span>}
-                  <span className="consent-scope">Signed on {f.signedOn}</span>
+                  {f.interview && <span className="pf-list-note">Interview: {f.interview}</span>}
+                  <span className="pf-list-note">Signed on {f.signedOn}</span>
                 </div>
-                <ConsentDownload form={f} />
+                <ConsentDownload r={r} form={f} />
               </li>
             ))}
           </ul>

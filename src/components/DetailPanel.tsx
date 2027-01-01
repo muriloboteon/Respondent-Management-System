@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { Badge, Button, TabItem, TabNavigation, Tabs, TabsContent } from '@discuss-ds/ui'
-import { initialsFor, signedConsentForms, type Respondent } from '@data/respondents'
+import { initialsFor, signedConsentForms, type Respondent, type RespondentActivity } from '@data/respondents'
 import { FloatingMenu } from './FloatingMenu'
 import { Icon } from './Icon'
 import { keepTabInside } from './keepTabInside'
@@ -51,10 +51,14 @@ interface Props {
   emailTaken: (email: string) => boolean
   /** Opens the respondent's recorded tech check. */
   onOpenTechCheck: () => void
+  /** Whether the user can open answers and recordings. */
+  canOpenResults: boolean
+  /** Reminds the respondent of an async activity. */
+  onRemind: (activity: RespondentActivity) => void
 }
 
 export function DetailPanel({
-  r, tab, onTabChange, hasSegments, customColumns, readOnly = false, asDialog, resizable, width, closeRef, prevId, nextId, onNavigate, onWidthChange, expanded, onToggleExpand, onClose, onRemove, onUpdate, emailTaken, onOpenTechCheck,
+  r, tab, onTabChange, hasSegments, customColumns, readOnly = false, asDialog, resizable, width, closeRef, prevId, nextId, onNavigate, onWidthChange, expanded, onToggleExpand, onClose, onRemove, onUpdate, emailTaken, onOpenTechCheck, canOpenResults, onRemind,
 }: Props) {
   const [assignOpen, setAssignOpen] = useState(false)
   // Previous and Next keep the focus on their button, so the new name is announced
@@ -179,7 +183,7 @@ export function DetailPanel({
           <ProfileFields key={r.id} r={r} hasSegments={hasSegments} customColumns={customColumns} readOnly={readOnly} onUpdate={onUpdate} emailTaken={emailTaken} />
         </TabsContent>
         <TabsContent value="studies" className="detail-body">
-          <StudiesFields key={r.id} r={r} readOnly={readOnly} onUpdate={onUpdate} onOpenTechCheck={onOpenTechCheck} />
+          <StudiesFields key={r.id} r={r} readOnly={readOnly} canOpenResults={canOpenResults} onUpdate={onUpdate} onOpenTechCheck={onOpenTechCheck} onRemind={onRemind} />
         </TabsContent>
         <TabsContent value="consent" className="detail-body">
           <ConsentFields r={r} />

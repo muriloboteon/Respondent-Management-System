@@ -50,12 +50,14 @@ export function PrototypeStatesDrawer({ closeRef, onClose }: { closeRef?: Ref<HT
   useEffect(() => {
     if (scenario.id !== 'default') setCategoryId(activeCategory)
   }, [scenario.id, activeCategory])
-  const category = SCENARIO_CATEGORIES.find((c) => c.id === categoryId) ?? SCENARIO_CATEGORIES[0]
   const active = scenario.id !== 'default'
   const release = useRelease()
   const filterVersion = useFilterVersion()
-  // States of a feature the release doesn't have are left out.
-  const states = category.states.filter((s) => !s.feature || inRelease(s.feature, release))
+  // States of a feature the release doesn't have are left out, and so is a category left with none.
+  const categories = SCENARIO_CATEGORIES
+    .map((c) => ({ ...c, states: c.states.filter((s) => !s.feature || inRelease(s.feature, release)) }))
+    .filter((c) => c.states.length > 0)
+  const category = categories.find((c) => c.id === categoryId) ?? categories[0]
   const pickRelease = (next: Release) => {
     const state = categoryOf(scenario.id).states.find((s) => s.id === scenario.id)
     if (state?.feature && !inRelease(state.feature, next)) setScenario('default')
@@ -105,7 +107,7 @@ export function PrototypeStatesDrawer({ closeRef, onClose }: { closeRef?: Ref<HT
             </SelectTrigger>
             {/* Above the drawer (40): the DS list's own layer is lower */}
             <SelectContent style={{ zIndex: 60, width: 'var(--radix-select-trigger-width)' }}>
-              {SCENARIO_CATEGORIES.map((c) => (
+              {categories.map((c) => (
                 <SelectItem key={c.id} value={c.id}>
                   {c.label}
                 </SelectItem>
@@ -132,7 +134,7 @@ export function PrototypeStatesDrawer({ closeRef, onClose }: { closeRef?: Ref<HT
         )}
         <p className="proto-list-head" id="proto-states-h">States</p>
         <ul className="proto-state-list" aria-labelledby="proto-states-h">
-          {states.map((s) => (
+          {category.states.map((s) => (
             <li key={s.id}>
               <button type="button" className="proto-state" aria-pressed={s.id === scenario.id} onClick={() => setScenario(s.id)}>
                 <span className="proto-state-text">

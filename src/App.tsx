@@ -17,6 +17,7 @@ import { loadInitialSetup, useSavedViews } from './views/useSavedViews'
 import { DEFAULT_VIEW_STATE, snapshot, type SavedView, type ViewState } from './views/views'
 import { useScenario, type ScenarioId } from './prototype/scenarios'
 import { LONG_LIST_PROP, filterStateOf } from './prototype/filterStates'
+import { STUDIES_RESPONDENT, studiesStateOf } from './prototype/studiesStates'
 import { useFilterVersion } from './prototype/filterVersion'
 import { inRelease, useRelease } from './prototype/release'
 import { TEST_MODE } from './prototype/testMode'
@@ -190,7 +191,13 @@ function RespondentsPage() {
     const inView = data.filter((r) => edited.has(r.id) && matchesFilters(r, filters)).map((r) => r.id)
     if (inView.length) setKept((k) => ({ ...k, ids: new Set([...k.ids, ...inView]) }))
     holdOrder(order)
-    setData((prev) => prev.map((r) => (edited.has(r.id) ? { ...r, ...change(r) } : r)))
+    setData((prev) => prev.map((r) => {
+      if (!edited.has(r.id)) return r
+      const patch = change(r)
+      // The invite is for one interview: another one starts with none sent
+      const moved = patch.interviews && patch.interviews[0] !== r.interviews?.[0]
+      return { ...r, ...patch, ...(moved && { invite: undefined }) }
+    }))
   }
   /** The table is scrolled away from its top, so the metric strip condenses. */
   const [tableScrolled, setTableScrolled] = useState(false)
@@ -389,7 +396,7 @@ function RespondentsPage() {
 
   const noSegments = scenario.id === 'no-segments' || scenario.id === 'empty-no-segments'
   /** "View only": the user can see respondents but not change them, so nothing to edit is offered. */
-  const readOnly = scenario.id === 'view-only'
+  const readOnly = scenario.id === 'view-only' || scenario.id === 'studies-view-only'
   const allCustomColumns = useCustomColumns()
   // A project without segments has no screener yet either.
   const customColumns = useMemo(
@@ -485,9 +492,12 @@ function RespondentsPage() {
   useEffect(() => {
     const prev = stash.current
     const filterState = filterStateOf(scenario.id)
+    const studiesState = studiesStateOf(scenario.id)
+    const withStudies = (rows: Respondent[]) => rows.map((r) => (r.id === STUDIES_RESPONDENT ? { ...r, ...studiesState } : r))
     if (prev?.id === scenario.id) {
-      // Picked again: a "Filters" state goes back to how it starts.
+      // Picked again: a "Filters" or "Studies tab" state goes back to how it starts.
       if (filterState) views.restore(null, filterState)
+      if (studiesState && prev.data) setData(withStudies(prev.data))
       return
     }
     if (prev?.data) {
@@ -521,8 +531,24 @@ function RespondentsPage() {
       stash.current.view = ownView
       stash.current.query = prev?.query ?? filters.query
       views.restore(null, filterState)
+    } else if (studiesState) {
+      stash.current.data = prev?.data ?? data
+      setData(withStudies(stash.current.data))
     }
   }, [scenario.id, scenario.seq])
+  // A "Studies tab" state opens its respondent's details, also when it's picked again; leaving it closes them.
+  const studiesShown = useRef(false)
+  useEffect(() => {
+    const show = hasDetails && !!studiesStateOf(scenario.id)
+    if (show) {
+      openDetail(STUDIES_RESPONDENT, 'studies')
+      requestAnimationFrame(() => document.querySelector(`[data-opener="${STUDIES_RESPONDENT}"]`)?.scrollIntoView({ block: 'nearest' }))
+    } else if (studiesShown.current) {
+      setSelectedId(null)
+      setDetailExpanded(false)
+    }
+    studiesShown.current = show
+  }, [scenario.id, scenario.seq, hasDetails])
   // A "Filters" state starts with the filters closed, except the one that shows a list open. It
   // opens again in the other version, and when it's picked again.
   const longListShown = useRef(false)
@@ -1093,6 +1119,8 @@ function RespondentsPage() {
               onUpdate={(patch) => editRespondents([selected.id], () => patch)}
               emailTaken={(email) => (emailOwners.get(email.trim().toLowerCase()) ?? []).some((id) => id !== selected.id)}
               onOpenTechCheck={() => setPlaying({ id: selected.id, kind: 'tech' })}
+              canOpenResults={scenario.id !== 'studies-no-access'}
+              onRemind={(activity) => notify(`Reminder sent to ${selected.name} for ${activity.name}`)}
             />
           )}
         </div>

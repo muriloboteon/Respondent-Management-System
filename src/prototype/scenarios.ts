@@ -11,6 +11,8 @@ export type ScenarioId =
   | 'default' | 'no-segments' | 'view-only' | 'empty-project' | 'empty-no-segments' | 'no-results' | 'empty-view' | 'loading' | 'loading-then'
   // Set up in filterStates.ts
   | 'filters-one' | 'filters-many' | 'filters-long' | 'filters-operators' | 'filters-hidden-column' | 'filters-no-results' | 'filters-long-list'
+  // Set up in studiesStates.ts
+  | 'studies-empty' | 'studies-not-sent' | 'studies-sent' | 'studies-confirmed' | 'studies-past' | 'studies-full' | 'studies-activities' | 'studies-long' | 'studies-no-access' | 'studies-view-only'
 
 export interface ScenarioCategory {
   id: string
@@ -48,6 +50,23 @@ export const SCENARIO_CATEGORIES: ScenarioCategory[] = [
       { id: 'filters-hidden-column', label: 'Filter on a hidden column', description: 'Filters by Consent form, with its column hidden' },
       { id: 'filters-no-results', label: 'Filters with no results', description: 'Two filters that together match no one' },
       { id: 'filters-long-list', label: 'Long list open', description: 'Every country, with a search' },
+    ],
+  },
+  {
+    // One respondent's details, open on the Studies tab.
+    id: 'studies',
+    label: 'Studies tab',
+    states: [
+      { id: 'studies-empty', label: 'No studies yet', description: 'No interview, tech check or activity', feature: 'respondentDetails' },
+      { id: 'studies-not-sent', label: 'Upcoming, invite not sent', description: 'No role yet, tech check not sent', feature: 'respondentDetails' },
+      { id: 'studies-sent', label: 'Upcoming, invite sent', description: 'Backup, tech check attempted', feature: 'respondentDetails' },
+      { id: 'studies-confirmed', label: 'Upcoming, invite confirmed', description: 'Main, tech check completed', feature: 'respondentDetails' },
+      { id: 'studies-past', label: 'Past interviews only', description: 'Two: one with a recording, one without', feature: 'respondentDetails' },
+      { id: 'studies-full', label: 'Upcoming, past and activities', description: 'Every group filled in', feature: 'respondentDetails' },
+      { id: 'studies-activities', label: 'Every activity status', description: 'Sent, started, half done, redo requested, done', feature: 'respondentDetails' },
+      { id: 'studies-long', label: 'Long names', description: 'Interview and activities that take several lines', feature: 'respondentDetails' },
+      { id: 'studies-no-access', label: 'No access to results', description: 'Can’t open answers or recordings', feature: 'respondentDetails' },
+      { id: 'studies-view-only', label: 'View only', description: 'Can open results, but not edit or remind', feature: 'respondentDetails' },
     ],
   },
 ]
