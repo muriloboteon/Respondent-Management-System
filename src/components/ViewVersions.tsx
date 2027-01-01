@@ -348,7 +348,7 @@ export function useTwentyViews({ views, canManage, clear }: Props & { clear: Rea
         {!view && clear}
         {view && (
           <Button
-            variant="subtle"
+            variant="ghost"
             size="sm"
             className="btn-xs"
             title={`Back to “${view.name}” as it was saved`}
@@ -373,8 +373,8 @@ export function useTwentyViews({ views, canManage, clear }: Props & { clear: Rea
               items={[{ label: 'Save as new view', icon: 'plus', onSelect: () => openForm(null) }]}
             />
           ) : (
-            // Quiet without a view: most filters are for a quick look, not to keep
-            <Button variant="subtle" size="sm" className="btn-xs" onClick={() => openForm(null)}>
+            // Outlined, not filled like Update view: most filters are for a quick look, not to keep
+            <Button variant="outline" size="sm" className="btn-xs btn-outline-primary" onClick={() => openForm(null)}>
               Save as new view
             </Button>
           ))}
