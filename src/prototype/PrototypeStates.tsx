@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type Ref } from 'react'
 import sliders from '../assets/sidebar/sliders.svg'
 import { Button, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@discuss-ds/ui'
 import { Icon } from '../components/Icon'
+import { BULK_EDIT_VERSIONS, setBulkEditVersion, useBulkEditVersion } from './bulkEditVersion'
 import { FILTER_VERSIONS, setFilterVersion, useFilterVersion } from './filterVersion'
 import { SCENARIO_CATEGORIES, categoryOf, scenarioLabel, setScenario, useScenario } from './scenarios'
 import { VIEWS_VERSIONS, setViewsVersion, useViewsVersion } from './viewsVersion'
@@ -55,10 +56,11 @@ export function PrototypeStatesDrawer({ closeRef, onClose }: { closeRef?: Ref<HT
   const release = useRelease()
   const filterVersion = useFilterVersion()
   const viewsVersion = useViewsVersion()
+  const bulkEditVersion = useBulkEditVersion()
   // States of a feature the release doesn't have are left out, and so is a category left with none.
   const categories = SCENARIO_CATEGORIES
     .map((c) => ({ ...c, states: c.states.filter((s) => !s.feature || inRelease(s.feature, release)) }))
-    .filter((c) => c.states.length > 0)
+    .filter((c) => (c.feature ? inRelease(c.feature, release) : c.states.length > 0))
   const category = categories.find((c) => c.id === categoryId) ?? categories[0]
   const pickRelease = (next: Release) => {
     const state = categoryOf(scenario.id).states.find((s) => s.id === scenario.id)
@@ -119,22 +121,40 @@ export function PrototypeStatesDrawer({ closeRef, onClose }: { closeRef?: Ref<HT
         </div>
         {category.id === 'filters' && <VersionField versions={FILTER_VERSIONS} value={filterVersion} onChange={setFilterVersion} />}
         {category.id === 'views' && <VersionField versions={VIEWS_VERSIONS} value={viewsVersion} onChange={setViewsVersion} />}
-        <p className="proto-list-head" id="proto-states-h">States</p>
-        <ul className="proto-state-list" aria-labelledby="proto-states-h">
-          {category.states.map((s) => (
-            <li key={s.id}>
-              <button type="button" className="proto-state" aria-pressed={s.id === scenario.id} onClick={() => setScenario(s.id)}>
-                <span className="proto-state-text">
-                  <span className="proto-state-label">{s.label}</span>
-                  {s.description && <span className="proto-state-desc">{s.description}</span>}
-                </span>
-                {s.id === scenario.id && <Icon name="check" />}
-              </button>
-            </li>
-          ))}
-        </ul>
+        {category.id === 'bulk-edit' ? (
+          <StateList title="Options" items={BULK_EDIT_VERSIONS} current={bulkEditVersion} onPick={setBulkEditVersion} />
+        ) : (
+          <StateList title="States" items={category.states} current={scenario.id} onPick={setScenario} />
+        )}
       </div>
     </aside>
+  )
+}
+
+/** A category's states (or its options), one of them on view. */
+function StateList<T extends string>({ title, items, current, onPick }: {
+  title: string
+  items: Array<{ id: T; label: string; description?: string }>
+  current: T
+  onPick: (id: T) => void
+}) {
+  return (
+    <>
+      <p className="proto-list-head" id="proto-states-h">{title}</p>
+      <ul className="proto-state-list" aria-labelledby="proto-states-h">
+        {items.map((s) => (
+          <li key={s.id}>
+            <button type="button" className="proto-state" aria-pressed={s.id === current} onClick={() => onPick(s.id)}>
+              <span className="proto-state-text">
+                <span className="proto-state-label">{s.label}</span>
+                {s.description && <span className="proto-state-desc">{s.description}</span>}
+              </span>
+              {s.id === current && <Icon name="check" />}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 

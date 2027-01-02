@@ -19,6 +19,7 @@ import { useScenario, type ScenarioId } from './prototype/scenarios'
 import { LONG_LIST_PROP, filterStateOf } from './prototype/filterStates'
 import { STUDIES_RESPONDENT, studiesStateOf } from './prototype/studiesStates'
 import { useFilterVersion } from './prototype/filterVersion'
+import { useBulkEditVersion } from './prototype/bulkEditVersion'
 import { useViewsVersion } from './prototype/viewsVersion'
 import { inRelease, useRelease } from './prototype/release'
 import { TEST_MODE } from './prototype/testMode'
@@ -50,6 +51,7 @@ import { focusCell, gridTabStop } from './components/gridCells'
 import { ViewOnlyBadge } from './components/ViewOnlyBadge'
 import { RemoveConfirm } from './components/RemoveConfirm'
 import { BulkActions } from './components/BulkActions'
+import { BulkEditPopover } from './components/BulkEditPopover'
 import { SelfCaptureHistoryDialog } from './components/SelfCaptureHistoryDialog'
 import { TechCheckDialog } from './components/TechCheckDialog'
 import { ASSIGN_ITEMS, withInterviewSessions } from './components/respondentActions'
@@ -85,7 +87,9 @@ import {
   type MenuState,
   type RecordingKind,
 } from './table/respondentsTable'
+import { bulkFieldsFor } from './table/bulkFields'
 import { inHeldOrder, useHeldOrder } from './table/heldOrder'
+import { useBulkEdit } from './table/useBulkEdit'
 
 /** True when a paste lands somewhere that should keep its normal paste behaviour. */
 function isEditableTarget(target: EventTarget | null) {
@@ -420,6 +424,8 @@ function RespondentsPage() {
     const filtered = new Set(activeConditions(filters.conditions).flatMap((c) => getProperty(c.prop).column ?? []))
     return withFilteredWidths(columnSizing, tableColumns, filtered, columnPinning.start ?? [])
   }, [columnSizing, tableColumns, filters.conditions, columnPinning])
+  /** Undoes the last bulk edit, until something else is edited in the table (see useBulkEdit). */
+  const undoBulk = useRef<(() => void) | null>(null)
   const table = useTable({
     features,
     columns: tableColumns,
@@ -473,7 +479,10 @@ function RespondentsPage() {
           onEdit: () => (open ? closeFilterPop() : openFilters(condition.prop, anchor)),
         }
       },
-      onUpdate: (id, patch) => editRespondents([id], () => patch),
+      onUpdate: (id, patch) => {
+        undoBulk.current = null
+        editRespondents([id], () => patch)
+      },
       onPlay: (id, kind) => {
         setMenu(null)
         setPlaying({ id, kind })
@@ -710,7 +719,26 @@ function RespondentsPage() {
     return () => document.removeEventListener('keydown', onKey)
   }, [modalOpen, filtersOpen, tool])
 
-  const pickedCount = data.filter((r) => rowSelection[r.id]).length
+  const pickedIds = data.filter((r) => rowSelection[r.id]).map((r) => r.id)
+  const pickedCount = pickedIds.length
+  // Prototype-only: a way to set a column's value on several respondents (see prototype/bulkEditVersion).
+  const pickedBulkEdit = useBulkEditVersion()
+  const bulkEditVersion = hasBulkActions && !readOnly ? pickedBulkEdit : 'off'
+  const bulkFields = useMemo(() => bulkFieldsFor(customColumns, !noSegments), [customColumns, noSegments])
+  const shownIds = new Set(order)
+  const hiddenPicked = pickedIds.filter((id) => !shownIds.has(id)).length
+  const bulkEdit = useBulkEdit({
+    version: bulkEditVersion,
+    table,
+    data,
+    fields: bulkFields,
+    pickedIds,
+    hiddenPicked,
+    edit: editRespondents,
+    restore: (change) => setData((d) => d.map(change)),
+    undoRef: undoBulk,
+    notify,
+  })
   const total = TOTAL_RESPONDENTS + data.length - respondents.length
   const metric = activeMetric('all', filters)
   /** Respondents the filters and search leave, scaled from the loaded sample to the whole project. */
@@ -1041,6 +1069,7 @@ function RespondentsPage() {
               aiNotes={aiNotes}
               onAiNotesChange={setAiNotes}
               pickedCount={pickedCount}
+              hiddenPicked={hiddenPicked}
               onPasteClick={FEATURES.pasteImport && !readOnly ? () => setPasteText('') : undefined}
               notice={
                 lastAdded && (
@@ -1072,6 +1101,8 @@ function RespondentsPage() {
               // The prototype knows the project's size before loading; the product would need it from the backend.
               loadingCount={data.length}
               emptyState={emptyState}
+              bulkCell={bulkEdit.bulkCell}
+              cellRange={bulkEdit.cellRange}
               addColumn={readOnly ? undefined : { open: addingColumn, onOpen: () => (addingColumn ? setAddingColumn(false) : openAddColumn()) }}
             />
             {/* Status bar under the grid (as in AG Grid / MUI X): rows shown. The picked count is on the
@@ -1092,7 +1123,20 @@ function RespondentsPage() {
               <BulkActions
                 readOnly={readOnly}
                 count={pickedCount}
+                hidden={hiddenPicked}
                 assignItems={withInterviewSessions(ASSIGN_ITEMS, (session) => pickInterview(data.filter((r) => rowSelection[r.id]).map((r) => r.id), session))}
+                editForm={
+                  bulkEditVersion === 'rows'
+                    ? (onClose) => (
+                        <BulkEditPopover
+                          fields={bulkFields}
+                          count={pickedCount}
+                          onUpdate={(field, mode, values) => bulkEdit.updateField(field, pickedIds, mode, values)}
+                          onClose={onClose}
+                        />
+                      )
+                    : undefined
+                }
                 onClear={() => table.resetRowSelection(true)}
                 onRemove={() => askRemove(data.filter((r) => rowSelection[r.id]).map((r) => r.id))}
               />
@@ -1217,6 +1261,7 @@ function RespondentsPage() {
       {removing && (
         <RemoveConfirm
           names={removing.map((id) => data.find((r) => r.id === id)?.name ?? id)}
+          hidden={removing.filter((id) => !shownIds.has(id)).length}
           onCancel={() => setRemoving(null)}
           onConfirm={() => {
             // The removed rows (and their buttons) are gone once the modal closes.

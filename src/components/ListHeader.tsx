@@ -35,6 +35,8 @@ interface Props {
   tool: Tool | null
   onToggleTool: (tool: Tool) => void
   pickedCount: number
+  /** How many of them the filters or the search leave out of the table. */
+  hiddenPicked: number
   /** Omit to hide the "Paste from Excel" button. */
   onPasteClick?: () => void
   /** Confirmation shown after adding respondents. */
@@ -59,7 +61,7 @@ interface Props {
   onAiNotesChange: (notes: AiNote[]) => void
 }
 
-export function ListHeader({ table, total, filters, onFiltersChange, views, canManageViews, tool, onToggleTool, pickedCount, onPasteClick, notice, filtersOpen, popoverAnchor, onToggleFilters, onAddFilter, onEditFilter, onAskAi, aiBusy, aiFailure, onDismissAiFailure, aiNotes, onAiNotesChange }: Props) {
+export function ListHeader({ table, total, filters, onFiltersChange, views, canManageViews, tool, onToggleTool, pickedCount, hiddenPicked, onPasteClick, notice, filtersOpen, popoverAnchor, onToggleFilters, onAddFilter, onEditFilter, onAskAi, aiBusy, aiFailure, onDismissAiFailure, aiNotes, onAiNotesChange }: Props) {
   const row = useRowBelow()
   const hasSavedViews = useInRelease('savedViews')
   const filtersBtn = row.before
@@ -211,7 +213,7 @@ export function ListHeader({ table, total, filters, onFiltersChange, views, canM
   // The result count lives in the status bar under the table; this status region announces it.
   const status = (
     <span className="sr-only" role="status">
-      {pickedCount > 0 ? `${pickedCount} selected` : hasFilters ? `${fmt(resultCount)} of ${fmt(total)} respondents match` : ''}
+      {pickedCount > 0 ? `${pickedCount} selected${hiddenPicked ? `, ${hiddenPicked} not shown` : ''}` : hasFilters ? `${fmt(resultCount)} of ${fmt(total)} respondents match` : ''}
     </span>
   )
 

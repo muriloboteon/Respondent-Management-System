@@ -17,6 +17,8 @@ export type ScenarioId =
 export interface ScenarioCategory {
   id: string
   label: string
+  /** The whole category is listed only in the releases that have this feature. */
+  feature?: ReleaseFeature
   /** `description`: a short second line in the menu. `feature`: listed only in the releases that have it. */
   states: Array<{ id: ScenarioId; label: string; description?: string; feature?: ReleaseFeature }>
 }
@@ -59,6 +61,13 @@ export const SCENARIO_CATEGORIES: ScenarioCategory[] = [
       { id: 'views-many', label: 'Many views', description: 'Nine more views, one with a long name. Changes to them last until you leave this state', feature: 'savedViews' },
       { id: 'empty-view', label: 'Empty saved view', description: 'A saved view whose filters match no one', feature: 'savedViews' },
     ],
+  },
+  {
+    // No states: the drawer lists the ways to edit in bulk here (see bulkEditVersion.ts).
+    id: 'bulk-edit',
+    label: 'Bulk edit',
+    feature: 'bulkActions',
+    states: [],
   },
   {
     // One respondent's details, open on the Studies tab.

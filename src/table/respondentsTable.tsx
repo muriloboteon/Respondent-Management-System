@@ -17,9 +17,9 @@ import {
   type Row,
   type SortFn,
 } from '@tanstack/react-table'
-import { useEffect, useRef } from 'react'
+import { useContext, useEffect, useRef } from 'react'
 import { Checkbox } from '../components/Checkbox'
-import { EditableOptions, EditableText, useInlineEdit, type TextRule } from '../components/EditableCell'
+import { BulkCells, EditableOptions, EditableText, useInlineEdit, type TextRule } from '../components/EditableCell'
 import { focusAfterEdit } from '../components/gridCells'
 import { Icon, type IconName } from '../components/Icon'
 import { Tag } from '../components/Tag'
@@ -569,6 +569,7 @@ function ScreenerCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta })
 
 /** Favorite: a star toggled straight from the cell, outlined until it is set. */
 function FavoriteCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta }) {
+  const bulkFor = useContext(BulkCells)
   // View only: the star as it is, not a button.
   if (meta.readOnly) {
     return (
@@ -585,7 +586,11 @@ function FavoriteCell({ r, meta }: { r: Respondent; meta: RespondentTableMeta })
       className={r.fav ? 'fav-toggle is-on' : 'fav-toggle'}
       aria-pressed={r.fav}
       aria-label={`Favorite ${r.name}`}
-      onClick={() => meta.onUpdate(r.id, { fav: !r.fav })}
+      onClick={(e) => {
+        const bulk = bulkFor?.(e.currentTarget.closest<HTMLElement>('.td'))
+        if (bulk) bulk.commit([r.fav ? 'No' : 'Yes'], [r.fav ? 'Yes' : 'No'])
+        else meta.onUpdate(r.id, { fav: !r.fav })
+      }}
     >
       <Icon name={r.fav ? 'star' : 'starOutline'} />
     </button>

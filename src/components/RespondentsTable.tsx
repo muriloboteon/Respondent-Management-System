@@ -6,7 +6,8 @@ import { FEATURES } from '../features'
 import { inHeldOrder } from '../table/heldOrder'
 import { withTrailing, type ColumnFilterMark, type features } from '../table/respondentsTable'
 import { Checkbox } from './Checkbox'
-import { CellsReadOnly } from './EditableCell'
+import { useCellRange, type CellRangeHandlers } from '../table/useCellRange'
+import { BulkCells, CellsReadOnly, type BulkCell } from './EditableCell'
 import { ENTRY_ROW_ID, EntryRow } from './EntryRow'
 import { CELL_PEEK, CELL_START, CHECKBOX, GRID_CELL, HEADER_ROW_ID, SELECT_COL_ID, cellFrom, cellMove, focusCell, startsEdit } from './gridCells'
 import { filterMarkAnchor } from './FilterPopover'
@@ -476,6 +477,8 @@ export function RespondentsTable({
   loadingCount,
   emptyState,
   addColumn,
+  bulkCell,
+  cellRange,
 }: {
   table: Table
   pinLimit: number
@@ -487,9 +490,14 @@ export function RespondentsTable({
   emptyState?: ReactNode
   /** The "+" after the last column header, to add a column; left out when people can't add one. */
   addColumn?: { open: boolean; onOpen: () => void }
+  /** Prototype-only (see prototype/bulkEditVersion): the cells whose edit changes several respondents. */
+  bulkCell?: (td: HTMLElement | null) => BulkCell | null
+  /** Prototype-only: blocks of cells can be selected, copied, pasted and filled. */
+  cellRange?: CellRangeHandlers
 }) {
   const meta = table.options.meta!
   const scrollRef = useRef<HTMLDivElement>(null)
+  useCellRange(scrollRef, cellRange)
   // Hysteresis: "scrolled" once past 24px, back only at the very top, so small moves near
   // the top don't flip it back and forth.
   const scrolled = useRef(false)
@@ -627,6 +635,7 @@ export function RespondentsTable({
           className="tbody"
         >
           <CellsReadOnly.Provider value={meta.readOnly}>
+          <BulkCells.Provider value={bulkCell}>
           {loading &&
             Array.from({ length: skeletonRows }, (_, i) => (
               <div key={i} role="row" className="tr is-skeleton" aria-hidden="true">
@@ -702,6 +711,7 @@ export function RespondentsTable({
               meta={meta}
             />
           )}
+          </BulkCells.Provider>
           </CellsReadOnly.Provider>
         </div>
       </div>

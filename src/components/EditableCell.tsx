@@ -60,6 +60,8 @@ export function useInlineEdit(
   onCommit: (next: string) => void,
   onEnd: (how: EditEnd) => void,
   rule?: TextRule,
+  /** The edit changes more than this cell (see BulkCells): says so under the field, and Enter saves a value left as it was. */
+  bulkNote?: string,
 ) {
   const [draft, setDraft] = useState<string | null>(null)
   const [tried, setTried] = useState(false)
@@ -90,7 +92,7 @@ export function useInlineEdit(
       return
     }
     editing.current = false
-    if (save && changed && !invalid) onCommit(next)
+    if (save && (changed || (bulkNote && how === 'enter')) && !invalid) onCommit(next)
     setDraft(null)
     if (how) requestAnimationFrame(() => onEnd(how))
   }
@@ -143,6 +145,7 @@ export function useInlineEdit(
         error={error}
         count={showCount ? `${next.length}/${rule.max}` : null}
         over={next.length > rule.max}
+        note={bulkNote}
       />
     ) : null
   /** Drops the edit without saving, e.g. when a paste of several cells takes over. */
@@ -155,11 +158,11 @@ export function useInlineEdit(
  * sits in a live region that is there from the start, so screen readers announce it when it
  * appears; the count isn't announced on each key, but is read with the field.
  */
-function EditHint({ anchorKey, id, error, count, over }: { anchorKey: string; id: string; error: string | null; count: string | null; over: boolean }) {
+function EditHint({ anchorKey, id, error, count, over, note }: { anchorKey: string; id: string; error: string | null; count: string | null; over: boolean; note?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   useAnchoredPosition(ref, anchorKey, 'start')
   return createPortal(
-    <div ref={ref} id={id} className={['cell-hint', error && 'is-error', !error && !count && 'is-empty'].filter(Boolean).join(' ')}>
+    <div ref={ref} id={id} className={['cell-hint', error && 'is-error', !error && !count && !note && 'is-empty'].filter(Boolean).join(' ')}>
       <span className="cell-hint-msg" role="alert">
         {error && (
           <>
@@ -168,6 +171,7 @@ function EditHint({ anchorKey, id, error, count, over }: { anchorKey: string; id
           </>
         )}
       </span>
+      {note && !error && <span>{note}</span>}
       {count && <span className={over ? 'cell-hint-count is-over' : 'cell-hint-count'}>{count}</span>}
     </div>,
     document.body,
@@ -193,6 +197,17 @@ export function useCellStart(ref: RefObject<HTMLElement | null>, onStart: (key: 
  * show their value without the pencil or caret and don't open an editor.
  */
 export const CellsReadOnly = createContext(false)
+
+/** An edit that changes this column on several respondents, not only in its own row. */
+export interface BulkCell {
+  /** Says who the edit changes, shown while editing. */
+  note: string
+  /** Saves the new values; `was`: the ones in the cell that was edited. */
+  commit: (next: string[], was: readonly string[]) => void
+}
+
+/** Prototype-only (see prototype/bulkEditVersion): which cells change several respondents when edited. None by default. */
+export const BulkCells = createContext<((td: HTMLElement | null) => BulkCell | null) | undefined>(undefined)
 
 /** A cell's value as an editable cell lays it out, without anything to edit it. */
 function ReadOnlyValue({ children }: { children: ReactNode }) {
@@ -226,9 +241,13 @@ export function EditableText({
 }) {
   const display = useRef<HTMLDivElement>(null)
   const cell = useRef<HTMLElement | null>(null)
-  const { start, inputProps, hint } = useInlineEdit(value, onCommit, (how) => focusAfterEdit(cell.current, how), rule)
+  const bulkFor = useContext(BulkCells)
+  const [bulk, setBulk] = useState<BulkCell | null>(null)
+  const commit = (next: string) => (bulk ? bulk.commit(next ? [next] : [], value ? [value] : []) : onCommit(next))
+  const { start, inputProps, hint } = useInlineEdit(value, commit, (how) => focusAfterEdit(cell.current, how), rule, bulk?.note)
   const begin = (key: string) => {
     cell.current = cellOf(display.current)
+    setBulk(bulkFor?.(cell.current) ?? null)
     start(key === 'Backspace' || key === 'Delete' ? '' : key.length === 1 ? key : undefined)
   }
   useCellStart(display, begin)
@@ -277,6 +296,8 @@ export interface OptionsProps {
   search?: OptionSearch
   /** Widens the menu past the cell to keep every option on one line. */
   fitOptions?: boolean
+  /** Said at the top of the menu: a choice changes more than this cell (see BulkCells). */
+  note?: string
   onCommit: (next: string[]) => void
 }
 
@@ -296,8 +317,12 @@ export function EditableOptions({ children, ...props }: OptionsProps & { childre
   const { anchorKey } = props
   const display = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState<MenuStart | null>(null)
-  const begin = (key: string) =>
+  const bulkFor = useContext(BulkCells)
+  const [bulk, setBulk] = useState<BulkCell | null>(null)
+  const begin = (key: string) => {
+    setBulk(bulkFor?.(cellOf(display.current)) ?? null)
     setOpen({ query: props.search && key.length === 1 ? key : '', toClear: key === 'Backspace' || key === 'Delete' })
+  }
   useCellStart(display, begin)
   const readOnly = useContext(CellsReadOnly)
 
@@ -320,6 +345,8 @@ export function EditableOptions({ children, ...props }: OptionsProps & { childre
         createPortal(
           <OptionsMenu
             {...props}
+            note={bulk?.note}
+            onCommit={bulk ? (next) => bulk.commit(next, props.value) : props.onCommit}
             start={open}
             onClose={(restoreFocus) => {
               setOpen(null)
@@ -344,6 +371,7 @@ export function OptionsMenu({
   search,
   fitOptions = false,
   wholeTrigger = false,
+  note,
   onCommit,
   start,
   onClose,
@@ -384,7 +412,8 @@ export function OptionsMenu({
   const shown = q ? options.filter((o) => (search?.text?.(o) ?? o).toLowerCase().includes(q)) : options
 
   const pick = (next: string[], checked: boolean) => {
-    if (!checked) onCommit(next)
+    // Already this cell's value, but maybe not the others'
+    if (!checked || note) onCommit(next)
     onClose(true)
   }
   // With `multi`, each toggle saves and the menu stays open.
@@ -431,6 +460,7 @@ export function OptionsMenu({
   // Long options get a wider menu, room around each one and at most two lines (the tooltip has the rest).
   const long = options.some((o) => o.length > LONG_OPTION)
   const menuClass = ['menu', 'cell-menu', search && 'cell-menu-search', long && 'has-long-options'].filter(Boolean).join(' ')
+  const noteLine = note && <p className="cell-menu-note">{note}</p>
   const optionText = (text: string) => <span className="menu-item-label" title={long ? text : undefined}>{text}</span>
 
   if (multi) {
@@ -452,6 +482,7 @@ export function OptionsMenu({
     })
     return (
       <div ref={ref} className={menuClass} role="dialog" aria-label={label} onKeyDown={onKeyDown}>
+        {noteLine}
         {search ? (
           <>
             {searchField}
@@ -500,6 +531,7 @@ export function OptionsMenu({
     // The list scrolls between the search field and the clearing option, so both stay in reach.
     return (
       <div ref={ref} className={menuClass} role="dialog" aria-label={label} onKeyDown={onKeyDown}>
+        {noteLine}
         {searchField}
         <div ref={list} className="cell-menu-list" role="menu" aria-label={label}>
           {optionList.length ? optionList : noMatches}
@@ -510,7 +542,8 @@ export function OptionsMenu({
   }
 
   return (
-    <div ref={ref} className={menuClass} role="menu" aria-label={label} onKeyDown={onKeyDown}>
+    <div ref={ref} className={menuClass} role="menu" aria-label={note ? `${label}. ${note}` : label} onKeyDown={onKeyDown}>
+      {noteLine}
       {optionList}
       {clear}
     </div>

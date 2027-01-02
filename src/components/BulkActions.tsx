@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { BULK_EDIT_ANCHOR } from './BulkEditPopover'
 import { FloatingMenu, type MenuItem } from './FloatingMenu'
 import { Icon } from './Icon'
 
@@ -19,27 +20,33 @@ const GAP = 12
  * mounted while leaving, still showing the last count, and a new pick mid-way turns it around
  * from where it is (CSS transitions, see .bulk-bar in app.css).
  */
-export function BulkActions({ count, readOnly = false, assignItems, onClear, onRemove }: {
+export function BulkActions({ count, hidden, readOnly = false, assignItems, editForm, onClear, onRemove }: {
   count: number
+  /** How many of them the filters or the search leave out of the table: the actions reach them too, so the bar says it. */
+  hidden: number
   /** View only: just Export, nothing that changes the respondents. */
   readOnly?: boolean
   /** The Assign menu (the page builds it: it knows the picked rows). */
   assignItems: MenuItem[]
+  /** What the Edit button opens (BulkEditPopover); without it there is no such button (see prototype/bulkEditVersion). */
+  editForm?: (onClose: () => void) => ReactNode
   onClear: () => void
   onRemove: () => void
 }) {
   const picked = count > 0
   const [mounted, setMounted] = useState(picked)
-  /** The count shown, kept while the bar slides away (instead of dropping to 0). */
-  const [shownCount, setShownCount] = useState(count)
-  if (picked && count !== shownCount) setShownCount(count)
+  /** The counts shown, kept while the bar slides away (instead of dropping to 0). */
+  const [shown, setShown] = useState({ count, hidden })
+  if (picked && (count !== shown.count || hidden !== shown.hidden)) setShown({ count, hidden })
   if (picked && !mounted) setMounted(true)
   if (!mounted) return null
   return (
     <Bar
-      count={shownCount}
+      count={shown.count}
+      hidden={shown.hidden}
       readOnly={readOnly}
       assignItems={assignItems}
+      editForm={editForm}
       open={picked}
       onExited={() => setMounted(false)}
       onClear={onClear}
@@ -51,10 +58,12 @@ export function BulkActions({ count, readOnly = false, assignItems, onClear, onR
 /** How long the exit runs at most, in case its transitionend never comes (e.g. a hidden tab). */
 const EXIT_MS = 300
 
-function Bar({ count, readOnly, assignItems, open, onExited, onClear, onRemove }: {
+function Bar({ count, hidden, readOnly, assignItems, editForm, open, onExited, onClear, onRemove }: {
   count: number
+  hidden: number
   readOnly: boolean
   assignItems: MenuItem[]
+  editForm?: (onClose: () => void) => ReactNode
   open: boolean
   onExited: () => void
   onClear: () => void
@@ -62,6 +71,7 @@ function Bar({ count, readOnly, assignItems, open, onExited, onClear, onRemove }
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [assignOpen, setAssignOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
   const [compact, setCompact] = useState(false)
   /** "open" once it has been painted below, so the entrance transition runs. */
   const [state, setState] = useState<'open' | 'closed'>('closed')
@@ -70,6 +80,7 @@ function Bar({ count, readOnly, assignItems, open, onExited, onClear, onRemove }
     if (!open) {
       setState('closed')
       setAssignOpen(false)
+      setEditOpen(false)
       const timer = window.setTimeout(onExited, EXIT_MS)
       return () => window.clearTimeout(timer)
     }
@@ -122,7 +133,7 @@ function Bar({ count, readOnly, assignItems, open, onExited, onClear, onRemove }
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       if (e.target instanceof Element && e.target.closest('input:not([type="checkbox"]), textarea, select')) return
-      if (document.querySelector('dialog[open], .menu, .panel')) return
+      if (document.querySelector('dialog[open], .menu, .panel, .bulk-edit-pop')) return
       clear()
     }
     document.addEventListener('keydown', onKey)
@@ -145,6 +156,11 @@ function Bar({ count, readOnly, assignItems, open, onExited, onClear, onRemove }
     >
       <span className="bulk-count">
         <span className="count">{count} selected</span>
+        {hidden > 0 && (
+          <span className="bulk-hidden" title="Selected, but hidden by the filters or the search">
+            · {hidden} not shown
+          </span>
+        )}
         <button type="button" className="icon-btn bulk-clear" aria-label="Clear selection" title="Clear selection (Esc)" onClick={clear}>
           <Icon name="x" />
         </button>
@@ -160,6 +176,19 @@ function Bar({ count, readOnly, assignItems, open, onExited, onClear, onRemove }
           onClick={() => setAssignOpen((cur) => !cur)}
         >
           Assign
+          <Icon name="caretUp" />
+        </button>
+      )}
+      {!readOnly && editForm && (
+        <button
+          type="button"
+          className="btn btn-sm bulk-btn"
+          aria-haspopup="dialog"
+          aria-expanded={editOpen}
+          data-menu-anchor={BULK_EDIT_ANCHOR}
+          onClick={() => setEditOpen((cur) => !cur)}
+        >
+          Edit
           <Icon name="caretUp" />
         </button>
       )}
@@ -202,6 +231,7 @@ function Bar({ count, readOnly, assignItems, open, onExited, onClear, onRemove }
           />,
           document.body,
         )}
+      {editOpen && open && editForm?.(() => setEditOpen(false))}
     </div>
   )
 }
